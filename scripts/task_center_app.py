@@ -446,7 +446,7 @@ def build_handler(db_path, authority_key, tenant_id, principal_id,
                   session_store=None, outbound_enabled=False,
                   provider_connection_test_enabled=False,
                   external_origin=None, base_path='/',mcp_auth_store=None,
-                  mcp_model_worker_enabled=False,mcp_dispatch_config=None,mcp_development_host=None,delivery_ledger_reader=None,handoff_host=None,ledger_bridge=None,mcp_claim_host=None,gateway_runtime=None,handoff_binding_projection_enabled=False):
+                  mcp_model_worker_enabled=False,mcp_dispatch_config=None,mcp_development_host=None,delivery_ledger_reader=None,handoff_host=None,ledger_bridge=None,mcp_claim_host=None,gateway_runtime=None,handoff_binding_projection_enabled=False,finance_metadata_authority=None):
     from task_delivery_observer import MetadataReader
     if handoff_host is not None:
         from task_center_handoff_host import HandoffHost
@@ -811,6 +811,23 @@ def build_handler(db_path, authority_key, tenant_id, principal_id,
                   'tenant_id':session['tenant_id'],'roles':session['roles'],
                   'expires_at':session['expires_at']}),
                   'application/json; charset=utf-8');return
+            if path == '/api/finance/usage':
+                session=self._session()
+                if session is None:
+                    self._send(401,_json_bytes({'error':'LOGIN_REQUIRED'}),'application/json; charset=utf-8');return
+                try:
+                    query=__import__('urllib.parse').parse.parse_qs(urlsplit(self.path).query,keep_blank_values=True)
+                    if set(query)!={'task_id'} or len(query['task_id'])!=1:
+                        raise ValueError('EXACT_FINANCE_TASK_QUERY_REQUIRED')
+                    from task_finance_reader import read_only
+                    db=_read_only_connection(db_path,{'tasks','gateway_task_metadata','model_requests','model_usage_attempts','model_audit'})
+                    try:
+                        value=read_only(db,{'tenant_id':session['tenant_id'],'principal_id':session['principal_id']},finance_metadata_authority,query['task_id'][0])
+                    finally:db.close()
+                    self._send(200,_json_bytes(value),'application/json; charset=utf-8')
+                except Exception:
+                    self._send(403,_json_bytes({'error':'FINANCE_METADATA_NOT_VISIBLE'}),'application/json; charset=utf-8')
+                return
             if path == '/api/public-projection':
                 # Anonymous scheduling display: server-side allowlist fields
                 # only; fail closed without echoing exception details.
@@ -1141,7 +1158,7 @@ def build_handler(db_path, authority_key, tenant_id, principal_id,
                         if authority is None:
                             control=ModelControl(control.gateway,
                               control.gateway.tenants.issue(tenant_id,actor),
-                              model_master_key,gateway_runtime=gateway_runtime)
+                              model_master_key,gateway_runtime=gateway_runtime,finance_metadata_authority=finance_metadata_authority)
                     if action in ('PREPARE_RESULT_RECOVERY','REVIEW_RESULT_RECOVERY','ACCEPT_RESULT_RECOVERY','RESULT_RECOVERY_STATUS'):
                         from task_center_mcp_result_recovery import ResultRecoveryMCP
                         names={'PREPARE_RESULT_RECOVERY':'task_prepare_result_recovery','REVIEW_RESULT_RECOVERY':'task_review_result_recovery','ACCEPT_RESULT_RECOVERY':'task_accept_result_recovery','RESULT_RECOVERY_STATUS':'task_result_recovery_status'}
@@ -1582,7 +1599,7 @@ def build_handler(db_path, authority_key, tenant_id, principal_id,
                     self._mcp_challenge(scope);return
                 service=MCPTaskService(db_path,authority_key,tenant_id,
                   model_master_key,identity['principal_id'],identity['project_id'],
-                  execution_enabled=mcp_model_worker_enabled,gateway_runtime=gateway_runtime,
+                  execution_enabled=mcp_model_worker_enabled,gateway_runtime=gateway_runtime,finance_metadata_authority=finance_metadata_authority,
                   write_admission=(mcp_auth_store.bind_write_admission(authorization,identity)
                     if scope=='task:submit' else None))
                 if method=='tools/call' and (value.get('params') or {}).get('name')=='task_submit':
@@ -1693,7 +1710,7 @@ def build_handler(db_path, authority_key, tenant_id, principal_id,
             supervisor=Supervisor(db_path)
             try:
                 gateway=GatewayKernel(supervisor,authority)
-                return supervisor,ModelControl(gateway,context,model_master_key,gateway_runtime=gateway_runtime)
+                return supervisor,ModelControl(gateway,context,model_master_key,gateway_runtime=gateway_runtime,finance_metadata_authority=finance_metadata_authority)
             except Exception:
                 supervisor.close()
                 raise
@@ -1708,7 +1725,7 @@ def make_server(db_path, authority_key, tenant_id, principal_id,
                 outbound_enabled=True,provider_connection_test_enabled=False,
                 external_origin=None,base_path='/',mcp_enabled=False,
                 mcp_model_worker_enabled=False,mcp_worker_adapters=None,
-                mcp_dispatch_config=None,mcp_development_host=None,correction_observer_interval=None,delivery_ledger_reader=None,handoff_host=None,ledger_bridge=None,mcp_claim_host=None,gateway_runtime=None,handoff_binding_projection_enabled=False,mcp_oauth_redirect_uris=()):
+                mcp_dispatch_config=None,mcp_development_host=None,correction_observer_interval=None,delivery_ledger_reader=None,handoff_host=None,ledger_bridge=None,mcp_claim_host=None,gateway_runtime=None,handoff_binding_projection_enabled=False,mcp_oauth_redirect_uris=(),finance_metadata_authority=None):
     if correction_observer_interval is not None and (type(correction_observer_interval) is not int or correction_observer_interval not in (180,300)):
         raise ValueError('CORRECTION_INTERVAL_180_OR_300_REQUIRED')
     if mcp_claim_host is not None:
@@ -1742,7 +1759,7 @@ def make_server(db_path, authority_key, tenant_id, principal_id,
             authority=TestTenantAuthority(authority_key)
             gateway=GatewayKernel(supervisor,authority)
             ModelControl(gateway,authority.issue(tenant_id,
-              'admin:'+principal_id),model_master_key,gateway_runtime=gateway_runtime)
+              'admin:'+principal_id),model_master_key,gateway_runtime=gateway_runtime,finance_metadata_authority=finance_metadata_authority)
             ensure_onboarding_schema(supervisor.db)
             ConnectionManager(gateway,authority.issue(tenant_id,
               'admin:'+principal_id),model_master_key)
@@ -1788,7 +1805,7 @@ def make_server(db_path, authority_key, tenant_id, principal_id,
                                 identity_provider,session_store,outbound_enabled,
                                 provider_connection_test_enabled,
                                 external_origin,base_path,mcp_auth_store,
-                                mcp_model_worker_enabled,mcp_dispatch_config,mcp_development_host,delivery_ledger_reader,handoff_host,ledger_bridge,mcp_claim_host,gateway_runtime,handoff_binding_projection_enabled)
+                                mcp_model_worker_enabled,mcp_dispatch_config,mcp_development_host,delivery_ledger_reader,handoff_host,ledger_bridge,mcp_claim_host,gateway_runtime,handoff_binding_projection_enabled,finance_metadata_authority)
         server=TaskCenterHTTPServer((host, port), handler)
         server.mcp_service_lease=mcp_service_lease;mcp_service_lease=None
         server.correction_observer=None
@@ -1809,7 +1826,7 @@ def make_server(db_path, authority_key, tenant_id, principal_id,
               authority_key,tenant_id,model_master_key,
               adapters=mcp_worker_adapters,
               role_contract=handoff_host.role_contract if handoff_host is not None else None,
-              dispatch_config=mcp_dispatch_config,gateway_runtime=gateway_runtime);server.mcp_worker.start()
+              dispatch_config=mcp_dispatch_config,gateway_runtime=gateway_runtime,finance_metadata_authority=finance_metadata_authority);server.mcp_worker.start()
         return server
     except Exception:
         if server is not None:server.server_close()
@@ -1818,7 +1835,7 @@ def make_server(db_path, authority_key, tenant_id, principal_id,
 
 
 def main(argv=None, gateway_runtime=None, *, mcp_claim_host=None, mcp_development_host=None, execution_provider=None, delivery_ledger_reader=None,
-         identity_provider=None, session_store=None, handoff_host=None, ledger_bridge=None, handoff_binding_projection_enabled=False):
+         identity_provider=None, session_store=None, handoff_host=None, ledger_bridge=None, handoff_binding_projection_enabled=False,finance_metadata_authority=None):
     parser = argparse.ArgumentParser()
     parser.add_argument('--db', required=True)
     authority = parser.add_mutually_exclusive_group(required=True)
@@ -1977,7 +1994,7 @@ def main(argv=None, gateway_runtime=None, *, mcp_claim_host=None, mcp_developmen
                          mcp_claim_host=mcp_claim_host,
                          correction_observer_interval=args.correction_observer_interval,
                          delivery_ledger_reader=delivery_ledger_reader,
-                         handoff_host=handoff_host,ledger_bridge=ledger_bridge,gateway_runtime=gateway_runtime,handoff_binding_projection_enabled=handoff_binding_projection_enabled)
+                         handoff_host=handoff_host,ledger_bridge=ledger_bridge,gateway_runtime=gateway_runtime,handoff_binding_projection_enabled=handoff_binding_projection_enabled,finance_metadata_authority=finance_metadata_authority)
     advertised_origin=(args.external_origin or
                        'http://%s:%d'%server.server_address)
     advertised_base=_normalize_base_path(args.base_path)

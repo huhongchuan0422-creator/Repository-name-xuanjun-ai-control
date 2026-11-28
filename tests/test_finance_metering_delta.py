@@ -6,7 +6,23 @@ from test_model_orchestration import ModelOrchestrationTests as Fixture
 from model_orchestration import OpenAICompatibleAdapter, ModelControl, ModelScheduler
 
 class MeteringTests(unittest.TestCase):
-    setUp=Fixture.setUp
+    def setUp(self):
+        Fixture.setUp(self)
+        control=self.control
+        class Authority:
+            rule=None
+            allow=True
+            def resolve_task_binding(inner,context,task_id):
+                meta=control.db.execute('SELECT project_id FROM gateway_task_metadata WHERE tenant_id=? AND task_id=?',('tenant-a',task_id)).fetchone()
+                return {'tenant_id':'tenant-a','task_id':task_id,
+                  'project_id':meta['project_id'] if meta else 'missing',
+                  'customer_id':'synthetic-customer','assistant_id':'synthetic-assistant',
+                  'mapping_ref':'synthetic-bridge-binding'}
+            def authorize_finance_read(inner,context,scope):
+                return inner.allow and context['principal_id']=='admin:owner'
+            def resolve_billing_rule(inner,context,scope):return inner.rule
+        self.authority_source=Authority()
+        self.gateway.finance_metadata_authority=self.authority_source
     tearDown=Fixture.tearDown
     provider=Fixture.provider
     model=Fixture.model

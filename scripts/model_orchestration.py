@@ -368,8 +368,9 @@ def _host_lifecycle_transaction(method):
 
 
 class ModelControl(object):
-    def __init__(self, gateway, context, master_key, clock=None, gateway_runtime=None):
+    def __init__(self, gateway, context, master_key, clock=None, gateway_runtime=None, finance_metadata_authority=None):
         self.gateway = gateway
+        if finance_metadata_authority is not None:gateway.finance_metadata_authority=finance_metadata_authority
         self.db = gateway.db
         self.context = context
         self.tenant_id = gateway.tenants.verify(context)
@@ -1875,12 +1876,21 @@ class ModelControl(object):
             if changed!=1:raise ValueError('REQUEST_RECONCILIATION_CAS_FAILED')
             if outcome=='RESULT_RECOVERED':
                 usage=recovered_result['usage']
+                from task_finance_metering import runtime_observe,history
+                previous=[(i,b) for i,b in history(self,row['task_id'],'USAGE') if
+                  b['request_id']==request_id and b['attempt_number']==row['attempts'] and b['final']]
+                replaced={b['supersedes'] for _,b in previous}
+                head=next((i for i,b in previous if i not in replaced),None)
+                metadata=dict(recovered_result,usageVersion='recovered:'+receipt_sha,
+                  usageSourceRef='signed-provider-receipt:'+receipt_sha,usageSupersedes=head)
+                runtime_observe(self,row,row['attempts'],metadata,'RECOVERED_RESULT','DIRECT')
                 self.db.execute('''UPDATE model_usage_attempts SET
                   input_tokens=?,output_tokens=?,cached_tokens=?,reasoning_tokens=?,cost_state=?,cost_value=NULL,
                   outcome='RECOVERED_RESULT',observed_at=? WHERE tenant_id=?
                   AND request_id=? AND attempt_number=?''',(
-                  usage['input_tokens'],usage['output_tokens'],usage.get('cached_tokens'),
-                  usage.get('reasoning_tokens'),UNKNOWN,now,
+                  usage['input_tokens'],usage['output_tokens'],
+                  usage.get('cached_tokens') if type(usage.get('cached_tokens')) is int and usage['cached_tokens']>=0 else None,
+                  usage.get('reasoning_tokens') if type(usage.get('reasoning_tokens')) is int and usage['reasoning_tokens']>=0 else None,UNKNOWN,now,
                   self.tenant_id,request_id,row['attempts']))
             else:
                 self.db.execute('''INSERT OR REPLACE INTO model_quota_status
@@ -2629,25 +2639,42 @@ class ModelControl(object):
         Cache is included in input, reasoning in output; no double addition.
         This method does not route responses to any assistant or session.
         """
-        self.gateway.assert_task_context(self.context,task_id)
-        rows=[dict(x) for x in self.db.execute('''SELECT
-          r.task_id,r.attempt_id,r.role_id,t.parent_task_id,g.project_id,
-          a.request_id,a.attempt_number,a.provider_id,a.model_id,
-          a.input_tokens,a.output_tokens,a.cached_tokens,a.reasoning_tokens,
-          a.cost_state,a.cost_value,a.cost_basis,a.currency,a.price_version,
-          a.billing_route,a.outcome,a.observed_at
-          FROM model_usage_attempts a JOIN model_requests r
-          ON r.tenant_id=a.tenant_id AND r.request_id=a.request_id
-          JOIN tasks t ON t.task_id=r.task_id
-          JOIN gateway_task_metadata g ON g.tenant_id=r.tenant_id AND g.task_id=r.task_id
-          WHERE a.tenant_id=? AND r.task_id=?
-          ORDER BY a.request_id,a.attempt_number''',(self.tenant_id,task_id))]
-        return {'task_id':task_id,'resource_attempts':rows,
-          'customer_receivable':None,'customer_rule_state':'NOT_CONNECTED',
-          'collected':None,'collection_state':'NOT_OWNED_BY_METERING',
-          'credits':None,'subscription_units':None,'conversion':'NONE',
-          'overlap':{'cached_tokens':'SUBSET_OF_INPUT',
-            'reasoning_tokens':'SUBSET_OF_OUTPUT'}}
+        from task_finance_reader import readback
+        return readback(self,task_id)
+
+    def consume_finance_rule(self,task_id):
+        """Host adapter only, not an HTTP action or a grant/price editing API."""
+        from task_finance_metering import capture_rule
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            result=capture_rule(self,task_id)
+            self.db.commit();return result
+        except Exception:
+            self.db.rollback();raise
+
+    def finance_budget_snapshot(self,task_id):
+        from task_finance_lifecycle import capture_budget
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            value=capture_budget(self,task_id);self.db.commit();return value
+        except Exception:self.db.rollback();raise
+
+    def finance_bill_draft(self,task_id):
+        from task_finance_lifecycle import draft_bill
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            value=draft_bill(self,task_id);self.db.commit();return value
+        except Exception:self.db.rollback();raise
+
+    def observe_finance_usage(self,request_id,attempt_number,source):
+        """Trusted metadata adapter entry, no business text accepted."""
+        from task_finance_metering import observe
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            result=observe(self,request_id,attempt_number,source)
+            self.db.commit();return result
+        except Exception:
+            self.db.rollback();raise
 
     def projection(self):
         has_connections=self.db.execute('''SELECT 1 FROM sqlite_master WHERE
@@ -3004,6 +3031,10 @@ class ModelScheduler(object):
                         (candidate['connection_id'] and _version!=
                          candidate['connection_config_version'])):
                     raise ValueError('PROVIDER_CREDENTIAL_CHANGED_HOLD')
+                from task_finance_lifecycle import reserve_trial
+                trial=reserve_trial(self.control,candidate,candidate['attempts']+1,now)
+                if trial['state'] not in ('NOT_CONNECTED','NOT_APPLICABLE','RESERVED'):
+                    raise ValueError(trial['state'])
                 reservation=self.control._reserve_call_locked(
                   candidate['provider_id'],candidate['model_id'],
                   candidate['request_id'],candidate['task_id'],
@@ -3031,8 +3062,11 @@ class ModelScheduler(object):
                 self.db.commit();row=candidate;reserved_secret=_secret;break
             except ValueError as exc:
                 self.db.rollback();last_limit=str(exc)
+                if str(exc) in ('TRIAL_ENDED_TIME','TRIAL_ENDED_QUOTA'):
+                    from task_finance_lifecycle import trial_notice
+                    with self.db:trial_notice(self.control,candidate,trial)
                 if str(exc) not in ('LOCAL_RPM_LIMIT','LOCAL_TPM_LIMIT',
-                                    'LOCAL_CONCURRENCY_LIMIT','CIRCUIT_OPEN',
+                                    'LOCAL_CONCURRENCY_LIMIT','TRIAL_IN_FLIGHT','CIRCUIT_OPEN',
                                     'TENANT_BUDGET_EXHAUSTED','TASK_BUDGET_EXHAUSTED'):
                     if is_mcp:self._hold_mcp_request(candidate,str(exc),now)
                     else:
@@ -3045,7 +3079,7 @@ class ModelScheduler(object):
             if reconciliation is not None:return reconciliation
             return {'state':last_limit if last_limit=='CIRCUIT_OPEN' else
                     ('HOLD' if last_limit not in (None,'LOCAL_RPM_LIMIT',
-                    'LOCAL_TPM_LIMIT','LOCAL_CONCURRENCY_LIMIT',
+                    'LOCAL_TPM_LIMIT','LOCAL_CONCURRENCY_LIMIT','TRIAL_IN_FLIGHT',
                     'TENANT_BUDGET_EXHAUSTED','TASK_BUDGET_EXHAUSTED') else
                     'QUEUED_LIMIT'),'reason':last_limit}
         # Re-read at the final local boundary too. Revocation after a committed
@@ -3168,6 +3202,8 @@ class ModelScheduler(object):
               usage.get('input_tokens') if result else None,
               usage.get('output_tokens') if result else None,cost_state,
               cost_value,state,now))
+            from task_finance_metering import runtime_observe
+            runtime_observe(self.control,row,row['attempts']+1,result or {},state,'DIRECT')
             self.db.execute('''UPDATE model_usage_attempts SET task_id=?,attempt_id=?,
               cached_tokens=?,reasoning_tokens=?,cost_basis=?,currency=?,price_version=?
               WHERE tenant_id=? AND request_id=? AND attempt_number=?''',(
