@@ -197,7 +197,7 @@ def settle(scheduler, row, receipt, now, query=False):
         source=receipt['usage'] if isinstance(receipt['usage'],dict) else {}
         receipt['usage']={key:(source.get(key) if type(source.get(key)) is int
           and source[key]>=0 else None) for key in
-          ('input_tokens','output_tokens','cached_tokens','reasoning_tokens')}
+          ('input_tokens','output_tokens','cached_tokens','cache_write_tokens','reasoning_tokens')}
     if 'usageStates' in receipt:
         from task_finance_metering import FIELDS,STATES
         source=receipt['usageStates'] if isinstance(receipt['usageStates'],dict) else {}
@@ -245,9 +245,9 @@ def settle(scheduler, row, receipt, now, query=False):
                 route=receipt.get('actualRoute')
                 route=route if isinstance(route,dict) else {}
                 cached=usage.get('cached_tokens'); reasoning=usage.get('reasoning_tokens')
-                if cached is not None and usage.get('input_tokens') is not None and cached>usage['input_tokens']:
+                if receipt.get('usageContractVersion') in ('OPENAI_CHAT_USAGE_V1','INPUT_OUTPUT_INCLUSIVE_V1') and cached is not None and usage.get('input_tokens') is not None and cached>usage['input_tokens']:
                     cached=None
-                if reasoning is not None and usage.get('output_tokens') is not None and reasoning>usage['output_tokens']:
+                if receipt.get('usageContractVersion') in ('OPENAI_CHAT_USAGE_V1','INPUT_OUTPUT_INCLUSIVE_V1') and reasoning is not None and usage.get('output_tokens') is not None and reasoning>usage['output_tokens']:
                     reasoning=None
                 db.execute('''INSERT INTO model_usage_attempts(
                   tenant_id,request_id,attempt_number,provider_id,model_id,

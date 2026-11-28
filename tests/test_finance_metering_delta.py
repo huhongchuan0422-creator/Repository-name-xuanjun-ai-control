@@ -141,4 +141,22 @@ class MeteringTests(unittest.TestCase):
         self.assertEqual(len(runtime.calls),1)
         self.assertEqual(len(runtime.queries),1)
 
+    def test_native_unknown_overlap_keeps_actual_cache_without_inventing_total(self):
+        from test_model_fallback_delta import RuntimeFixture
+        class Runtime(RuntimeFixture):
+            def receipt(self,context):
+                result=super().receipt(context)
+                result['usage']={'input_tokens':2,'output_tokens':1,'cached_tokens':20,
+                  'cache_write_tokens':5,'reasoning_tokens':3}
+                return result
+        self.assigned();self.control.gateway_runtime=Runtime()
+        self.control.queue_request('demo-b','developer',[], 'unknown-overlap',dispatch_mode='gateway-native')
+        self.assertEqual(ModelScheduler(self.control).run_once()['state'],'SUCCEEDED')
+        view=self.control.finance_usage_readback('demo-b');row=view['resource_attempts'][0]
+        self.assertEqual(row['cached_tokens'],20);self.assertEqual(row['cache_write_tokens'],5)
+        self.assertEqual(row['reasoning_tokens'],3)
+        self.assertEqual(row['overlap']['cached_tokens'],'UNKNOWN')
+        self.assertEqual(view['known_totals']['input_tokens']['known_subtotal'],2)
+        self.assertEqual(view['known_totals']['output_tokens']['known_subtotal'],1)
+
 if __name__=='__main__':unittest.main()

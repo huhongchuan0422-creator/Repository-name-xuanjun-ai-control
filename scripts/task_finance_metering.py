@@ -90,8 +90,9 @@ def observe(control,request_id,attempt_number,source):
         states[name]='KNOWN' if values[name] is not None else incoming_states.get(name,'UNKNOWN')
         if states[name] not in STATES or states[name]=='KNOWN' and values[name] is None:
             states[name]='UNKNOWN'
+    inclusive=source.get('contract_version') in ('OPENAI_CHAT_USAGE_V1','INPUT_OUTPUT_INCLUSIVE_V1')
     for detail,base in (('cached_tokens','input_tokens'),('reasoning_tokens','output_tokens')):
-        if values[detail] is not None and values[base] is not None and values[detail]>values[base]:
+        if inclusive and values[detail] is not None and values[base] is not None and values[detail]>values[base]:
             values[detail]=None;states[detail]='UNKNOWN'
     # All persisted strings here are narrow metadata, never provider content.
     def text(key):
@@ -104,6 +105,7 @@ def observe(control,request_id,attempt_number,source):
       'run_id':text('run_id'),'phase':text('phase'),'provider_id':text('provider_id'),
       'model_id':text('model_id'),'billing_route':text('billing_route'),
       'contract_version':text('contract_version'),'supersedes':text('supersedes'),
+      'relations':{'cached_tokens':'INCLUDED_IN_INPUT' if inclusive else 'UNKNOWN','reasoning_tokens':'INCLUDED_IN_OUTPUT' if inclusive else 'UNKNOWN','cache_write_tokens':'UNKNOWN'},
       'outcome':text('outcome'),'source_type':'PROVIDER_RESPONSE' if text('contract_version')=='OPENAI_CHAT_USAGE_V1' else 'TRUSTED_METADATA',
       'unit':'TOKEN','field_names':({'input_tokens':'usage.prompt_tokens','output_tokens':'usage.completion_tokens','cached_tokens':'usage.prompt_tokens_details.cached_tokens','reasoning_tokens':'usage.completion_tokens_details.reasoning_tokens'} if text('contract_version')=='OPENAI_CHAT_USAGE_V1' else None)}
     if not body['source_event_id'] or not body['source_version']:
@@ -297,7 +299,7 @@ def project(control,task_id,legacy_rows):
             row['source_event_id']=head[0];row['source_ref']=head[1]['source_ref']
             row['unresolved_conflict']=any(c.get('original_event_id')==head[0] for _,c in history(control,row['task_id'],'CONFLICT'))
             row['provider_request_id']=head[1]['provider_request_id'];row['run_id']=head[1]['run_id']
-            row['phase']=head[1]['phase']
+            row['phase']=head[1]['phase'];row['overlap']=head[1]['relations']
             for key in ('provider_id','model_id','billing_route'):
                 if head[1].get(key) is not None:row[key]=head[1][key]
         else:
@@ -349,5 +351,5 @@ def project(control,task_id,legacy_rows):
       'trial_notices':[b for _,b in history(control,task_id,'TRIAL_NOTICE')],
       'customer_billing':billing(rule,control.clock()),'customer_receivable':billing(rule,control.clock())['receivable'],
       'collected':None,'unit_resources':[{k:r.get(k) for k in ('request_id','attempt_number','credits','subscription_tokens','official_reported_cost','invoice_confirmed_cost')} for r in rows],'conversion':'NONE',
-      'overlap':{'cached_tokens':'SUBSET_OF_INPUT','reasoning_tokens':'SUBSET_OF_OUTPUT'},
+      'overlap':{'cached_tokens':'PER_SOURCE_CONTRACT','reasoning_tokens':'PER_SOURCE_CONTRACT'},
       'customer_rule_state':'CONNECTED' if rule else 'NOT_CONNECTED'}
