@@ -61,7 +61,30 @@ def temp_venv_tree(runtime_module):
                        check=True, timeout=45, cwd='/',
                        env={'PATH': '/usr/bin:/bin', 'LANG': 'C', 'PYTHONDONTWRITEBYTECODE': '1'},
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return runtime_module._runtime_tree(root)
+        tree = runtime_module._runtime_tree(root)
+        # The reviewed contract verifies the tree at the FIXED target
+        # (protected_rebuild: _runtime_tree(PROTECTED_RUNTIME)==expected). CPython
+        # bakes the creation directory into pyvenv.cfg 'command =' and the three
+        # activation scripts 'VIRTUAL_ENV', so raw digests taken under the random
+        # prepared root declare a path that never exists at the target; every
+        # other member (interpreter --copies bytes included) is location
+        # independent. Re-state file members for the target path: replace the
+        # prepared root bytes with the fixed target root bytes and hash the
+        # result. Both venv directories are named 'venv', so the prompt text is
+        # invariant and the substitution is byte-exact (proved below by direct
+        # regression against a real target-path build). No member is skipped or
+        # hand-edited, kinds/modes/aliases are untouched, and content drift at
+        # the target still fails the unchanged full-byte GENERATED check.
+        prep = str(root).encode()
+        fixed = str(runtime_module.PROTECTED_RUNTIME).encode()
+        if prep != fixed:
+            for rel, member in tree.items():
+                if member.get('kind') != 'file':
+                    continue
+                raw = runtime_module._protected_bytes(root / rel, allow_declared_pyc=True)
+                if prep in raw:
+                    member['sha256'] = digest(raw.replace(prep, fixed))
+        return tree
     finally:
         shutil.rmtree(root)
 

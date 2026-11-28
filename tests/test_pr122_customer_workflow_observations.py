@@ -4,6 +4,8 @@ original fixture conventions of test_pr122_customer_workflow_request.py.
 """
 import copy
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -234,6 +236,120 @@ class CollectorTests(unittest.TestCase):
         self.assertNotIn('INSTALL_APPROVED', body)
         self.assertNotIn('AUDIT_PASS', body)
 
+
+class ClosureTargetDeclaration(unittest.TestCase):
+    """Delta-4 direct regression (20261129): the collector prepares the venv under a
+    random /var/lib/pr122-runtime-closure-* root while protected_rebuild verifies
+    _runtime_tree(PROTECTED_RUNTIME)==expected at the FIXED target. The declared
+    closure must therefore be re-stated for the target path. Real venv builds,
+    faithful walk stand-ins for the root-only helpers (no host paths touched).
+    """
+
+    def _walk(self, root):
+        import stat
+        root = Path(root)
+        out = {}
+        aliases = {'venv/bin/python3': 'python', 'venv/bin/python3.11': 'python', 'venv/lib64': 'lib'}
+        for base, dirs, files in os.walk(root, followlinks=False):
+            for name in sorted(dirs + files):
+                p = Path(base) / name
+                rel = str(p.relative_to(root))
+                s = p.lstat()
+                if stat.S_ISDIR(s.st_mode):
+                    out[rel] = {'kind': 'directory', 'mode': stat.S_IMODE(s.st_mode)}
+                elif stat.S_ISREG(s.st_mode):
+                    out[rel] = {'kind': 'file', 'mode': stat.S_IMODE(s.st_mode), 'sha256': digest(p.read_bytes())}
+                else:
+                    self.assertEqual(os.readlink(p), aliases[rel])
+                    out[rel] = {'kind': 'symlink', 'target': aliases[rel]}
+        return out
+
+    def _fake(self, target, recorded=None):
+        def walk(root):
+            tree = self._walk(root)
+            if recorded is not None:
+                recorded[str(root)] = copy.deepcopy(tree)
+            return tree
+        return SimpleNamespace(
+            FIXED_INTERPRETER='/usr/bin/python3', PROTECTED_RUNTIME=Path(target),
+            _runtime_tree=walk, _root_chain=lambda p: None,
+            _protected_bytes=lambda p, limit=50000000, allow_declared_pyc=False: Path(p).read_bytes())
+
+    def _prep_under(self, fake):
+        real_mkdtemp = collector.tempfile.mkdtemp
+        def fake_mkdtemp(**kw):
+            # Each call returns a distinct random system-temp root, exactly like
+            # the real /var/lib/pr122-runtime-closure-* preparation dirs.
+            kw.pop('dir', None)
+            return real_mkdtemp(**kw)
+        try:
+            collector.tempfile.mkdtemp = fake_mkdtemp
+            return collector.temp_venv_tree(fake)
+        finally:
+            collector.tempfile.mkdtemp = real_mkdtemp
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='xj-pr122-closure-'))
+        self.addCleanup(lambda: __import__('shutil').rmtree(self.tmp, ignore_errors=True))
+
+    def test_two_random_prep_roots_declare_the_same_fixed_target_closure(self):
+        # Fixed-target semantics: real venv built at the target layout; two
+        # different prepared roots must each declare exactly that tree.
+        target = self.tmp / 'usr-local-sim' / 'xuanjun-customer-runtime'
+        (target / 'venv').mkdir(parents=True)
+        subprocess.run(['/usr/bin/python3', '-I', '-B', '-S', '-m', 'venv', '--copies',
+                        '--without-pip', str(target / 'venv')], check=True, timeout=45,
+                       env={'PATH': '/usr/bin:/bin', 'LANG': 'C', 'PYTHONDONTWRITEBYTECODE': '1'},
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        real = self._walk(target)
+        self.assertGreater(len(real), 10)
+        declared = self._prep_under(self._fake(target))
+        self.assertEqual(declared, real)
+        declared2 = self._prep_under(self._fake(target))
+        self.assertEqual(declared2, declared)
+
+    def test_content_drift_at_target_still_rejected(self):
+        target = self.tmp / 'drift-target'
+        (target / 'venv').mkdir(parents=True)
+        subprocess.run(['/usr/bin/python3', '-I', '-B', '-S', '-m', 'venv', '--copies',
+                        '--without-pip', str(target / 'venv')], check=True, timeout=45,
+                       env={'PATH': '/usr/bin:/bin', 'LANG': 'C', 'PYTHONDONTWRITEBYTECODE': '1'},
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        declared = self._prep_under(self._fake(target))
+        victim = target / 'venv' / 'bin' / 'activate.csh'
+        original = victim.read_bytes()
+        victim.write_bytes(original + b'#drift\n')
+        try:
+            self.assertNotEqual(self._walk(target), declared)
+        finally:
+            victim.write_bytes(original)
+        self.assertEqual(self._walk(target), declared)
+
+    def test_declared_digests_are_not_the_prep_path_digests(self):
+        # The four path-embedded members must NOT keep their raw prepared-root
+        # digests (that was the contract gap); path-independent members keep them.
+        target = self.tmp / 'restate-target'
+        (target / 'venv').mkdir(parents=True)
+        subprocess.run(['/usr/bin/python3', '-I', '-B', '-S', '-m', 'venv', '--copies',
+                        '--without-pip', str(target / 'venv')], check=True, timeout=45,
+                       env={'PATH': '/usr/bin:/bin', 'LANG': 'C', 'PYTHONDONTWRITEBYTECODE': '1'},
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        recorded = {}
+        declared = self._prep_under(self._fake(target, recorded))
+        self.assertEqual(len(recorded), 1)
+        raw = next(iter(recorded.values()))
+        self.assertEqual(len(raw), len(declared))
+        changed = {k for k in raw if raw[k]['kind'] == 'file' and raw[k]['sha256'] != declared[k]['sha256']}
+        self.assertTrue({'venv/bin/activate', 'venv/bin/activate.csh', 'venv/bin/activate.fish',
+                         'venv/pyvenv.cfg'} <= changed)
+        for k, v in raw.items():
+            if v['kind'] == 'file' and k not in changed:
+                self.assertEqual(declared[k]['sha256'], v['sha256'])
+            self.assertEqual(declared[k]['kind'], v['kind'])
+            if 'mode' in v:
+                self.assertEqual(declared[k]['mode'], v['mode'])
+        # and the target-path re-statement equals the real target build exactly
+        self.assertEqual(declared, self._walk(target))
 
 if __name__ == '__main__':
     unittest.main()
