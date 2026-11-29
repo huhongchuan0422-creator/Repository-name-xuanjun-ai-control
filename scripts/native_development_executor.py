@@ -123,9 +123,26 @@ class NativeDevelopmentExecutor:
                 or s.clock()>=task['authority_valid_until']):
             raise ValueError('WRITER_AUTHORITY_NOT_VALID')
         admission_check()
-        # A prior send may have happened: lookup ONLY. None is unknown, not permission to repeat.
-        receipt=(self.runner.lookup(cid) if prior else
-                 self.runner.execute(copy.deepcopy(request),dict(files)))
+        # A prior send may have happened: lookup FIRST. None is unknown, not
+        # permission to repeat. Controlled recovery of an EXISTING intent is
+        # admitted ONLY when the runner itself reports an authoritative
+        # NOT_SENT: its verified ledger holds no send intent, no started
+        # process and no result, so nothing was ever sent. The unchanged
+        # execute() pre-send checks re-run against the same canonical objects
+        # and its BEGIN IMMEDIATE intent-before-spawn fence keeps exactly one
+        # send per execution even under concurrent recovery. SENT (intent
+        # without outcome => UNKNOWN), RUNNING, STOPPED_WITHOUT_RECEIPT or a
+        # status-less runner stay lookup-only forever; nothing here mints a
+        # second intent, execution id or claim.
+        receipt=None
+        if prior:
+            receipt=self.runner.lookup(cid)
+            if receipt is None:
+                status=getattr(self.runner,'status',None)
+                if callable(status) and status(cid).get('state')=='NOT_SENT':
+                    receipt=self.runner.execute(copy.deepcopy(request),dict(files))
+        else:
+            receipt=self.runner.execute(copy.deepcopy(request),dict(files))
         if receipt is None:raise ValueError('HOLD_NATIVE_EXECUTION_EFFECT_UNKNOWN')
         expected={'schema','execution_id','candidate_sha256','code_commit','test_plan_sha256',
             'state','isolation','tests_executed','result_sha256'}
