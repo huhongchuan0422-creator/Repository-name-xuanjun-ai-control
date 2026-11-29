@@ -244,11 +244,16 @@ class BubblewrapNativeRunner:
         """Minimal persisted error-output capture for an already-failed send.
         Boundaries (fixed here, no scope growth): mode-0700 directory and
         0600 files beside the canonical ledger, named by the SAME deterministic
-        execution id; only the already-bounded stream reads (<=65537 bytes)
-        are retained; bodies NEVER enter canonical events, receipts or model
-        context (digests keep the existing pinned relation); a replay or later
-        recovery never overwrites retained bytes; any OSError only skips
-        retention and can never alter execution state, receipt or events.
+        execution id; only the bodies the completed FAILED path has ALREADY
+        read are retained, each a BOUNDED PREFIX (at most the first 65537
+        bytes read there) and its stored digest covers that prefix only -
+        never proof of the complete child output. Bodies NEVER enter canonical
+        events, receipts or model context (digests keep the existing pinned
+        relation); a replay or later recovery never overwrites retained bytes;
+        any OSError only skips retention and can never alter execution state,
+        receipt or events. Timeout and generic-exception branches do not call
+        this and keep the 6b8771b behavior byte-for-byte: they never read or
+        persist streams beyond what that commit already did.
         """
         if self.evidence_dir is None or not cid:return None
         if not out and not err:return None
@@ -403,15 +408,20 @@ class BubblewrapNativeRunner:
                     done={'state':state,'detail':detail,'receipt':receipt}
                     if state=='FAILED':
                         # The canonical ledger keeps only digests; the bounded
-                        # already-read stream bodies are retained beside the
-                        # protected ledger so a FAILED send's exception
-                        # type/module/line stays classifiable without ever
-                        # changing events, receipts or entering model context.
+                        # ALREADY-CAPTURED stream bodies (6b8771b already reads
+                        # both streams on this completed path) are retained
+                        # beside the protected ledger so a FAILED send's
+                        # exception type/module/line stays classifiable.
+                        # Evidence scope is explicit: each body and its stored
+                        # digest cover AT MOST the first 65537-byte prefix read
+                        # here, never proof of the complete output. Retention
+                        # never changes events, receipts or enters model
+                        # context, and no other branch reads or persists
+                        # streams.
                         self._retain_failure_streams(cid,out,err)
 
                 except subprocess.TimeoutExpired:
                     stdout.seek(0);partial=stdout.read(65537)
-                    stderr.seek(0);timeout_err=stderr.read(65537)
                     started_cases=[int(line.split()[-1]) for line in partial.splitlines() if line.startswith(b'XJ_FIXED_CALL_STARTED ')]
                     detail={'reason':'FIXED_PLAN_TIMEOUT','host_checks':[False]*len(CASES),'timeout_seconds':TIMEOUT,
                         'pure_contract_audited':b'XJ_FIXED_PURE_CONTRACT_AUDITED' in partial.splitlines(),
@@ -419,15 +429,7 @@ class BubblewrapNativeRunner:
                     receipt={k:request[k] for k in ('schema','execution_id','candidate_sha256','code_commit','test_plan_sha256')}
                     receipt.update(state='FAILED',isolation='ISOLATED',tests_executed=len(CASES),result_sha256=digest(detail))
                     done={'state':'FAILED','detail':detail,'receipt':receipt}
-                    self._retain_failure_streams(cid,partial,timeout_err)
                 except Exception as exc:
-                    # Retain whatever the already-open streams hold BEFORE the
-                    # original exception is recorded; retention can never
-                    # replace, mask or delay it.
-                    try:
-                        stdout.seek(0);stderr.seek(0)
-                        self._retain_failure_streams(cid,stdout.read(65537),stderr.read(65537))
-                    except OSError:pass
                     done={'state':'FAILED','reason':type(exc).__name__,'receipt':None}
                 finally:
                     if proc is not None and proc.poll() is None:
