@@ -236,6 +236,32 @@ class BubblewrapNativeRunner:
         self.manifest=plan_manifest(repository_root,base_commit,python_executable=python_executable);self.plan=digest(self.manifest)
         if self.plan!=test_plan_sha256:raise ValueError('PINNED_FIXED_PLAN_DIGEST_REQUIRED')
         self.python=self.manifest['python_runtime']['executable']
+        # Bounded failure-evidence retention is available only beside a real
+        # protected ledger; a temp/plan-only construction never creates it.
+        self.evidence_dir=(os.path.dirname(os.path.abspath(db_path))
+            if isinstance(db_path,str) else None)
+    def _retain_failure_streams(self,cid,out,err):
+        """Minimal persisted error-output capture for an already-failed send.
+        Boundaries (fixed here, no scope growth): mode-0700 directory and
+        0600 files beside the canonical ledger, named by the SAME deterministic
+        execution id; only the already-bounded stream reads (<=65537 bytes)
+        are retained; bodies NEVER enter canonical events, receipts or model
+        context (digests keep the existing pinned relation); a replay or later
+        recovery never overwrites retained bytes; any OSError only skips
+        retention and can never alter execution state, receipt or events.
+        """
+        if self.evidence_dir is None or not cid:return None
+        if not out and not err:return None
+        try:
+            directory=os.path.join(self.evidence_dir,'.native-execution-evidence')
+            if not os.path.isdir(directory):os.mkdir(directory,0o700)
+            for suffix,body in (('.stderr',err),('.stdout',out)):
+                path=os.path.join(directory,cid+suffix)
+                if os.path.exists(path):continue
+                fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+                with os.fdopen(fd,'wb') as stream:stream.write(body)
+            return os.path.join(directory,cid)
+        except OSError:return None
     def _db(self):
         db=sqlite3.connect('file:'+self.db_path+'?mode=rw',uri=True,timeout=5)
         db.row_factory=sqlite3.Row
@@ -375,9 +401,17 @@ class BubblewrapNativeRunner:
                     receipt={k:request[k] for k in ('schema','execution_id','candidate_sha256','code_commit','test_plan_sha256')}
                     receipt.update(state=state,isolation='ISOLATED',tests_executed=len(checks),result_sha256=digest(detail))
                     done={'state':state,'detail':detail,'receipt':receipt}
+                    if state=='FAILED':
+                        # The canonical ledger keeps only digests; the bounded
+                        # already-read stream bodies are retained beside the
+                        # protected ledger so a FAILED send's exception
+                        # type/module/line stays classifiable without ever
+                        # changing events, receipts or entering model context.
+                        self._retain_failure_streams(cid,out,err)
 
                 except subprocess.TimeoutExpired:
                     stdout.seek(0);partial=stdout.read(65537)
+                    stderr.seek(0);timeout_err=stderr.read(65537)
                     started_cases=[int(line.split()[-1]) for line in partial.splitlines() if line.startswith(b'XJ_FIXED_CALL_STARTED ')]
                     detail={'reason':'FIXED_PLAN_TIMEOUT','host_checks':[False]*len(CASES),'timeout_seconds':TIMEOUT,
                         'pure_contract_audited':b'XJ_FIXED_PURE_CONTRACT_AUDITED' in partial.splitlines(),
@@ -385,7 +419,15 @@ class BubblewrapNativeRunner:
                     receipt={k:request[k] for k in ('schema','execution_id','candidate_sha256','code_commit','test_plan_sha256')}
                     receipt.update(state='FAILED',isolation='ISOLATED',tests_executed=len(CASES),result_sha256=digest(detail))
                     done={'state':'FAILED','detail':detail,'receipt':receipt}
+                    self._retain_failure_streams(cid,partial,timeout_err)
                 except Exception as exc:
+                    # Retain whatever the already-open streams hold BEFORE the
+                    # original exception is recorded; retention can never
+                    # replace, mask or delay it.
+                    try:
+                        stdout.seek(0);stderr.seek(0)
+                        self._retain_failure_streams(cid,stdout.read(65537),stderr.read(65537))
+                    except OSError:pass
                     done={'state':'FAILED','reason':type(exc).__name__,'receipt':None}
                 finally:
                     if proc is not None and proc.poll() is None:
