@@ -40,7 +40,9 @@ def validate_runtime_contexts(config, runtime):
     if selected==LOGIN_ONLY and canonical(config['providers'])!=canonical(runtime['providers']):
         raise Denied('RUNTIME_PROVIDER_BINDING')
     if 'mail_provider_config' in runtime or 'mail_provider_config' in config:
-        if selected!=FULL:raise Denied('LOGIN_ONLY_MAIL_SCOPE')
+        # Login-scope 注册/邮箱激活 needs the bound issuance channel (README §172);
+        # the field is a protected path string only, so the exact config/runtime
+        # binding below carries the same assurance for either profile.
         if (type(config.get('mail_provider_config')) is not str or
                 config.get('mail_provider_config')!=runtime.get('mail_provider_config')):
             raise Denied('MAIL_RUNTIME_BINDING')
@@ -230,7 +232,9 @@ def main():
     selected=profile(config)
     mail_configuration=None
     if 'mail_provider_config' in config:
-        if selected!=FULL:raise Denied('LOGIN_ONLY_MAIL_SCOPE')
+        # Allowed for LOGIN_ONLY as well: bindings resolve only through the
+        # protected SecretRef reader and authenticate before use; unresolved
+        # providers stay NOT_CONFIGURED and 发码 holds (VERIFICATION_CHANNEL_PENDING).
         from scripts.community_mini_host_config import load_protected
         from scripts.community_mail_delivery import optional_mail_configuration
         mail_configuration=optional_mail_configuration(load_protected(config['mail_provider_config']))

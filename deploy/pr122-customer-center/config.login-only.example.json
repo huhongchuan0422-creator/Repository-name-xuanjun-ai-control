@@ -1,0 +1,25 @@
+{
+  "state": "EXAMPLE_NOT_DEPLOYABLE_NO_CREDENTIALS",
+  "shape": "OFFICIAL_LOGIN_ONLY_V1 FIRST form (target ABSENT). Existing-admin form drops initialization_mode and restores authority_verify_key exactly; both shapes are validated by tools/pr122_login_config_prepare.py derive_pair and nothing else. Copying this file verbatim fails closed by design.",
+  "deployment_profile": "OFFICIAL_LOGIN_ONLY_V1",
+  "initialization_mode": "FIRST_LOGIN_ONLY_V1",
+  "keys": {
+    "DATA_KEY_ID_OWNER_ASSIGNED": "CANONICAL_BASE64_32B_DATA_KEY_FROM_OWNER_CUSTODY_NOT_HERE"
+  },
+  "active_key": "DATA_KEY_ID_OWNER_ASSIGNED",
+  "backup_key": "SEPARATE_CANONICAL_BASE64_32B_OFFLINE_KEY_NOT_HERE",
+  "backup_key_ref": "PLANNED_CUSTODY_REFERENCE_NOT_VERIFIED",
+  "providers": {
+    "smtp": {
+      "host": "REAL_SMTP_HOST_OWNER_CHANNEL_REQUIRED",
+      "port": 587,
+      "tls_mode": "starttls",
+      "username": "REAL_SMTP_LOGIN_ADDRESS_OWNER_CHANNEL_REQUIRED",
+      "sender": "REAL_SMTP_SENDER_ADDRESS_OWNER_CHANNEL_REQUIRED",
+      "password": "REAL_SMTP_CLIENT_PASSWORD_TTY_ONLY_NOT_HERE"
+    }
+  },
+  "mail_provider_config": "/var/lib/xuanjun-customer-center/mail-providers.login-only.json",
+  "runtime_projection": "runtime.json is the derive_pair projection only: deployment_profile, keys, active_key, providers, plus mail_provider_config when present; backup_key/backup_key_ref/initialization_mode/authority material must NOT appear there.",
+  "notes": "Providers map stays exactly {smtp} for LOGIN_ONLY (profile.validate_pair). The Resend issuance channel is carried by mail_provider_config as a protected path string; secrets live only in the SecretRef documents it loads. identity_authorization and identity mapping import remain FULL-only per PR122_CUSTOMER_CENTER_IDENTITY_CONTRACT_V1; do not add those fields to a LOGIN_ONLY config."
+}

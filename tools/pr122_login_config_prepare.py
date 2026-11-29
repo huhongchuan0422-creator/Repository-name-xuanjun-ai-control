@@ -103,16 +103,27 @@ def _smtp(smtp):
     require(_text(smtp['password'], 4096), 'SMTP_PASSWORD')
 
 
+def _mail_provider_path(value):
+    """Shape-only check for the protected path string; the file itself is external."""
+    require(_text(value, 4096) and value.startswith('/') and not value.startswith('//')
+            and '\\' not in value and all(part not in ('', '.', '..') for part in value.split('/')[1:])
+            and str(Path(value)) == value, 'PATH_POLICY')
+
+
 def derive_pair(admin):
     """Validate the bounded minimal schema and derive two separate plain dicts.
 
     This checks syntax, not key provenance, provider service, backup recovery or
     authority. No new values or keys are generated. Optional contexts are outside
     this deliberately minimal preparation interface, not forbidden in production.
+    mail_provider_config is the one optional protected-path field: login-scope
+    邮箱激活 binds its issuance channel through it (secrets stay SecretRef-side).
     """
     require(type(admin) is dict, 'ADMIN_SCHEMA')
     initial = 'initialization_mode' in admin
-    require(set(admin) == (INITIAL_ADMIN_FIELDS if initial else ADMIN_FIELDS), 'ADMIN_SCHEMA')
+    base = INITIAL_ADMIN_FIELDS if initial else ADMIN_FIELDS
+    extended = base | ({'mail_provider_config'} if 'mail_provider_config' in admin else set())
+    require(set(admin) == extended, 'ADMIN_SCHEMA')
     require(type(admin['deployment_profile']) is str and admin['deployment_profile'] == PROFILE, 'PROFILE')
     if initial:
         require(type(admin['initialization_mode']) is str and admin['initialization_mode'] == INITIAL_LOGIN,
@@ -140,7 +151,11 @@ def derive_pair(admin):
         raise ConfigError('ADMIN_SCHEMA') from None
     require(len(raw) <= MAX_FILE_BYTES, 'ADMIN_SCHEMA')
     config = json.loads(raw)
-    runtime = json.loads(canonical({k: config[k] for k in RUNTIME_FIELDS}))
+    projected = {k: config[k] for k in RUNTIME_FIELDS}
+    if 'mail_provider_config' in config:
+        _mail_provider_path(config['mail_provider_config'])
+        projected['mail_provider_config'] = config['mail_provider_config']
+    runtime = json.loads(canonical(projected))
     return config, runtime
 
 
@@ -200,7 +215,8 @@ def _initial_assessment(assessment, observation, manifest_sha256, now):
 
 
 def prepare_initial_pair(assessment, observation, *, manifest_sha256, now,
-                         key_id, backup_key_ref, smtp, entropy_source):
+                         key_id, backup_key_ref, smtp, entropy_source,
+                         mail_provider_config=None):
     """Pure initial-material interface, tested only with explicit synthetic entropy.
 
     There is deliberately no default CSPRNG and no CLI route to this function.
@@ -212,11 +228,14 @@ def prepare_initial_pair(assessment, observation, *, manifest_sha256, now,
     require(type(key_id) is str and ID.fullmatch(key_id), 'DATA_KEYS')
     require(_text(backup_key_ref, 1024), 'BACKUP_REFERENCE')
     _smtp(smtp)
+    if mail_provider_config is not None:
+        _mail_provider_path(mail_provider_config)
     # Validate actual non-key input serialization before requesting entropy.
     # Freeze it so an injected provider cannot mutate a validated SMTP object.
     try:
         prepared = json.loads(canonical({'key_id': key_id, 'backup_key_ref': backup_key_ref,
-                                         'smtp': smtp}))
+                                         'smtp': smtp,
+                                         'mail_provider_config': mail_provider_config}))
     except (ValueError, TypeError, UnicodeError, RecursionError):
         raise ConfigError('ADMIN_SCHEMA') from None
     try:
@@ -231,12 +250,14 @@ def prepare_initial_pair(assessment, observation, *, manifest_sha256, now,
                  'keys': {prepared['key_id']: base64.b64encode(data_key).decode('ascii')},
                  'active_key': prepared['key_id'], 'backup_key': base64.b64encode(backup_key).decode('ascii'),
                  'backup_key_ref': prepared['backup_key_ref'], 'providers': {'smtp': prepared['smtp']}}
+    if prepared['mail_provider_config'] is not None:
+        candidate['mail_provider_config'] = prepared['mail_provider_config']
     return derive_pair(candidate)
 
 
 def validate_pair(admin, runtime):
     _, expected = derive_pair(admin)
-    require(type(runtime) is dict and set(runtime) == RUNTIME_FIELDS, 'RUNTIME_SCHEMA')
+    require(type(runtime) is dict and set(runtime) == set(expected), 'RUNTIME_SCHEMA')
     try:
         matches = canonical(runtime) == canonical(expected)
     except (ValueError, TypeError, UnicodeError):

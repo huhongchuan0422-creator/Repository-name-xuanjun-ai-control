@@ -1,0 +1,21 @@
+{
+  "state": "EXAMPLE_NOT_DEPLOYABLE_NO_CREDENTIALS",
+  "shape": "Exactly {version,endpoint_allowlist,bindings} per scripts/community_mail_delivery.py build_mail_configuration; each binding exactly {provider,account_id,transport,endpoint,quota_scope,from_address,secret_ref}. This file is loaded only through community_mini_host_config.load_protected as the mail_provider_config target: parent directory and file owned by the runtime account (xuanjun-customer), no group/world bits, single hard link, <=65536 bytes.",
+  "version": 1,
+  "endpoint_allowlist": [
+    "https://api.resend.com"
+  ],
+  "bindings": [
+    {
+      "provider": "Resend",
+      "account_id": "ACCOUNT_ID_MATCHING_SECRETREF_DOCUMENT",
+      "transport": "HTTP",
+      "endpoint": "https://api.resend.com",
+      "quota_scope": "SHARED_POOL_SCOPE_OWNER_ASSIGNED",
+      "from_address": "VERIFIED_DOMAIN_SENDER_OWNER_CHANNEL_REQUIRED",
+      "secret_ref": "secretref:///var/lib/xuanjun-customer-center/secretref/resend-transactional-1.json"
+    }
+  ],
+  "secretref_document_shape": "The secret_ref target is a separate protected document with exactly {provider,account_id,readback}; provider/account_id must equal the binding's. readback keys are a subset of {secret,username,password,limits,pool_limits}: HTTP transport needs secret (issued by Task5 custody, never in this file, never in model context); limits must include daily and monthly for Resend and is clamped by RESEND_CEILINGS {daily:90,monthly:2700}; pool_limits defaults to limits. Transport authenticates before use; an unresolvable or mismatched document resolves to NOT_CONFIGURED and 发码 holds (VERIFICATION_CHANNEL_PENDING, no replay of UNKNOWN outcomes).",
+  "provider_endpoints": "Resend/SMTP2GO/Brevo HTTP endpoints are code-pinned (HTTP_ENDPOINTS); SMTP transport endpoints are code-pinned (SMTP_ENDPOINTS). Unknown provider values fail before IO."
+}
