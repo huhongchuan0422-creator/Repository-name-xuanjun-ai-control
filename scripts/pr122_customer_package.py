@@ -20,6 +20,12 @@ def build(output,commit,tree):
     paths.update({'scripts/community_mail_delivery.py','scripts/authorization_consumption_community.py','tests/test_email_crm_identity_mail_chain.py','tests/test_community_mail_delivery.py','tests/test_customer_http_length_delta.py'})
     paths.update({'tests/test_crm_metric_compat_0959.py','tests/test_crm_storage_import_boundary_1010.py','tests/test_customer_factory_serve_1042.py'})
     paths.update({'tests/test_customer_mail_worker_drain.py'})
+    # Packaged entry tests load this reviewed helper by exact file path
+    # (importlib.spec_from_file_location is invisible to the AST import walk
+    # above, and tools/ is not in any glob). Bind it explicitly so the unpacked
+    # closure is self-contained: source presence must not be assumed as
+    # artifact presence.
+    paths.add('tools/pr122_login_config_prepare.py')
     paths.add('scripts/community_license_region_areas.json')
     paths.add('docs/development/PR122_CUSTOMER_CENTER_CHANGE_CONTROL_20261016.md')
     paths.add('docs/development/PR122_CUSTOMER_CENTER_IDENTITY_CONTRACT_V1.md')
