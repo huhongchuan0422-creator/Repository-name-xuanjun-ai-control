@@ -37,7 +37,7 @@ class FirstClaimAssembly:
         return {k:rows[0][k] for k in ("tenant_id","principal_id","project_id","role_id","role_version")}
 
     def run(self,db_path,authority_key,task_id,action,*,admission_check=None):
-        if action not in ("register","claim","status"):
+        if action not in ("register","claim","status","renew"):
             raise ValueError("EXACT_FIRST_REGISTRATION_ACTION_REQUIRED")
         if not os.path.isfile(db_path):raise ValueError("EXISTING_CANONICAL_DATABASE_REQUIRED")
         # Formal verifier never adopts or promotes a TEST_ONLY ledger.
@@ -82,6 +82,19 @@ class FirstClaimAssembly:
             registered=s.development_contract(task_id)
             if canonical(registered)!=canonical(contract):
                 raise ValueError("CURRENT_CANONICAL_CLAIM_SCOPE_REQUIRED")
+            if action=="renew":
+                # Owner-approved same-task lease renewal only: same attempt,
+                # lease, fence, epoch, caller and resources; the custodian
+                # supplies the renewed signed grant through protected custody.
+                result=s.renew_development_authority(task_id,
+                    custody["owner_grant"],custody["developer_credential"],
+                    admission_check=current)
+                task=s._task(task_id)
+                result.update(action=action,task_id=task_id,
+                    lease_generation_kept=True,claim_is_renewal=True,
+                    execution_started=task["started_at"] is not None,
+                    browser_session_created=False)
+                return result
             if action=="claim":
                 policy=ExecutionPolicyGateway(g,context)
                 resources=g.canonical_resources(task_id)
@@ -116,7 +129,7 @@ def main(argv=None):
     parser.add_argument("--mcp-development-config-file",required=True)
     parser.add_argument("--authority-key-file",required=True)
     parser.add_argument("--task-id",required=True)
-    parser.add_argument("--action",choices=("register","claim","status"),required=True)
+    parser.add_argument("--action",choices=("register","claim","status","renew"),required=True)
     args=parser.parse_args(argv)
     host=load_host(args.mcp_development_config_file,db_path=args.db)
     assembly=FirstClaimAssembly(host)

@@ -1,6 +1,7 @@
 """Real signature/canonical APIs, synthetic custody; never live identity proof."""
 import base64
 import contextlib
+import time
 import copy
 import io
 import json
@@ -103,3 +104,99 @@ class FirstClaimAssemblyTests(unittest.TestCase):
         self.assertEqual(self.count("DEVELOPMENT_CONTRACT"),0)
 
 if __name__=="__main__":unittest.main()
+
+class RenewalAssemblyTests(FirstClaimAssemblyTests):
+    """Same-generation lease renewal under the unchanged signing protocol."""
+    def sign_renewal(self,valid_until):
+        import base64,hashlib,json,time
+        from development_authority import canonical_bytes
+        grant=dict(issuer='owner-auth',subject='test-executor',
+            developer=self.f.contract['developer'],
+            contract_sha256=hashlib.sha256(canonical_bytes(self.f.contract)).hexdigest(),
+            valid_until=valid_until)
+        grant['signature']=base64.b64encode(self.f.private.sign(canonical_bytes(grant))).decode()
+        return grant
+    def expire(self):
+        self.f.s.db.execute("UPDATE tasks SET authority_valid_until=? WHERE task_id=?",
+            (time.time()-60,'demo-b'));self.f.s.db.commit()
+        self.f.s.db.execute('UPDATE resource_claims SET updated_at=? WHERE task_id=?',
+            (time.time()-60,'demo-b'));self.f.s.db.commit()
+    def generation(self):
+        t=self.f.s._task('demo-b')
+        return {k:t[k] for k in ('state','attempt_id','lease_id','fence','epoch',
+            'authority_state','authority_caller_id','authority_run_id',
+            'authority_session_id','authority_gateway_id','resource_scope_digest')}
+    def test_renew_expired_lease_keeps_generation_and_unblocks_writer(self):
+        self.run_action("register");claimed=self.run_action("claim");before=self.generation()
+        claims_before=[tuple(r) for r in self.f.s.db.execute(
+            "SELECT resource_key,attempt_id,fence,epoch,state FROM resource_claims ORDER BY resource_key")]
+        self.expire()
+        valid=time.time()+7200
+        self.f.custody['owner_grant']=self.sign_renewal(valid)
+        renewed=self.run_action("renew")
+        self.assertFalse(renewed['duplicate'])
+        self.assertEqual(renewed['authority_valid_until'],valid)
+        self.assertEqual(self.generation(),before)  # attempt/lease/fence/epoch/caller/state unchanged
+        self.assertEqual(renewed['attempt_id'],claimed['attempt_id'])
+        self.assertEqual(renewed['fence'],claimed['fence']);self.assertEqual(renewed['epoch'],claimed['epoch'])
+        self.assertEqual(self.f.s.db.execute("SELECT count(*) FROM events WHERE kind='AUTHORITY_RENEWAL'").fetchone()[0],1)
+        self.assertEqual([tuple(r) for r in self.f.s.db.execute(
+            "SELECT resource_key,attempt_id,fence,epoch,state FROM resource_claims ORDER BY resource_key")],claims_before)
+        # functional unblock: the same ticket now passes the shipped expiry gate
+        task=self.f.s._task('demo-b');ticket=self.f.s._authority_ticket(task)
+        row,now=self.f.s._validate_writer_locked(ticket,self.f.custody['caller'],
+            task['authority_lock_provider_id'])
+        self.assertEqual(row['authority_valid_until'],valid)
+    def test_renew_replay_is_idempotent_and_second_grant_cannot_roll(self):
+        self.run_action("register");self.run_action("claim");self.expire()
+        valid=time.time()+7200
+        self.f.custody['owner_grant']=self.sign_renewal(valid)
+        first=self.run_action("renew")
+        again=self.run_action("renew")
+        self.assertTrue(again['duplicate'])
+        self.assertEqual(again['authority_valid_until'],first['authority_valid_until'])
+        self.assertEqual(again['renewal_event_sha256'],first['renewal_event_sha256'])
+        rolled=time.time()+14400
+        self.f.custody['owner_grant']=self.sign_renewal(rolled)
+        with self.assertRaisesRegex(ValueError,'AUTHORITY_RENEWAL_CONFLICT'):
+            self.run_action("renew")
+        self.assertEqual(self.f.s._task('demo-b')['authority_valid_until'],valid)
+        self.assertEqual(self.f.s.db.execute("SELECT count(*) FROM events WHERE kind='AUTHORITY_RENEWAL'").fetchone()[0],1)
+    def test_renew_rejects_forged_expired_pre_claim_and_unregistered(self):
+        # unregistered contract
+        with self.assertRaisesRegex(ValueError,'DEVELOPMENT_CONTRACT_REQUIRED'):
+            self.run_action("renew")
+        self.run_action("register");self.run_action("claim");self.expire()
+        forged=self.sign_renewal(time.time()+7200);forged['signature']=base64.b64encode(b'0'*64).decode()
+        self.f.custody['owner_grant']=forged
+        with self.assertRaisesRegex(ValueError,'OWNER_GRANT_SIGNATURE_INVALID'):
+            self.run_action("renew")
+        # expired renewal grant cannot renew (old grant expiry is not a bypass)
+        self.f.custody['owner_grant']=self.sign_renewal(time.time()-1)
+        with self.assertRaisesRegex(ValueError,'AUTHENTICATED_OWNER_GRANT_REQUIRED'):
+            self.run_action("renew")
+        # grant for another contract digest is not authority here
+        other=dict(self.f.contract,allowed_files=['other.py'])
+        self.f.custody['owner_grant']=self.sign_renewal(time.time()+7200)  # digest of original contract
+        # tamper the subject instead: same signer, different subject
+        g=dict(self.f.custody['owner_grant'])
+        g['subject']='someone-else'
+        from development_authority import canonical_bytes
+        g.pop('signature')
+        g['signature']=base64.b64encode(self.f.private.sign(canonical_bytes(g))).decode()
+        self.f.custody['owner_grant']=g
+        with self.assertRaisesRegex(ValueError,'CANONICAL_OWNER_CLAIM_REQUIRED|AUTHENTICATED_OWNER_GRANT_REQUIRED|CURRENT_CANONICAL'):
+            self.run_action("renew")
+        self.assertEqual(self.f.s.db.execute("SELECT count(*) FROM events WHERE kind='AUTHORITY_RENEWAL'").fetchone()[0],0)
+        # rejected attempts left no half update; a valid grant then succeeds once
+        self.f.custody['owner_grant']=self.sign_renewal(time.time()+7200)
+        ok=self.run_action("renew");self.assertFalse(ok['duplicate'])
+        # and the same-generation replay is the only duplicate path
+        self.assertTrue(self.run_action("renew")['duplicate'])
+    def test_renew_before_claim_is_not_a_generation_path(self):
+        self.run_action("register")
+        self.f.custody['owner_grant']=self.sign_renewal(time.time()+7200)
+        with self.assertRaisesRegex(ValueError,'RENEWAL_SAME_VALID_GENERATION_REQUIRED'):
+            self.run_action("renew")
+        self.assertEqual(self.f.s.db.execute("SELECT count(*) FROM events WHERE kind='AUTHORITY_RENEWAL'").fetchone()[0],0)
+        self.assertEqual(self.f.s._task('demo-b')['authority_state'],'NONE')

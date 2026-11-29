@@ -1449,6 +1449,122 @@ class Supervisor(object):
                                  lease_id, lock_provider_id, resource_keys,
                                  valid_until, admission_check=(lambda db:admission_check()) if admission_check is not None else None)
 
+    def renew_development_authority(self, task_id, owner_grant,
+                                    developer_credential, admission_check=None):
+        """Renew the SAME writer generation once under the original protocol.
+
+        Reuses the unchanged signing/verification path (same trust anchor, same
+        exact grant shape, same subject/developer/contract digest) and the same
+        verifier gate claim_development_writer requires. It never mints a new
+        attempt/lease/fence/epoch or caller context, never relaxes an existing
+        check, and is not a claim/takeover. The renewed deadline is the value
+        inside the custodian-issued grant (actual system issuance plus the
+        approved term); this method never invents issuance time. Exactly one
+        renewal per generation is admissible: a replay of the same grant is an
+        idempotent duplicate, while a second different grant is rejected, so
+        repeated requests can never roll the term forward again.
+        """
+        contract = self.development_contract(task_id)
+        verifier = self.development_identity_verifier
+        if verifier is None:
+            raise ValueError('AUTHENTICATED_DEVELOPMENT_IDENTITY_REQUIRED')
+        contract_sha = hashlib.sha256(canonical(contract).encode()).hexdigest()
+        if not (verifier.production_trusted or (verifier.test_only and
+                os.environ.get('XUANJUN_TEST_ONLY_IDENTITY') == '1')):
+            raise ValueError('TRUSTED_IDENTITY_VERIFIER_REQUIRED')
+        identity = verifier.verify(owner_grant, developer_credential, task_id,
+                                   contract_sha)
+        required = {'task_id', 'contract_sha256', 'owner', 'developer'}
+        if (not isinstance(identity, dict) or set(identity) != required
+                or identity['task_id'] != task_id
+                or identity['contract_sha256'] != contract_sha
+                or identity['developer'] != contract['developer']):
+            raise ValueError('CANONICAL_DEVELOPMENT_CONTRACT_MISMATCH')
+        now = self.clock()
+        valid_until = owner_grant.get('valid_until')
+        if not finite(now) or not finite(valid_until) or now >= valid_until:
+            raise ValueError('FRESH_AUTHORITY_DEADLINE_REQUIRED')
+        self.db.execute('BEGIN IMMEDIATE')
+        with self.db:
+            if admission_check is not None:
+                admission_check()
+            task = self._task(task_id)
+            if (identity['owner']
+                    != {'issuer': 'owner-auth', 'subject': task['owner']}):
+                raise ValueError('CANONICAL_DEVELOPMENT_CONTRACT_MISMATCH')
+            event_id = 'authority-renewal-v1'
+            prior = self.db.execute('''SELECT * FROM events
+              WHERE task_id=? AND attempt_id=? AND event_id=?''',
+              (task_id, task['attempt_id'], event_id)).fetchone()
+            if prior is not None:
+                if (prior['kind'] != 'AUTHORITY_RENEWAL'
+                        or hashlib.sha256(prior['payload_json'].encode(
+                            'utf-8')).hexdigest() != prior['evidence_ref']):
+                    raise ValueError('AUTHORITY_RENEWAL_CONFLICT')
+                recorded = json.loads(prior['payload_json'])
+                same = (recorded.get('owner_grant') == owner_grant
+                        and recorded.get('contract_sha256') == contract_sha
+                        and recorded.get('attempt_id') == task['attempt_id']
+                        and recorded.get('lease_id') == task['lease_id']
+                        and recorded.get('fence') == task['fence']
+                        and recorded.get('epoch') == task['epoch']
+                        and task['authority_valid_until']
+                        == recorded.get('renewed_valid_until'))
+                if same:
+                    return {'duplicate': True, 'task_id': task_id,
+                            'attempt_id': task['attempt_id'],
+                            'lease_id': task['lease_id'],
+                            'fence': task['fence'], 'epoch': task['epoch'],
+                            'state': task['state'],
+                            'authority_valid_until': task['authority_valid_until'],
+                            'renewed_at': recorded.get('renewed_at'),
+                            'renewal_event_sha256': prior['evidence_ref']}
+                raise ValueError('AUTHORITY_RENEWAL_CONFLICT')
+            previous = task['authority_valid_until']
+            if (task['authority_state'] != 'VALID' or task['state'] not in ACTIVE
+                    or not finite(previous) or not valid_until > previous):
+                raise ValueError('RENEWAL_SAME_VALID_GENERATION_REQUIRED')
+            keys = self._exact_resource_keys(
+                json.loads(task['resource_scope_json']))
+            claims = [dict(r) for r in self.db.execute('''SELECT * FROM
+              resource_claims WHERE task_id=? ORDER BY resource_key''',
+              (task_id,)).fetchall()]
+            if ([r['resource_key'] for r in claims] != list(keys)
+                    or any(r['state'] != 'VALID'
+                           or r['attempt_id'] != task['attempt_id']
+                           or r['fence'] != task['fence']
+                           or r['epoch'] != task['epoch'] for r in claims)):
+                raise ValueError('RENEWAL_RESOURCE_COVERAGE_INCOMPLETE')
+            payload = {'schema': 1, 'kind': 'AUTHORITY_RENEWAL_V1',
+                       'task_id': task_id, 'attempt_id': task['attempt_id'],
+                       'lease_id': task['lease_id'], 'fence': task['fence'],
+                       'epoch': task['epoch'],
+                       'contract_sha256': contract_sha,
+                       'previous_valid_until': previous,
+                       'renewed_valid_until': float(valid_until),
+                       'renewed_at': now, 'owner_grant': owner_grant}
+            body = canonical(payload)
+            evidence_ref = hashlib.sha256(body.encode('utf-8')).hexdigest()
+            self.db.execute('INSERT INTO events VALUES (?,?,?,?,?,?,?,?)',
+                (task_id, task['attempt_id'], event_id, 'AUTHORITY_RENEWAL',
+                 now, 'PHASE_EXECUTION', evidence_ref, body))
+            self.db.execute('''UPDATE tasks SET authority_valid_until=?,
+              last_event_at=?,updated_at=? WHERE task_id=? AND
+              authority_state='VALID' AND attempt_id=? AND lease_id=? AND
+              fence=? AND epoch=? AND authority_valid_until=?''',
+              (valid_until, now, now, task_id, task['attempt_id'],
+               task['lease_id'], task['fence'], task['epoch'], previous))
+            if self.db.execute('SELECT changes()').fetchone()[0] != 1:
+                raise ValueError('RENEWAL_CAS_FAILED')
+            return {'duplicate': False, 'task_id': task_id,
+                    'attempt_id': task['attempt_id'],
+                    'lease_id': task['lease_id'], 'fence': task['fence'],
+                    'epoch': task['epoch'], 'state': task['state'],
+                    'authority_valid_until': float(valid_until),
+                    'previous_valid_until': previous,
+                    'renewed_at': now,
+                    'renewal_event_sha256': evidence_ref}
+
     def _validate_writer_locked(self, ticket, caller, lock_provider_id):
         now = self.clock()
         caller = self._caller(caller)
