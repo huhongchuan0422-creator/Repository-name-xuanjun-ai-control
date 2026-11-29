@@ -45,3 +45,30 @@ Idempotence and anti-rolling: exactly one renewal is admitted per generation. Re
     PYTHONPATH="$RELEASE/scripts" "$PY" "$RELEASE/scripts/task_center_first_claim.py" --db "$CANONICAL_DB" --mcp-development-config-file "$PROTECTED_CONFIG" --authority-key-file "$PROTECTED_TENANT_KEY" --task-id tc-real-development-20261123-4d99c26f2b07 --action renew
 
 Unknown response → `--action status` once (reports state/attempt/lease/fence/epoch/authority_valid_until), reconcile, then decide; do not repeat renew speculatively. Renewal tests ship in tests/test_first_claim_assembly.py (generation-kept positive including writer unblock through the shipped expiry gate, replay idempotence, no-rolling, forged/expired/subject-drift rejection, pre-claim rejection, zero renewal events on failure). Fixture passes are not production issuance receipts; production issuance and apply remain 小维ed43's actions under the approved original ticket.
+
+### Controlled renewal intake and recovery (2026-11-29 delta)
+`--action renew` additionally accepts `--custody-file` plus `--issued-grant-file`
+(the single already-signed 0600 grant). This seat still never signs: passing the
+issued ticket drives, under the same-scope fence lock root and this generation's
+exact canonical resource keys: (1) verifier-gated admission of the ticket BEFORE
+any protected write; (2) a journalled durable custody update (owner_grant and the
+outer valid_until set consistently to the ticket's deadline; caller/credential/
+lock_root/identity fields preserved byte-for-field), fsynced with read-back; (3)
+the canonical CAS renewal inside the same transaction with the claim path's
+custody re-read comparison — a different ticket appearing mid-transaction aborts
+with `REGISTRATION_CUSTODY_CHANGED` and zero events/zero canonical updates; (4)
+explicit recovery branches in `<custody-file>.renewal-journal`: deterministic
+pre-commit failure restores the ORIGINAL stored ticket (`rolled_back`), a crash
+after the custody write resumes only with the SAME persisted ticket, and a lost
+response after the DB commit reconciles to duplicate:true from the journal —
+a second, different ticket while unresolved is refused
+(`RENEWAL_PENDING_GRANT_MISMATCH`). No manual DB edit is ever part of recovery.
+
+Read-only reconciliation output: `--action status --custody-file …` returns the
+actual canonical `authority_valid_until`, the same-generation `renewal_count` and
+`renewal_event_sha256`, the journal phase/op_ref, and the consistency booleans
+`grant_signature_verified`, `renewal_ticket_matches_custody`,
+`renewal_deadline_matches_canonical`, `custody_outer_deadline_matches_grant` —
+references and booleans only, never grant bodies or secrets. Delta tests:
+tests/test_renewal_controlled_recovery.py (six cases matching the six contract
+points above; synthetic identities only).
