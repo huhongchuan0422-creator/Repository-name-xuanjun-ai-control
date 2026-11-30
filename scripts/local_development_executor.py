@@ -75,6 +75,26 @@ def _strict_json(raw):
 
 
 class LocalDevelopmentExecutor:
+    def _auto_fault_intake(self,task_id,attempt_id,kind,evidence,version_ref,
+                           protected_refs):
+        """Fault self-healing V1 producer-entry adapter (existing host local
+        executor seam only). Best-effort by contract: the original business
+        exception and return paths are byte-identical, the intake never
+        re-executes anything, and a failed intake leaves the durable
+        FAULT_INTAKE_PENDING marker inside fault_intake instead of silence
+        (review fix 20261130). Owner/entry are the origin assignment as the
+        routed claim-candidate, not a verified professional match.
+        """
+        try:
+            import fault_intake
+            task=self.supervisor._task(task_id)
+            return fault_intake.record_fault(self.supervisor,
+                task_id=task_id,attempt_id=attempt_id,kind=kind,
+                evidence=evidence,owner=task['owner'],entry=task['entry'],
+                version_ref=version_ref,protected_refs=protected_refs)
+        except Exception:
+            return None
+
     def __init__(self, control, fence, profile, admission_check=None, execution_provider=None):
         required={'project_id','role_id','role_version','principal_id','repository',
                   'branch','repository_root','resource_key','allowed_file','max_source_bytes'}
@@ -177,7 +197,19 @@ class LocalDevelopmentExecutor:
         if self.admission_check is not None:self.admission_check()
         p=self.profile;task,contract,proposal,raw=self._read_proposal(task_id,attempt_id,request_id)
         syntax=check_bytes(p['allowed_file'],raw)
-        if syntax['state']!='PASS_SYNTAX':raise ValueError('SOURCE_SYNTAX_REJECTED')
+        if syntax['state']!='PASS_SYNTAX':
+            # Real producer entry: a rejected source at the existing syntax
+            # gate is a definitive TEST failure, registered before the
+            # unchanged business raise (review fix 20261130).
+            self._auto_fault_intake(task_id,attempt_id,'TEST_FAILED',
+                {'source':'local_development_executor',
+                 'stage':'SOURCE_SYNTAX_GATE','error':'SOURCE_SYNTAX_REJECTED',
+                 'state':syntax['state'],'allowed_file':p['allowed_file'],
+                 'request_id':request_id,
+                 'source_sha256':hashlib.sha256(raw).hexdigest()},
+                contract['target_base_sha'],
+                ['task:%s/attempt:%s/request:%s'%(task_id,attempt_id,request_id)])
+            raise ValueError('SOURCE_SYNTAX_REJECTED')
         self._check_root()
         before=contract['target_base_sha'];ref='refs/heads/'+p['branch']
         before_tree=self._git('rev-parse',before+'^{tree}')
@@ -352,7 +384,27 @@ class LocalDevelopmentExecutor:
                         'next_action':'RECONCILE_ORIGINAL_EXECUTION'}
         else:
             if self.admission_check is not None:self.admission_check()
-            observation=provider(intent,raw)
+            try:
+                observation=provider(intent,raw)
+            except BaseException as failure:
+                # The pinned fallback provider raises exactly
+                # PRODUCER_HTTP_TEST_NOT_PASSED for an observed test failure;
+                # anything else leaves the effect unknown. Registered before
+                # the unchanged re-raise; never re-invoked here.
+                self._auto_fault_intake(task_id,attempt_id,
+                    'TEST_FAILED' if (isinstance(failure,ValueError) and
+                        str(failure)=='PRODUCER_HTTP_TEST_NOT_PASSED')
+                    else 'EXECUTION_UNKNOWN',
+                    {'source':'local_development_executor',
+                     'stage':'PRODUCER_HTTP_ACCEPTANCE',
+                     'error':type(failure).__name__,
+                     'source_operation_id':candidate['source_operation_id'],
+                     'code_commit':binding['code_commit'],
+                     'test_reference_sha256':REFERENCE_SHA256},
+                    binding['code_commit'],
+                    ['events:%s/%s/producer-http-intent:%s'%(task_id,
+                        attempt_id,candidate['source_operation_id'])])
+                raise
         if (not isinstance(observation,dict) or set(observation)!={'intent_sha256','result','test_reference_sha256','source_sha256','artifact_sha256'}
             or observation['intent_sha256']!=intent_digest
             or observation['result']!={'state':'PASS','detail':'HTTP_PUBLIC_CONTRACT'}
@@ -360,6 +412,22 @@ class LocalDevelopmentExecutor:
             or observation['source_sha256']!=source_sha256
             or not isinstance(observation['artifact_sha256'],str)
             or re.fullmatch('[0-9a-f]{64}',observation['artifact_sha256']) is None):
+            # Observation shape/result rejected: the run already happened, so
+            # a not-PASS observation is definitive and every other malformed
+            # observation registers EXECUTION_UNKNOWN (reconcile-only, never
+            # replayed) before the unchanged business raise.
+            self._auto_fault_intake(task_id,attempt_id,
+                'EXECUTION_UNKNOWN',
+                {'source':'local_development_executor',
+                 'stage':'PRODUCER_HTTP_ACCEPTANCE',
+                 'error':'PRODUCER_HTTP_TEST_BINDING_MISMATCH',
+                 'source_operation_id':candidate['source_operation_id'],
+                 'code_commit':binding['code_commit'],
+                 'test_reference_sha256':REFERENCE_SHA256,
+                 'candidate_sha256':binding['candidate_sha256']},
+                binding['code_commit'],
+                ['events:%s/%s/producer-http-intent:%s'%(task_id,
+                    attempt_id,candidate['source_operation_id'])])
             raise ValueError('PRODUCER_HTTP_TEST_BINDING_MISMATCH')
         self.control.db.execute('BEGIN IMMEDIATE')
         with self.control.db:

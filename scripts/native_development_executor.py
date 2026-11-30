@@ -76,23 +76,41 @@ def _try_fault_ticket(s,candidate,receipt):
     never mask or replace the original exception (the unchanged re-drive
     through the durable receipt reconciles the ticket instead).
     record_fault is deterministic per event, so reconciliation never
-    duplicates a ticket and never re-executes anything."""
+    duplicates a ticket and never re-executes anything.
+
+    Review fix 20261130: the swallow is no longer silent. When the intake
+    path itself fails, the original outbox route keeps a durable
+    FAULT_INTAKE_PENDING marker (idempotent, register-only recovery via
+    fault_intake.reconcile_intake_pending), so a lost ticket is a
+    reconcilable pending state, never a disappeared fault.
+    """
     try:
         return _fault_ticket(s,candidate,receipt)
-    except Exception:
+    except Exception as failure:
+        try:
+            from fault_intake import mark_intake_pending
+            mark_intake_pending(s,**_fault_ticket_args(s,candidate,receipt),
+                error=failure)
+        except Exception:
+            return None
         return None
 
 
-def _fault_ticket(s,candidate,receipt):
-    """Fault self-healing V1: attach the canonical fault ticket for an
-    observed native failure. record_fault derives a deterministic task id
-    from (origin task, attempt, kind, evidence digest), so the same event
-    never duplicates and no code here re-executes or replays anything.
+def _fault_ticket_args(s,candidate,receipt):
+    """Deterministic sanitized intake arguments for one observed event.
+
     owner/entry are the origin assignment as the routed claim-candidate,
     not a verified professional match. Raw evidence never enters the row;
-    only digests of the receipt's sanitized fields are stored."""
-    from fault_intake import record_fault
+    the durable facts are the receipt's sanitized fields plus the ORIGINAL
+    ledger coordinates (safe reference map) that let a ticket holder
+    legitimately locate the evidence within the same task/attempt boundary
+    (review fix 20261130). Stream locators are ledger-relative names only
+    (retention from 38305a2), never bodies.
+    """
     task=s._task(candidate['task_id'])
+    eid=execution_event(candidate)
+    cid=digest(candidate)
+    origin='events:%s/%s/%s'%(candidate['task_id'],candidate['attempt_id'],eid)
     if receipt:
         kind=('EXECUTION_FAILED' if receipt['state']=='FAILED'
               else 'EXECUTION_UNKNOWN')
@@ -104,14 +122,31 @@ def _fault_ticket(s,candidate,receipt):
             'tests_executed':receipt['tests_executed'],
             'result_sha256':receipt['result_sha256']}
         version=receipt['code_commit']
+        refs=[origin,origin+':intent',
+            'native-execution-evidence/%s.stderr'%cid,
+            'native-execution-evidence/%s.stdout'%cid]
     else:
         kind='EXECUTION_UNKNOWN'
         evidence={'source':'native_development_executor',
             'code_commit':candidate['code_commit']}
         version=candidate['code_commit']
-    return record_fault(s,task_id=candidate['task_id'],
-        attempt_id=candidate['attempt_id'],kind=kind,evidence=evidence,
-        owner=task['owner'],entry=task['entry'],version_ref=version)
+        # Only the intent row is guaranteed at an unknown-effect seam; the
+        # result row may legitimately not exist and is not referenced.
+        refs=[origin+':intent']
+    return {'task_id':candidate['task_id'],
+        'attempt_id':candidate['attempt_id'],'kind':kind,
+        'evidence':evidence,'owner':task['owner'],'entry':task['entry'],
+        'version_ref':version,'protected_refs':refs}
+
+
+def _fault_ticket(s,candidate,receipt):
+    """Fault self-healing V1: attach the canonical fault ticket for an
+    observed native failure. record_fault derives a deterministic task id
+    from (origin task, attempt, kind, evidence digest), so the same event
+    never duplicates and no code here re-executes or replays anything.
+    """
+    from fault_intake import record_fault
+    return record_fault(s,**_fault_ticket_args(s,candidate,receipt))
 
 
 class NativeDevelopmentExecutor:
@@ -185,11 +220,20 @@ class NativeDevelopmentExecutor:
         # second intent, execution id or claim.
         receipt=None
         if prior:
-            receipt=self.runner.lookup(cid)
-            if receipt is None:
-                status=getattr(self.runner,'status',None)
-                if callable(status) and status(cid).get('state')=='NOT_SENT':
-                    receipt=self._execute(s,candidate,request,files)
+            # Review fix 20261130: lookup/status failures are faults too and
+            # must not escape unregistered. The ORIGINAL exception still
+            # propagates byte-identical; intake is attached before re-raise,
+            # with a durable pending fallback inside _try_fault_ticket.
+            try:
+                receipt=self.runner.lookup(cid)
+                if receipt is None:
+                    status=getattr(self.runner,'status',None)
+                    if (callable(status)
+                            and status(cid).get('state')=='NOT_SENT'):
+                        receipt=self._execute(s,candidate,request,files)
+            except BaseException:
+                _try_fault_ticket(s,candidate,None)
+                raise
         else:
             receipt=self._execute(s,candidate,request,files)
         if receipt is None:
@@ -207,6 +251,10 @@ class NativeDevelopmentExecutor:
                 or type(receipt['tests_executed']) is not int or receipt['tests_executed']<1
                 or not isinstance(receipt['result_sha256'],str)
                 or re.fullmatch('[0-9a-f]{64}',receipt['result_sha256']) is None):
+            # An invalid (untrusted-shape) receipt proves nothing about the
+            # effect: registered as EXECUTION_UNKNOWN (reconcile-only, never
+            # replayed) BEFORE the unchanged business raise (review 13:46).
+            _try_fault_ticket(s,candidate,None)
             raise ValueError('EXACT_TRUSTED_NATIVE_EXECUTION_RECEIPT_REQUIRED')
         value={'candidate_sha256':cid,'receipt':copy.deepcopy(receipt)}
         s.db.execute('BEGIN IMMEDIATE')
