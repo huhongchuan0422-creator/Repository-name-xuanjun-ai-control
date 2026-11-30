@@ -141,4 +141,101 @@ class LocalMailSink(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'HTTP_OR_SMTP_TRANSPORT_REQUIRED'):
             ProviderBinding('Resend','synthetic','LOCAL','/sink',{'daily':100,'monthly':3000},True)
 
+class LocalMailEffectStatusChain(unittest.TestCase):
+    """只读effect/status -> 单次LOCAL_ONLY合成drain -> metadata-only读回 adapter.
+    Synthetic only, same guards as above: no network, no production path, no real
+    secret. Status must be provably read-only and must never re-execute UNKNOWN."""
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
+        self.ws=Path(self.temp.name)/'ws';self.root=self.ws/'center';self.sink=self.ws/'sink'
+        self.cfg=write_config(Path(self.temp.name)/'local.json',self.root,self.sink)
+        for guard in network_guard():guard.start();self.addCleanup(guard.stop)
+
+    def workspace_state(self):
+        # Semantic proof of zero re-execution: persisted sink record bytes plus
+        # the isolated control rows. SQLite may refresh transient -shm/-wal side
+        # files on any reader connection (mode=ro included, identical to the
+        # reviewed readback join), so those are not application-state writes.
+        sinks={str(p.name):p.read_bytes() for p in sorted(self.sink.glob('*.json'))} if self.sink.exists() else {}
+        db_path=self.root/'center.sqlite'
+        rows=None
+        if db_path.exists():
+            db=sqlite3.connect('file:'+str(db_path)+'?mode=ro',uri=True)
+            try:rows=(db.execute('SELECT COUNT(*) FROM mail_provider_attempts').fetchone()[0],
+                      db.execute('SELECT COUNT(*) FROM outbox').fetchone()[0],
+                      tuple(sorted(tuple(r) for r in db.execute('SELECT id,outcome,detail FROM mail_provider_attempts'))))
+            finally:db.close()
+        return {'sinks':sinks,'rows':rows}
+
+    def test_status_is_read_only_binds_implementation_and_needs_no_keys(self):
+        before=self.workspace_state()
+        st=ops.local_mail_command('local-mail-status',str(self.cfg))
+        self.assertEqual(st['protocol'],'XJ-LOCAL-MAIL-EFFECT-STATUS-V1')
+        self.assertIs(st['network_delivery'],False)
+        self.assertEqual(st['effect_scope'],'LOCAL_PERSISTENCE_ONLY')
+        self.assertEqual(st['effect'],'NO_EFFECT_YET')
+        self.assertEqual(st['sink']['records'],[])
+        # Read-only probe creates nothing at all: no root, no sink, no db.
+        self.assertEqual(self.workspace_state(),before)
+        self.assertFalse(self.root.exists());self.assertFalse(self.sink.exists())
+        # Keys/credentials deliberately absent: status is a plain read interface.
+        stripped=write_config(Path(self.temp.name)/'status-nokeys.json',self.root,self.sink)
+        read=json.loads(stripped.read_text())
+        for field in ('keys','active_key','providers','deployment_profile'):read.pop(field)
+        stripped.write_text(json.dumps(read))
+        self.assertEqual(ops.local_mail_command('local-mail-status',str(stripped))['effect'],'NO_EFFECT_YET')
+        # After the single drain the same read-only probe reports persistence and
+        # the implementation digests an install caller binds against.
+        ops.local_mail_command('local-mail-drain',str(self.cfg))
+        state_after_drain=self.workspace_state()
+        st2=ops.local_mail_command('local-mail-status',str(self.cfg))
+        self.assertEqual(st2['effect'],'LOCAL_PERSISTED')
+        self.assertEqual(len(st2['sink']['records']),1)
+        control=st2['sink']['records'][0]['control_state']
+        self.assertEqual(control['outcome'],'ACCEPTED')
+        self.assertEqual(control['detail'],'LOCAL_SINK_PERSISTED')
+        self.assertEqual(control['outbox_status'],'ACCEPTED')
+        self.assertEqual(st2['outbox_statuses'].get('ACCEPTED'),1)
+        self.assertEqual(self.workspace_state(),state_after_drain)  # no state writes
+        from scripts.pr122_customer_core import digest as dig
+        self.assertEqual(st2['implementation_sha256']['scripts/pr122_customer_ops.py'],dig(Path(ops.__file__).read_bytes()))
+        import scripts.community_mail_delivery as mail_module
+        self.assertEqual(st2['implementation_sha256']['scripts/community_mail_delivery.py'],dig(Path(mail_module.__file__).read_bytes()))
+
+    def test_verify_chain_single_drain_metadata_only(self):
+        res=ops.local_mail_command('local-mail-verify',str(self.cfg))
+        self.assertEqual(res['protocol'],'XJ-LOCAL-MAIL-VERIFY-V1')
+        self.assertIs(res['network_delivery'],False)
+        self.assertEqual(res['status']['effect'],'NO_EFFECT_YET')  # step 1 read-only
+        self.assertEqual(res['drain']['register'],'CHECK_VERIFICATION_CHANNEL')  # step 2 once
+        self.assertIs(res['readback']['network_delivery'],False)   # step 3 metadata only
+        self.assertEqual(len(res['readback']['records']),1)
+        self.assertEqual(res['readback']['records'][0]['control_state']['outcome'],'ACCEPTED')
+        files=list(self.sink.glob('*.json'));self.assertEqual(len(files),1)
+        blob=json.dumps(res)
+        for leak in (SYNTH_EMAIL,'password','token','SYNTHETIC','secret'):
+            self.assertNotIn(leak.lower(),blob.lower())
+
+    def test_status_reports_uncertain_without_reexecution(self):
+        ops.local_mail_command('local-mail-drain',str(self.cfg))
+        # Synthetic uncertainty in the isolated workspace only: mark the attempt
+        # UNKNOWN (simulating an uncertain provider state after restart).
+        db=sqlite3.connect(self.root/'center.sqlite')
+        db.execute("UPDATE mail_provider_attempts SET outcome='UNKNOWN'");db.commit();db.close()
+        before=self.workspace_state()
+        st=ops.local_mail_command('local-mail-status',str(self.cfg))
+        self.assertEqual(st['effect'],'UNCERTAIN_RECONCILE_REQUIRED')
+        # Honest silence, no auto re-drive: identical workspace state afterwards.
+        self.assertEqual(self.workspace_state(),before)
+        self.assertEqual(len(list(self.sink.glob('*.json'))),1)
+
+    def test_status_and_verify_reject_production_shapes(self):
+        with self.assertRaises(Denied):ops.local_mail_command('local-mail-status',str(write_config(
+            Path(self.temp.name)/'prod-status.json',Path('/var/lib/xuanjun-customer-center'),self.sink)))
+        with self.assertRaises(Denied):ops.local_mail_command('local-mail-verify',str(write_config(
+            Path(self.temp.name)/'prod-verify.json',self.root,Path('/etc/xuanjun-customer-center/sink'))))
+        with self.assertRaises(Denied):ops.local_mail_command('local-mail-status',str(
+            write_config(Path(self.temp.name)/'hosted.json',self.root,self.sink,
+                local_mail={'mode':'HOSTED','root':str(self.root),'sink':str(self.sink)})))
+
 if __name__=='__main__':unittest.main()

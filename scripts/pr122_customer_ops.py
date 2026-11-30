@@ -207,6 +207,55 @@ def restore(backup_file,target,backup_key,keys,active_key):
         return {**check,'restored':'ISOLATED_MAINTENANCE','fresh_authority_required':True,'old_sessions_invalid':True,'old_grants_invalid':True}
     finally:c.db.close()
 
+def local_sink_control_states(isolation,records,*,missing_ok):
+    """Read-only join of sink metadata with the isolated Center plaintext control
+    columns (message_key/outcome/detail/outbox status) plus outbox status counts.
+    No credentials, no writes; mode=ro only. When the control db is absent and
+    missing_ok is set, returns empty aggregates instead of failing (the status
+    probe legitimately runs before any drain)."""
+    db_path=isolation['root']/'center.sqlite'
+    if missing_ok and not db_path.exists():return [],{}
+    db=sqlite3.connect('file:'+str(db_path)+'?mode=ro',uri=True)
+    db.row_factory=sqlite3.Row
+    try:
+        controls=[]
+        for record in records:
+            row=db.execute('SELECT a.message_key,a.outcome,a.detail,a.provider,o.status AS outbox_status FROM mail_provider_attempts a LEFT JOIN outbox o ON o.id=substr(a.message_key,8) WHERE a.id=?',(record['attempt_id'],)).fetchone()
+            controls.append(dict(row) if row is not None else None)
+        statuses={row['status']:row['n'] for row in db.execute('SELECT status,COUNT(*) AS n FROM outbox GROUP BY status')}
+    finally:db.close()
+    return controls,statuses
+
+def local_mail_effect_status(isolation):
+    """Read-only application effect/status probe for the LOCAL_ONLY entry.
+
+    Step 1 of the agreed chain 只读effect/status -> 单次LOCAL_ONLY合成drain ->
+    metadata-only读回: reports the persisted sink metadata, its read-only control
+    join, outbox status counts, an honest effect verdict, and the implementation
+    digests (same digest binding pattern as the runtime stage) an install caller
+    verifies against its own reviewed manifest. It writes nothing, opens no
+    credentials, sockets or listeners, and never re-executes an uncertain effect:
+    UNKNOWN or stranded PENDING rows are reported as UNCERTAIN_RECONCILE_REQUIRED
+    for reconciliation over the original approved channel, not re-driven here.
+    effect_scope is LOCAL_PERSISTENCE_ONLY and network_delivery stays false by
+    construction: a local record is never presented as a real-email receipt."""
+    import scripts.community_mail_delivery as mail_module
+    from scripts.community_mail_delivery import read_local_sink
+    snapshot={'protocol':'XJ-LOCAL-MAIL-EFFECT-STATUS-V1','network_delivery':False,
+              'effect_scope':'LOCAL_PERSISTENCE_ONLY',
+              'implementation_sha256':{'scripts/pr122_customer_ops.py':digest(Path(__file__).read_bytes()),
+                                       'scripts/community_mail_delivery.py':digest(Path(mail_module.__file__).read_bytes())}}
+    sink=read_local_sink(isolation['sink'])
+    controls,statuses=local_sink_control_states(isolation,sink['records'],missing_ok=True)
+    for record,control in zip(sink['records'],controls):record['control_state']=control
+    snapshot['sink']=sink
+    snapshot['outbox_statuses']=statuses
+    if not sink['records']:effect='NO_EFFECT_YET'
+    elif any(control is None or control['outcome']!='ACCEPTED' for control in controls) or statuses.get('PENDING',0):effect='UNCERTAIN_RECONCILE_REQUIRED'
+    else:effect='LOCAL_PERSISTED'
+    snapshot['effect']=effect
+    return snapshot
+
 def local_mail_command(action,input_path):
     """LOCAL_ONLY entry attached to the original startup chain.
 
@@ -216,6 +265,10 @@ def local_mail_command(action,input_path):
     readback: independent interface. It needs no keys and opens no credentials: it
     reads the persisted sink metadata and joins only the plaintext control columns
     (message_key/outcome/detail/outbox status) read-only from the isolated Center.
+    status: read-only effect/status probe (see local_mail_effect_status), also the
+    step-1 interface the install/staging caller polls without triggering effects.
+    verify: one composite call of the agreed chain status -> single synthetic
+    drain -> metadata-only readback; exactly one drain per invocation.
     A LOCAL record is a local persistence proof, never a real-email receipt."""
     from scripts.community_mail_delivery import drain_outbox,local_sink_configuration,read_local_sink
     if not input_path:raise Denied('LOCAL_MAIL_CONFIG_REQUIRED')
@@ -226,14 +279,17 @@ def local_mail_command(action,input_path):
     if isolation is None:raise Denied('LOCAL_ONLY_ENTRY_REQUIRED')
     if action=='local-mail-readback':
         result=read_local_sink(isolation['sink'])
-        db=sqlite3.connect('file:'+str(isolation['root']/'center.sqlite')+'?mode=ro',uri=True)
-        db.row_factory=sqlite3.Row
-        try:
-            for record in result['records']:
-                row=db.execute('SELECT a.message_key,a.outcome,a.detail,a.provider,o.status AS outbox_status FROM mail_provider_attempts a LEFT JOIN outbox o ON o.id=substr(a.message_key,8) WHERE a.id=?',(record['attempt_id'],)).fetchone()
-                record['control_state']=dict(row) if row is not None else None
-        finally:db.close()
+        controls,_=local_sink_control_states(isolation,result['records'],missing_ok=False)
+        for record,control in zip(result['records'],controls):record['control_state']=control
         return result
+    if action=='local-mail-status':
+        return local_mail_effect_status(isolation)
+    if action=='local-mail-verify':
+        return {'protocol':'XJ-LOCAL-MAIL-VERIFY-V1','network_delivery':False,
+                'effect_scope':'LOCAL_PERSISTENCE_ONLY',
+                'status':local_mail_effect_status(isolation),
+                'drain':local_mail_command('local-mail-drain',input_path),
+                'readback':local_mail_command('local-mail-readback',input_path)}
     validate_pair(config,config)
     mail_configuration=local_sink_configuration(isolation['sink'])
     c=factory(config,mail_configuration=mail_configuration)
@@ -249,13 +305,13 @@ def local_mail_command(action,input_path):
     return result
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('action',choices=('serve','worker','publisher','import-authority','import-geo-authority','import-identity-mapping','import-change-authority','issue-preview-delivery','integrity','backup','restore-isolated','local-mail-drain','local-mail-readback'));ap.add_argument('--input');ap.add_argument('--output');args=ap.parse_args()
-    # The LOCAL_ONLY pair is not an operator service command: it cannot reach any
+    ap=argparse.ArgumentParser();ap.add_argument('action',choices=('serve','worker','publisher','import-authority','import-geo-authority','import-identity-mapping','import-change-authority','issue-preview-delivery','integrity','backup','restore-isolated','local-mail-drain','local-mail-readback','local-mail-status','local-mail-verify'));ap.add_argument('--input');ap.add_argument('--output');args=ap.parse_args()
+    # The LOCAL_ONLY family is not an operator service command: it cannot reach any
     # production path (local_isolation rejects ROOT/CONFIG), performs no privilege
     # drop, opens no socket, and only manipulates synthetic material in the
     # executor-owned workspace named by its single config document. The host/euid
     # gates below protect the live operator scope and stay untouched.
-    if args.action in ('local-mail-drain','local-mail-readback'):
+    if args.action in ('local-mail-drain','local-mail-readback','local-mail-status','local-mail-verify'):
         print(json.dumps(local_mail_command(args.action,args.input),ensure_ascii=False));return
     if os.geteuid()!=0 and args.action not in ('serve','worker'):raise SystemExit('HOLD: PROTECTED_OPERATOR_REQUIRED')
     if os.uname().nodename!=HOST:raise SystemExit('HOLD: WRONG_HOST')
