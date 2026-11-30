@@ -1,0 +1,329 @@
+--- /opt/xuanjun-task-center-test/current/scripts/task_supervisor.py	2026-11-30 00:21:56.178353124 +0800
++++ /home/xuanjun_dev/.openclaw/workspace-developer/deliveries/fault-self-healing-v1-runpack-20261130/package2/scripts/task_supervisor.py	2026-11-30 22:32:55.338879305 +0800
+@@ -22,12 +22,6 @@
+ REAL_PROGRESS = frozenset(('SOURCE_COMMIT', 'TEST_RUN', 'ARTIFACT',
+                            'PHASE_EXECUTION'))
+ ACTIVE = frozenset(('RECEIVED', 'STARTED', 'RUNNING', 'HANDOFF_PENDING'))
+-# Owner 2026-11-28 16:27 reaffirmed original agreement: after receipt, a
+-# reminder at +180s and an intervention request to the already registered
+-# optimiser/maintenance post at +300s.  Evaluation only; the original scan
+-# ladder (300/600/900 with its HOLD) stays untouched and separate.
+-RECEIVED_ALERT_THRESHOLDS = ((180, 'REMIND_EXISTING_RECEIVING_OWNER'),
+-                             (300, 'REQUEST_REGISTERED_OPTIMISER_INTERVENTION'))
+ SUPERVISOR_APPLICATION_ID = 0x58534A31
+ SUPERVISOR_SCHEMA_VERSION = 3
+ AUTHORITY_STATES = frozenset(('NONE', 'VALID', 'REVOKING', 'REVOKED',
+@@ -2643,254 +2637,6 @@
+                 'business_mutation':not observe_only,
+                 'observations':observations,'dispatch_performed':False,'authority_effect':'NONE'}
+ 
+-    def received_alerts(self, now=None, observe_only=False):
+-        """Durable +180s reminder / +300s intervention rows for RECEIVED tasks.
+-
+-        This is alert evaluation only.  It never changes canonical task state,
+-        deadlines, recovery_level or the original scan ladder, and never
+-        claims, renews, takes over or replays.  The task/attempt/fence/epoch/
+-        received_at/threshold binding is the idempotency key, so restarts and
+-        repeated ticks deduplicate onto the one original outbox.  Rows are
+-        delivered only through received_alert_delivery's admitted host seam.
+-        """
+-        now = self.clock() if now is None else now
+-        if type(observe_only) is not bool or not finite(now):
+-            raise ValueError('RECEIVED_ALERT_ARGS_REQUIRED')
+-        self.db.execute('BEGIN' if observe_only else 'BEGIN IMMEDIATE')
+-        alerts = []
+-        with self.db:
+-            rows = [dict(r) for r in self.db.execute(
+-                "SELECT * FROM tasks WHERE state='RECEIVED' AND"
+-                " received_at IS NOT NULL ORDER BY task_id")]
+-            for task in rows:
+-                if not finite(task['received_at']):
+-                    continue
+-                age = now - task['received_at']
+-                for threshold, action in RECEIVED_ALERT_THRESHOLDS:
+-                    if age < threshold:
+-                        continue
+-                    binding = {'task_id': task['task_id'],
+-                        'attempt_id': task['attempt_id'],
+-                        'fence': task['fence'], 'epoch': task['epoch'],
+-                        'recovery_generation': task['recovery_generation'],
+-                        'received_at': task['received_at'],
+-                        'threshold': threshold}
+-                    event_id = 'received-alert-' + hashlib.sha256(
+-                        canonical(binding).encode('utf-8')).hexdigest()
+-                    payload = dict(binding,
+-                        action=action, overdue_seconds=age,
+-                        owner=task['owner'], entry=task['entry'],
+-                        started_deadline=task['started_deadline'],
+-                        started_deadline_before_receipt=(task['started_deadline']
+-                            is not None and task['started_deadline']
+-                            <= task['received_at']),
+-                        state_observed=task['state'],
+-                        canonical_state_mutation=False,
+-                        deadline_mutation=False, takeover_allowed=False,
+-                        authority_effect='NONE', dispatch_performed=False,
+-                        recipient_registration=(
+-                            'TASK_OWNER_ENTRY_REGISTERED_AT_CLAIM' if
+-                            threshold == 180 else
+-                            'HOST_REGISTERED_BINDINGS_ONLY'),
+-                        source_ref=['ledger:tasks/' + task['task_id']])
+-                    prior = self.db.execute('SELECT event_id FROM events WHERE'
+-                        ' task_id=? AND attempt_id=? AND event_id=?',
+-                        (task['task_id'], task['attempt_id'],
+-                         event_id)).fetchone()
+-                    persisted = prior is None and not observe_only
+-                    if persisted:
+-                        self.db.execute('INSERT INTO events VALUES'
+-                            ' (?,?,?,?,?,?,?,?)', (task['task_id'],
+-                            task['attempt_id'], event_id, 'RECEIVED_ALERT',
+-                            now, 'PHASE_EXECUTION', action, canonical(payload)))
+-                        self._enqueue(task['task_id'], task['attempt_id'],
+-                                      event_id, payload, now)
+-                    seed = canonical({'task_id': task['task_id'],
+-                        'attempt_id': task['attempt_id'],
+-                        'event_id': event_id}).encode('utf-8')
+-                    alerts.append(dict(payload, event_id=event_id,
+-                        outbox_id=hashlib.sha256(seed).hexdigest(),
+-                        duplicate=prior is not None, persisted=persisted))
+-        return {'state': 'OBSERVATION_ONLY' if observe_only else
+-                'ALERTS_QUEUED_PROVIDER_NOT_ADMITTED',
+-                'interval': None, 'alerts': alerts,
+-                'dispatch_performed': False, 'business_mutation': not observe_only,
+-                'canonical_state_mutation': False, 'authority_effect': 'NONE'}
+-
+-    def received_alert_status(self, outbox_id):
+-        row = self.db.execute('SELECT * FROM outbox WHERE outbox_id=?',
+-                              (outbox_id,)).fetchone()
+-        if row is None:
+-            raise KeyError(outbox_id)
+-        # Only the recipient's own canonical progress receipt naming this
+-        # exact delivery is ACK, never SENT and never a producer-side claim.
+-        task = self._task(row['task_id'])
+-        ack = None
+-        intent = self.db.execute("SELECT observed_at FROM events WHERE"
+-            " task_id=? AND attempt_id=? AND event_id=?"
+-            " AND kind='RECEIVED_ALERT_INTENT'", (row['task_id'],
+-            row['attempt_id'], 'received-alert-intent-' + outbox_id)).fetchone()
+-        if (intent is not None and task['attempt_id'] == row['attempt_id']
+-                and row['delivered_at'] is not None):
+-            for e in self.db.execute("SELECT event_id,evidence_kind,"
+-                "evidence_ref,observed_at,payload_json FROM events WHERE"
+-                " task_id=? AND attempt_id=? AND kind='PROGRESS'",
+-                (row['task_id'], row['attempt_id'])):
+-                payload = json.loads(e['payload_json'])
+-                if (payload.get('alert_ack_outbox_id') == outbox_id
+-                        and e['observed_at'] >= intent['observed_at']
+-                        and e['evidence_kind'] in REAL_PROGRESS
+-                        and e['evidence_ref'] not in ('', UNKNOWN)):
+-                    ack = {'event_id': e['event_id'],
+-                           'source_ref': e['evidence_ref']}
+-        return {'outbox_id': outbox_id, 'task_id': row['task_id'],
+-            'attempt_id': row['attempt_id'],
+-            'state': ('ACK_OBSERVED' if ack else ('SENT_ACK_PENDING' if
+-                row['delivered_at'] is not None else
+-                ('HOLD_DELIVERY_UNKNOWN_NO_RETRY' if row['attempts'] or
+-                 row['dead_lettered_at'] is not None or intent is not None
+-                 else 'NOT_DISPATCHED'))),
+-            'ack': ack, 'attempts': row['attempts'],
+-            'canonical_state': task['state']}
+-
+-    def received_alert_delivery(self, outbox_id, host_adapter=None):
+-        """Opt-in original-outbox host seam; no adapter is installed by default.
+-
+-        admit(packet) is a LOCAL host authorization check against the host's
+-        already registered recipient for this task project, never model input.
+-        request_alert(packet) must use the host's already admitted official
+-        message or agent-execution exit with outbox_id as its idempotency key.
+-        It may only request attention, never run code, grant authority or
+-        replace Writer.  An uncertain call is permanently non-retriable here;
+-        the durable intent row forces lookup reconciliation instead.
+-        """
+-        if host_adapter is None:
+-            return {'state': 'HOLD_PROVIDER_NOT_ADMITTED',
+-                'dispatch_performed': False,
+-                'interface': {
+-                    'methods': ['admit', 'request_alert'],
+-                    'admit': 'admit(packet)->{approved:True,'
+-                        'packet_sha256:<sha256 of canonical(packet)>,'
+-                        'source_ref:<host admission evidence, 1..1024 chars>}',
+-                    'request_alert': 'request_alert(packet)->{state:"SENT",'
+-                        'outbox_id:<same>,source_ref:<official exit receipt>}',
+-                    'packet_fields': ['action', 'attempt_id', 'entry', 'epoch',
+-                        'event_id', 'fence', 'owner', 'outbox_id',
+-                        'received_at', 'run_id', 'scope_digest',
+-                        'session_id', 'source_ref', 'task_id',
+-                        'threshold_seconds'],
+-                    'channel': 'host official message/agent-execution exit '
+-                        'bound to the registered recipient; never shell/CLI/RPC '
+-                        'from the supervisor, never a producer-written ACK',
+-                    'unknown_effect': 'intent row makes the outbox permanently '
+-                        'non-retriable here; reconcile via received_alert_status'
+-                        ' and the host transport lookup'}}
+-        self.db.execute('BEGIN IMMEDIATE')
+-        with self.db:
+-            row = self.db.execute('SELECT * FROM outbox WHERE outbox_id=?',
+-                                  (outbox_id,)).fetchone()
+-            if row is None:
+-                raise KeyError(outbox_id)
+-            intent = self.db.execute("SELECT 1 FROM events WHERE task_id=?"
+-                " AND attempt_id=? AND event_id=?"
+-                " AND kind='RECEIVED_ALERT_INTENT'", (row['task_id'],
+-                row['attempt_id'],
+-                'received-alert-intent-' + outbox_id)).fetchone()
+-            if (intent is not None or row['attempts']
+-                    or row['delivered_at'] is not None
+-                    or row['dead_lettered_at'] is not None):
+-                return dict(self.received_alert_status(outbox_id),
+-                            dispatch_performed=False)
+-            task = self._task(row['task_id'])
+-            event = self.db.execute('SELECT kind FROM events WHERE task_id=?'
+-                ' AND attempt_id=? AND event_id=?', (row['task_id'],
+-                row['attempt_id'], row['event_id'])).fetchone()
+-            payload = json.loads(row['payload_json'])
+-            if (not event or event['kind'] != 'RECEIVED_ALERT'
+-                    or payload.get('action') not in
+-                    ('REMIND_EXISTING_RECEIVING_OWNER',
+-                     'REQUEST_REGISTERED_OPTIMISER_INTERVENTION')):
+-                raise ValueError('HOLD_CURRENT_RECEIVED_ALERT_ROW_REQUIRED')
+-            now = self.clock()
+-            if not finite(now):
+-                raise ValueError('FINITE_TIME_REQUIRED')
+-            if (task['attempt_id'] != row['attempt_id']
+-                    or task['state'] != 'RECEIVED'):
+-                # The canonical attempt advanced or left RECEIVED; that is an
+-                # observation, never a time rewrite or takeover.
+-                self.db.execute("UPDATE outbox SET dead_lettered_at=?,"
+-                    "last_error='RECEIVED_ALERT_OBSOLETE_CANONICAL_ADVANCED'"
+-                    " WHERE outbox_id=?", (now, outbox_id))
+-                return {'state': 'ALERT_OBSOLETE_CANONICAL_ADVANCED',
+-                    'dispatch_performed': False,
+-                    'canonical_state': task['state']}
+-            if (task['last_trusted_time'] is not None
+-                    and now < task['last_trusted_time']):
+-                raise ValueError('CLOCK_ROLLBACK_HOLD')
+-            packet = {'outbox_id': outbox_id, 'task_id': task['task_id'],
+-                'attempt_id': task['attempt_id'], 'event_id': row['event_id'],
+-                'action': payload['action'],
+-                'threshold_seconds': payload['threshold'],
+-                'owner': task['owner'], 'entry': task['entry'],
+-                'run_id': task['run_id'], 'session_id': task['session_id'],
+-                'received_at': payload['received_at'], 'fence': task['fence'],
+-                'epoch': task['epoch'],
+-                'scope_digest': task['resource_scope_digest'],
+-                'source_ref': 'ledger:events/' + row['event_id']}
+-            expected = hashlib.sha256(canonical(packet).encode('utf-8')).hexdigest()
+-            admitted = host_adapter.admit(dict(packet))
+-            if (not isinstance(admitted, dict) or admitted.get('approved')
+-                    is not True or admitted.get('packet_sha256') != expected
+-                    or not isinstance(admitted.get('source_ref'), str)
+-                    or admitted['source_ref'] in ('', UNKNOWN)
+-                    or len(admitted['source_ref']) > 1024):
+-                raise ValueError('HOLD_HOST_PROVIDER_ADMISSION_REQUIRED')
+-            if self._task(row['task_id']) != task:
+-                raise ValueError('HOLD_HOST_ADMISSION_SNAPSHOT_CHANGED')
+-            dispatch_at = self.clock()
+-            if not finite(dispatch_at) or dispatch_at < now:
+-                raise ValueError('CLOCK_ROLLBACK_HOLD')
+-            # Durable intent BEFORE the external seam: crash => UNKNOWN, not
+-            # retry.  The tasks row is never written here.
+-            self.db.execute('INSERT INTO events VALUES (?,?,?,?,?,?,?,?)',
+-                (task['task_id'], task['attempt_id'],
+-                 'received-alert-intent-' + outbox_id,
+-                 'RECEIVED_ALERT_INTENT', dispatch_at, 'PHASE_EXECUTION',
+-                 admitted['source_ref'], canonical({'outbox_id': outbox_id,
+-                 'packet_sha256': expected, 'state': 'DISPATCHING_NO_RETRY'})))
+-            self.db.execute("UPDATE outbox SET attempts=attempts+1,"
+-                "last_error='RECEIVED_ALERT_DISPATCHING_NO_RETRY'"
+-                " WHERE outbox_id=?", (outbox_id,))
+-        try:
+-            receipt = host_adapter.request_alert(dict(packet))
+-            sent = (isinstance(receipt, dict) and receipt.get('state') == 'SENT'
+-                and receipt.get('outbox_id') == outbox_id
+-                and isinstance(receipt.get('source_ref'), str)
+-                and receipt['source_ref'] not in ('', UNKNOWN)
+-                and len(receipt['source_ref']) <= 1024)
+-        except Exception:
+-            sent = False
+-            receipt = None
+-        self.db.execute('BEGIN IMMEDIATE')
+-        with self.db:
+-            self.db.execute('UPDATE outbox SET delivered_at=?,last_error=?'
+-                ' WHERE outbox_id=?',
+-                (self.clock() if sent else None,
+-                 'RECEIVED_ALERT_SENT_ACK_PENDING' if sent else
+-                 'RECEIVED_ALERT_UNKNOWN_NO_RETRY', outbox_id))
+-            if sent:
+-                eid = 'received-alert-delivery-' + hashlib.sha256(
+-                    outbox_id.encode('utf-8')).hexdigest()
+-                self.db.execute('INSERT OR IGNORE INTO events VALUES'
+-                    ' (?,?,?,?,?,?,?,?)', (packet['task_id'],
+-                    packet['attempt_id'], eid, 'RECEIVED_ALERT_DELIVERY',
+-                    self.clock(), 'PHASE_EXECUTION', receipt['source_ref'],
+-                    canonical({'outbox_id': outbox_id,
+-                    'admission_source_ref': admitted['source_ref'],
+-                    'state': 'SENT_NOT_ACK'})))
+-        return dict(self.received_alert_status(outbox_id),
+-                    dispatch_performed=True)
+-
+     def supervisor_heartbeat(self, instance_id, process_ref, evidence_ref,
+                              now=None):
+         now = self.clock() if now is None else now
+@@ -2936,11 +2682,11 @@
+           WHERE delivered_at IS NULL AND dead_lettered_at IS NULL
+             AND next_attempt_at<=? AND last_error NOT LIKE 'CORRECTION_%'
+             AND last_error NOT LIKE 'HANDOFF_ALERT_%'
+-            AND last_error NOT LIKE 'RECEIVED_ALERT_%'
++            AND event_id NOT LIKE 'fault-intake-pending:%'
+             AND NOT EXISTS (SELECT 1 FROM events e WHERE e.task_id=outbox.task_id
+               AND e.attempt_id=outbox.attempt_id AND ((e.event_id=outbox.event_id
+               AND e.kind='SUPERVISION_ACTION' AND e.evidence_ref='HANDOFF_CONTEXT_INCOMPLETE') OR (e.event_id=outbox.event_id
+-              AND e.kind='CORRECTION_PROPOSAL') OR (e.event_id=outbox.event_id AND e.kind='RECEIVED_ALERT') OR (e.event_id='correction-intent-'||outbox.outbox_id AND e.kind='CORRECTION_INTENT') OR (e.event_id='received-alert-intent-'||outbox.outbox_id AND e.kind='RECEIVED_ALERT_INTENT') OR (e.event_id='handoff-alert-intent:'||outbox.outbox_id AND e.kind='HANDOFF_ALERT_INTENT')))
++              AND e.kind='CORRECTION_PROPOSAL') OR (e.event_id='correction-intent-'||outbox.outbox_id AND e.kind='CORRECTION_INTENT') OR (e.event_id='handoff-alert-intent:'||outbox.outbox_id AND e.kind='HANDOFF_ALERT_INTENT')))
+           ORDER BY next_attempt_at,outbox_id LIMIT ?''', (now, limit))]
+ 
+     def outbox_result(self, outbox_id, delivered, now=None, error=''):
+@@ -2957,12 +2703,6 @@
+             handoff=self.db.execute("SELECT 1 FROM events WHERE task_id=? AND attempt_id=? AND event_id=? AND kind='SUPERVISION_ACTION' AND evidence_ref='HANDOFF_CONTEXT_INCOMPLETE'",(row['task_id'],row['attempt_id'],row['event_id'])).fetchone()
+             if handoff is not None:
+                 raise ValueError('HANDOFF_ALERT_REQUIRES_TRUSTED_TRANSPORT_RECEIPT')
+-            # A received-alert row may only complete through the original
+-            # trusted-receipt path in received_alert_delivery, never by a
+-            # generic provider asserting SENT.
+-            alert=self.db.execute("SELECT 1 FROM events WHERE task_id=? AND attempt_id=? AND ((event_id=? AND kind='RECEIVED_ALERT') OR (event_id=? AND kind='RECEIVED_ALERT_INTENT')) LIMIT 1",(row['task_id'],row['attempt_id'],row['event_id'],'received-alert-intent-'+outbox_id)).fetchone()
+-            if alert is not None:
+-                raise ValueError('RECEIVED_ALERT_REQUIRES_TRUSTED_TRANSPORT_RECEIPT')
+             protected=self.db.execute('''SELECT 1 FROM events WHERE task_id=? AND attempt_id=?
+               AND ((event_id=? AND kind='CORRECTION_PROPOSAL') OR (event_id=? AND kind='CORRECTION_INTENT')
+                    OR (event_id=? AND kind='HANDOFF_ALERT_INTENT')) LIMIT 1''',
+@@ -2971,6 +2711,31 @@
+                 raise ValueError('CORRECTION_OUTBOX_REQUIRES_ORIGINAL_RECEIPT_PATH')
+             if row['delivered_at'] is not None:
+                 return {'duplicate': True}
++            if row['event_id'].startswith('fault-intake-pending:'):
++                # Review round-3 (slice D): a fault-intake control marker
++                # is register-only supervision state, never a transport
++                # item. It closes ONLY through the ticket+refs loop (the
++                # intake module's own _clear_pending pass); it never enters
++                # the ordinary success-ack, retry-attempt or dead-letter/
++                # origin-HOLD branches. No new queue, table or service.
++                fault_id = row['event_id'][len('fault-intake-pending:'):]
++                if not delivered:
++                    return {'delivered': False, 'control_marker': True,
++                            'attempts': row['attempts']}
++                closed = self.db.execute(
++                    "SELECT 1 FROM tasks WHERE task_id=? AND stage="
++                    "'FAULT_REMEDIATION'", (fault_id,)).fetchone()
++                refs = self.db.execute(
++                    "SELECT 1 FROM events WHERE task_id=? AND event_id=? "
++                    "AND kind='FAULT_INTAKE_REFS'",
++                    (fault_id, 'fault-intake:' + fault_id)).fetchone()
++                if closed is None or refs is None:
++                    raise ValueError(
++                        'FAULT_INTAKE_MARKER_REQUIRES_TICKET_AND_REFS')
++                self.db.execute(
++                    'UPDATE outbox SET delivered_at=? WHERE outbox_id=?',
++                    (now, outbox_id))
++                return {'delivered': True, 'control_marker': True}
+             if delivered:
+                 self.db.execute('UPDATE outbox SET delivered_at=? WHERE outbox_id=?',
+                                 (now, outbox_id))

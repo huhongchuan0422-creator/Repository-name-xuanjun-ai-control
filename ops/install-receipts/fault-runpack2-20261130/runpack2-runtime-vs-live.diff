@@ -1,0 +1,208 @@
+--- /opt/xuanjun-task-center-test/current/scripts/task_supervisor_runtime.py	2026-11-28 17:41:25.974546143 +0800
++++ /home/xuanjun_dev/.openclaw/workspace-developer/deliveries/fault-self-healing-v1-runpack-20261130/package2/scripts/task_supervisor_runtime.py	2026-11-30 22:32:55.339879309 +0800
+@@ -135,12 +135,9 @@
+             os.unlink(temporary)
+ 
+ 
+-def tick(path, identity, snapshot, now=None, correction_interval=300,
+-         alerts_only=False):
++def tick(path, identity, snapshot, now=None, correction_interval=300):
+     if type(correction_interval) is not int or correction_interval not in (180,300):
+         raise ValueError('CORRECTION_INTERVAL_180_OR_300_REQUIRED')
+-    if type(alerts_only) is not bool:
+-        raise ValueError('ALERTS_ONLY_FLAG_REQUIRED')
+     if snapshot != path + '.supervisor.json':
+         raise ValueError('HOLD_FIXED_SNAPSHOT_REQUIRED')
+     lock = acquire_lock(path + '.supervisor.lock')
+@@ -155,17 +152,8 @@
+         supervisor.db = db
+         _validate_open_file(path, ledger_fd, identity)
+         now = time.time() if now is None else now
+-        # The owner-agreed receipt alert is evaluated first and separately so
+-        # the old scan ladder can neither suppress it nor be reached through
+-        # it.  With alerts_only, the backlog-safe single evaluation performs
+-        # no scan state transition at all.
+-        alerts = supervisor.received_alerts(now=now)
+-        if alerts_only:
+-            actions = []
+-            corrections = {'state': 'SKIPPED_ALERTS_ONLY', 'observations': []}
+-        else:
+-            actions = supervisor.scan(now=now)
+-            corrections = supervisor.correction_rules(now=now, interval=correction_interval)
++        actions = supervisor.scan(now=now)
++        corrections = supervisor.correction_rules(now=now, interval=correction_interval)
+         source_hashes = {}
+         sources = {
+             'task_supervisor.py': supervisor_module.__file__,
+@@ -179,6 +167,34 @@
+         supervisor.supervisor_heartbeat(
+             'mechanical-tick', 'pid:%d' % os.getpid(),
+             source_hashes['task_supervisor_runtime.py'], now=now)
++        # Review round-2 (20261130): the mechanical tick is the original
++        # supervision entry, so it consumes durable FAULT_INTAKE_PENDING
++        # markers itself — a crash no longer waits for a manual helper
++        # call. The recovery path is register-only by construction
++        # (fault_intake.reconcile_intake_pending never executes, re-drives,
++        # replays or mutates the origin task, and opens no claim); it is
++        # contained here so an intake failure can never change this tick's
++        # supervision result, and the module digest is bound into the
++        # report so the recovery provenance names the exact code that ran.
++        intake_recovery = {'state': 'INTAKE_MODULE_UNAVAILABLE',
++                           'reconciled': 0, 'receipt_reconciled': 0,
++                           'source_sha256': None}
++        try:
++            import fault_intake
++            recovered = fault_intake.reconcile_intake_pending(supervisor,
++                                                              now=now)
++            # Review round-3 (slice E): the same mechanical pass also closes
++            # the durable-FAILED-receipt -> first-intake gap from the read-
++            # only receipt facts (register-only, zero execute/claim).
++            receipts = fault_intake.reconcile_native_receipts(supervisor,
++                                                              now=now)
++            intake_recovery = {'state': 'REGISTER_ONLY_NO_EXECUTION',
++                               'reconciled': len(recovered),
++                               'receipt_reconciled': len(receipts),
++                               'source_sha256':
++                               fault_intake.fault_intake_source_sha256()}
++        except Exception as failure:
++            intake_recovery['error'] = type(failure).__name__
+         # One explicit read transaction gives tasks and outbox one DB snapshot.
+         supervisor.db.execute('BEGIN')
+         try:
+@@ -197,16 +213,14 @@
+             supervisor.db.rollback()
+             raise
+         _validate_open_file(path, ledger_fd, identity)
+-        report = {'schema': 1, 'state':
+-                  ('ALERTS_ONLY_EVALUATED_PROVIDER_NOT_ADMITTED' if alerts_only
+-                   else 'SCAN_COMPLETED_PROVIDER_NOT_ADMITTED'),
++        report = {'schema': 1, 'state': 'SCAN_COMPLETED_PROVIDER_NOT_ADMITTED',
+                   'observed_at': now, 'runtime_sha256':
+                   source_hashes['task_supervisor_runtime.py'],
+                   'source_sha256': source_hashes,
+                   'ledger_identity': _identity(info), 'tasks': tasks,
+                   'actions': actions, 'pending_outbox': pending,
+                   'correction_rules': corrections,
+-                  'received_alerts': alerts,
++                  'fault_intake_recovery': intake_recovery,
+                   'provider': 'CAPABILITY_UNAVAILABLE',
+                   'dispatch_performed': False, 'authority_effect': 'NONE',
+                   'liveness': 'TICK_OBSERVED_NOT_CONTINUOUS_SERVICE_PROOF'}
+@@ -221,11 +235,23 @@
+ 
+ 
+ class CorrectionObserver:
+-    """Existing HTTP server loop hook; no extra thread/service and no DB writes."""
++    """Existing HTTP server loop hook; no extra thread/service.
++
++    The correction observation itself stays byte-for-byte read-only. The
++    only write introduced here is the delivery-wiring pass
++    (fault_intake_recovery): it consumes durable FAULT_INTAKE_PENDING
++    markers and durable-receipt-without-ticket gaps through the UNCHANGED
++    register-only fault_intake routes, is fully contained (an intake
++    failure never changes the observation result), never dispatches,
++    executes, replays or claims, and opens no second ledger, unit, timer,
++    queue or cron entry. On live hosts without the supervision
++    service/timer this in-process loop hook is the existing supervision
++    entry the fault chain rides on (installer activates it with the
++    already-shipped --correction-observer-interval flag)."""
+     def __init__(self,path,interval=300,clock=None):
+         if type(interval) is not int or interval not in (180,300):raise ValueError('CORRECTION_INTERVAL_180_OR_300_REQUIRED')
+         self.path=os.path.realpath(path);self.interval=interval;self.clock=clock or time.monotonic
+-        self.next_check=0;self.last_report=None;self.received_alerts=None
++        self.next_check=0;self.last_report=None
+         self.status={'state':'WAITING_FIRST_OBSERVATION','interval':interval,'dispatch_performed':False,'business_mutation':False}
+     def tick(self):
+         now=self.clock()
+@@ -242,26 +268,60 @@
+             s=Supervisor.__new__(Supervisor);s.db=db;s.path=self.path;s.clock=time.time
+             report=s.correction_rules(now=time.time(),interval=self.interval,observe_only=True)
+             self.last_report=report
+-            # The original agreed alert thresholds are evaluated read-only on
+-            # the same existing loop hook; no dispatch and no ledger write.
+-            alert_state='HOLD_OBSERVATION_FAILED';alert_count=0
+-            try:
+-                alert_deadline=time.monotonic()+0.1
+-                db.set_progress_handler(lambda:1 if time.monotonic()>alert_deadline else 0,500)
+-                alerts=s.received_alerts(now=time.time(),observe_only=True)
+-                self.received_alerts=alerts
+-                alert_state='OBSERVATION_ONLY';alert_count=len(alerts['alerts'])
+-            except Exception:
+-                self.received_alerts=None
+             self.status={'state':'OBSERVATION_ONLY','interval':self.interval,'observed_at':time.time(),
+                 'task_count':len(report['observations']),'finding_count':sum(len(x['findings']) for x in report['observations']),
+-                'received_alert_state':alert_state,'received_alert_count':alert_count,
+                 'dispatch_performed':False,'business_mutation':False}
+         except Exception:
+             self.last_report=None
+             self.status={'state':'HOLD_OBSERVATION_SOURCE_UNAVAILABLE','interval':self.interval,'dispatch_performed':False,'business_mutation':False}
+         finally:
+             if db is not None:db.close()
++        self.status=dict(self.status,intake_recovery=self.fault_intake_recovery())
++
++    def fault_intake_recovery(self):
++        """Register-only fault-intake consumption on the existing cadence
++        (delivery wiring, 20261130 runpack-2). Same durable facts and the
++        same original routes the mechanical tick uses; this method only
++        makes the live service loop reach them when no supervision
++        timer/unit is installed. Returns a report, raises nothing."""
++        if not os.path.isfile(self.path):
++            return {'state': 'HOLD_EXISTING_DB_REQUIRED',
++                    'ledger_created': False}
++        try:
++            import fault_intake
++        except Exception as failure:
++            return {'state': 'INTAKE_MODULE_UNAVAILABLE',
++                    'error': type(failure).__name__}
++        db = None
++        try:
++            db = sqlite3.connect(self.path, timeout=5,
++                                 isolation_level='IMMEDIATE')
++            db.row_factory = sqlite3.Row
++            db.execute('PRAGMA foreign_keys=ON')
++            if (db.execute('PRAGMA application_id').fetchone()[0]
++                    != SUPERVISOR_APPLICATION_ID
++                    or db.execute('PRAGMA user_version').fetchone()[0]
++                       != SUPERVISOR_SCHEMA_VERSION):
++                # Wrong or unmigrated database: never touched, never
++                # created. Identical admission fact the standalone tick
++                # enforces before any supervision write.
++                return {'state': 'HOLD_CANONICAL_SCHEMA_MAPPING_REQUIRED'}
++            s = Supervisor.__new__(Supervisor)
++            s.path = self.path
++            s.clock = time.time
++            s.db = db
++            now = time.time()
++            recovered = fault_intake.reconcile_intake_pending(s, now=now)
++            receipts = fault_intake.reconcile_native_receipts(s, now=now)
++            return {'state': 'REGISTER_ONLY_NO_EXECUTION',
++                    'reconciled': len(recovered),
++                    'receipt_reconciled': len(receipts),
++                    'source_sha256': fault_intake.fault_intake_source_sha256()}
++        except Exception as failure:
++            return {'state': 'INTAKE_RECOVERY_FAILED',
++                    'error': type(failure).__name__}
++        finally:
++            if db is not None:db.close()
+ 
+ 
+ def main():
+@@ -272,7 +332,6 @@
+     parser.add_argument('--release-manifest-sha256', required=True)
+     parser.add_argument('--verify-only', action='store_true')
+     parser.add_argument('--correction-interval', type=int, choices=(180,300), default=300)
+-    parser.add_argument('--alerts-only', action='store_true')
+     args = parser.parse_args()
+     if os.geteuid() == 0:
+         raise SystemExit('HOLD_NONROOT_SUPERVISOR_REQUIRED')
+@@ -283,9 +342,7 @@
+                       'authority_effect': 'NONE'}
+         else:
+             result = tick(args.ledger, args.ledger_identity,
+-                          args.ledger + '.supervisor.json',
+-                          correction_interval=args.correction_interval,
+-                          alerts_only=args.alerts_only)
++                          args.ledger + '.supervisor.json', correction_interval=args.correction_interval)
+         print(json.dumps(result, sort_keys=True, allow_nan=False))
+     except Exception as error:
+         code = str(error)
