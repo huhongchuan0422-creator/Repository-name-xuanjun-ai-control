@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-30T23:09:25.787640+08:00",
+  "merge_commit": "9b0be4a526fcdf2ebeba34a6c4ad353735193fdf",
+  "parents": [
+    "2ac473f7b71125a78b275d45631473d5fdfe4c6c",
+    "4d9eba535c5267ab54c4981203b198888992e7a2"
+  ],
+  "tree": "b0bffeff526194e6289269aa486c3fabb28a1c7a",
+  "remote_readback": "9b0be4a526fcdf2ebeba34a6c4ad353735193fdf",
+  "ops_preserved": true,
+  "code_equals_author_result": true,
+  "worktree_untouched": true
+}
