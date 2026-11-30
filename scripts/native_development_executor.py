@@ -71,6 +71,49 @@ def require_execution(supervisor,candidate,native_test_plan_sha256=None):
     return value
 
 
+def _try_fault_ticket(s,candidate,receipt):
+    """Intake is best-effort at the raise seams: an intake failure must
+    never mask or replace the original exception (the unchanged re-drive
+    through the durable receipt reconciles the ticket instead).
+    record_fault is deterministic per event, so reconciliation never
+    duplicates a ticket and never re-executes anything."""
+    try:
+        return _fault_ticket(s,candidate,receipt)
+    except Exception:
+        return None
+
+
+def _fault_ticket(s,candidate,receipt):
+    """Fault self-healing V1: attach the canonical fault ticket for an
+    observed native failure. record_fault derives a deterministic task id
+    from (origin task, attempt, kind, evidence digest), so the same event
+    never duplicates and no code here re-executes or replays anything.
+    owner/entry are the origin assignment as the routed claim-candidate,
+    not a verified professional match. Raw evidence never enters the row;
+    only digests of the receipt's sanitized fields are stored."""
+    from fault_intake import record_fault
+    task=s._task(candidate['task_id'])
+    if receipt:
+        kind=('EXECUTION_FAILED' if receipt['state']=='FAILED'
+              else 'EXECUTION_UNKNOWN')
+        # Evidence fields are exactly what a re-drive re-reads from the same
+        # durable receipt, so every seam converges on one deterministic id.
+        evidence={'source':'native_development_executor',
+            'execution_id':receipt['execution_id'],
+            'code_commit':receipt['code_commit'],
+            'tests_executed':receipt['tests_executed'],
+            'result_sha256':receipt['result_sha256']}
+        version=receipt['code_commit']
+    else:
+        kind='EXECUTION_UNKNOWN'
+        evidence={'source':'native_development_executor',
+            'code_commit':candidate['code_commit']}
+        version=candidate['code_commit']
+    return record_fault(s,task_id=candidate['task_id'],
+        attempt_id=candidate['attempt_id'],kind=kind,evidence=evidence,
+        owner=task['owner'],entry=task['entry'],version_ref=version)
+
+
 class NativeDevelopmentExecutor:
     """Explicit bootstrap injection, like the existing Codex SDK transport.
 
@@ -109,14 +152,20 @@ class NativeDevelopmentExecutor:
         s.db.execute('BEGIN IMMEDIATE')
         with s.db:
             current()
-            done=s.db.execute('SELECT 1 FROM events WHERE task_id=? AND attempt_id=? AND event_id=?',
-                (candidate['task_id'],candidate['attempt_id'],eid)).fetchone()
-            if done:return require_execution(s,candidate,self.plan)
-            prior=_matching_intent(s,candidate,request)
-            if not prior:
-                s.db.execute('INSERT INTO events VALUES (?,?,?,?,?,?,?,?)',
-                    (candidate['task_id'],candidate['attempt_id'],eid+':intent','DEVELOPMENT_EXECUTION_INTENT',
-                     s.clock(),'EXECUTION_REQUEST',digest(request),canonical(request)))
+            done=bool(s.db.execute('SELECT 1 FROM events WHERE task_id=? AND attempt_id=? AND event_id=?',
+                (candidate['task_id'],candidate['attempt_id'],eid)).fetchone())
+            if done:
+                prior=None
+            else:
+                prior=_matching_intent(s,candidate,request)
+                if not prior:
+                    s.db.execute('INSERT INTO events VALUES (?,?,?,?,?,?,?,?)',
+                        (candidate['task_id'],candidate['attempt_id'],eid+':intent','DEVELOPMENT_EXECUTION_INTENT',
+                         s.clock(),'EXECUTION_REQUEST',digest(request),canonical(request)))
+        if done:
+            # Reconcile after this transaction closes: the original register
+            # route opens its own BEGIN IMMEDIATE serialization point.
+            return self._require_and_reconcile(s,candidate)
         # Recheck after committing the intent and immediately before invoking the runner.
         task=current_generation()
         if (task['authority_state']!='VALID' or task['authority_valid_until'] is None
@@ -140,10 +189,15 @@ class NativeDevelopmentExecutor:
             if receipt is None:
                 status=getattr(self.runner,'status',None)
                 if callable(status) and status(cid).get('state')=='NOT_SENT':
-                    receipt=self.runner.execute(copy.deepcopy(request),dict(files))
+                    receipt=self._execute(s,candidate,request,files)
         else:
-            receipt=self.runner.execute(copy.deepcopy(request),dict(files))
-        if receipt is None:raise ValueError('HOLD_NATIVE_EXECUTION_EFFECT_UNKNOWN')
+            receipt=self._execute(s,candidate,request,files)
+        if receipt is None:
+            # Unknown effect is registered, tagged PENDING_RECONCILE and
+            # re-raised unchanged (禁止重放≠禁止登记); the durable re-drive
+            # seam below reconciles a lost ticket, never a second send.
+            _try_fault_ticket(s,candidate,None)
+            raise ValueError('HOLD_NATIVE_EXECUTION_EFFECT_UNKNOWN')
         expected={'schema','execution_id','candidate_sha256','code_commit','test_plan_sha256',
             'state','isolation','tests_executed','result_sha256'}
         if (not isinstance(receipt,dict) or set(receipt)!=expected
@@ -166,4 +220,29 @@ class NativeDevelopmentExecutor:
                 s.db.execute('INSERT INTO events VALUES (?,?,?,?,?,?,?,?)',
                     (candidate['task_id'],candidate['attempt_id'],eid,'DEVELOPMENT_EXECUTION',s.clock(),
                      'TRUSTED_EXECUTION',digest(value),canonical(value)))
+        if receipt['state']=='FAILED':
+            _try_fault_ticket(s,candidate,receipt)
         return require_execution(s,candidate,self.plan)
+
+    def _execute(self,s,candidate,request,files):
+        try:
+            return self.runner.execute(copy.deepcopy(request),dict(files))
+        except BaseException:
+            _try_fault_ticket(s,candidate,None)
+            raise
+
+    def _require_and_reconcile(self,s,candidate):
+        try:
+            return require_execution(s,candidate,self.plan)
+        except ValueError as failure:
+            if str(failure)=='HOLD_NATIVE_TESTS_FAILED':
+                # Crash boundary per 13:20: the receipt is already durable,
+                # a missing ticket after a failed intake is re-attached here
+                # idempotently (same event -> same deterministic task id).
+                row=s.db.execute('SELECT payload_json FROM events WHERE '
+                    'task_id=? AND attempt_id=? AND event_id=?',
+                    (candidate['task_id'],candidate['attempt_id'],
+                     execution_event(candidate))).fetchone()
+                _try_fault_ticket(s,candidate,json.loads(
+                    row['payload_json'])['receipt'])
+            raise
