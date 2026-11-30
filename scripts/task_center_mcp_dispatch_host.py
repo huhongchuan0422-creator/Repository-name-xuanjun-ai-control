@@ -170,7 +170,7 @@ def dispatch_rpc(service, identity, config, value, worker_enabled, development_h
                 'claim_is_execution':False,'identity_is_authenticated_not_inferred':True}
         result['result']['content'][0]['text']=json.dumps(contract,ensure_ascii=False,sort_keys=True)
         return result
-    if method=='tools/call' and name in ('task_claim','task_claim_status'):
+    if method=='tools/call' and name in ('task_claim','task_claim_status','task_claim_targets'):
         if claim_host is None:raise ValueError('TRUSTED_CLAIM_HOST_UNAVAILABLE')
         return claim_host.rpc(service,identity,value)
     if method=='tools/call' and name in RECOVERY_ACTIONS:

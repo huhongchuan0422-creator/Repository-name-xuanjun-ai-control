@@ -72,3 +72,33 @@ actual canonical `authority_valid_until`, the same-generation `renewal_count` an
 references and booleans only, never grant bodies or secrets. Delta tests:
 tests/test_renewal_controlled_recovery.py (six cases matching the six contract
 points above; synthetic identities only).
+
+## Worker-side autonomous claim-target discovery (2026-11-30 delta)
+Closes the one remaining main-entry gap between signed registration and the
+atomic claim: a bound worker holding only its OAuth token can now discover which
+task ids its host-pinned EXECUTOR bindings cover, instead of needing the id
+relayed out-of-band. One read-only MCP entry `task_claim_targets` (no arguments)
+is added to the existing ClaimHost; each discovered id is read back through the
+unchanged `task_claim_status` path, so a drifted binding fails discovery with the
+same code its claim would raise. Listing grants nothing, claims nothing, touches
+no custody/lease/fence/epoch/transport, and is not counted as a write in
+WRITE_TOOLS or the dispatch contract classification. No new service, queue,
+issuer, config field or identity is introduced: the entry reuses the same
+protected claim_registration references (owner_public_key_file/custody_file) and
+the same DevelopmentHost bindings already required for `task_claim`.
+
+Chain now wired in source: register (original entry) -> worker query discovery
+(tools/list + task_claim_targets over the authenticated /mcp seam) -> atomic
+task_claim -> existing execution entry -> existing status/write-back reads.
+Notification wake remains a platform-delivery fact for the host custodian; the
+source does not fake a channel. Discovery being visible is still not proof that
+a worker executed: `claim_is_execution=false` and `execution_started` semantics
+are unchanged.
+
+Runtime delta: scripts/task_center_mcp_claim.py (entry+schema+route handling),
+scripts/task_center_mcp_dispatch_host.py (route tuple), tests/
+test_mcp_claim_targets_discovery.py (5 synthetic-identity HTTP-seam cases).
+Install/rollback: same protected-file process as F4 — back up exact before
+hashes, install only these files, stop using the entry on rollback; no service,
+config, DB, lease or remote change is part of this delta, and the previously
+installed task_center_mcp_claim.py was byte-identical to source HEAD 6f0ac281.

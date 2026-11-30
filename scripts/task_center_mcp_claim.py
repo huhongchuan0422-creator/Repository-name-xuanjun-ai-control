@@ -2,6 +2,9 @@
 
 Bootstrap injects existing signed registration custody and trusted caller context.
 Tool input contains only a task id. Canonical Supervisor allocates attempt/lease.
+The bound principal discovers its already-pinned task ids through the read-only
+task_claim_targets entry; listing reuses the unchanged task_claim_status read and
+grants, claims, executes or authorizes nothing.
 """
 import copy
 import hashlib
@@ -12,13 +15,21 @@ from reusable_task_gateway import GatewayKernel, TestTenantAuthority
 from task_supervisor import Supervisor, canonical
 from task_writer_fence import Fence
 
-ACTIONS = frozenset(('task_claim', 'task_claim_status'))
+ACTIONS = frozenset(('task_claim', 'task_claim_status', 'task_claim_targets'))
+
+DESCRIPTIONS = {
+    'task_claim': 'Claim an already admitted development task.',
+    'task_claim_status': 'Read canonical development claim state; never retries execution.',
+    'task_claim_targets': 'Discover the task ids this authenticated principal is already host-bound to claim; listing grants nothing.',
+}
 
 
 def tools():
-    return [{'name': name, 'description': 'Claim an already admitted development task.' if name == 'task_claim' else 'Read canonical development claim state; never retries execution.',
-             'inputSchema': {'type': 'object', 'properties': {'task_id': {'type': 'string', 'minLength': 1, 'maxLength': 160}},
-                             'required': ['task_id'], 'additionalProperties': False},
+    return [{'name': name, 'description': DESCRIPTIONS[name],
+             'inputSchema': ({'type': 'object', 'properties': {}, 'required': [], 'additionalProperties': False}
+                             if name == 'task_claim_targets' else
+                             {'type': 'object', 'properties': {'task_id': {'type': 'string', 'minLength': 1, 'maxLength': 160}},
+                              'required': ['task_id'], 'additionalProperties': False}),
              'annotations': {'readOnlyHint': name != 'task_claim', 'openWorldHint': False}}
             for name in sorted(ACTIONS)]
 
@@ -48,10 +59,13 @@ class ClaimHost:
         if not isinstance(p, dict) or set(p) != {'name', 'arguments'} or p['name'] not in ACTIONS:
             raise ValueError('EXACT_CLAIM_RPC_REQUIRED')
         name, args = p['name'], p['arguments']
-        if (not isinstance(args, dict) or set(args) != {'task_id'} or
+        if name == 'task_claim_targets':
+            if args != {}:
+                raise ValueError('EXACT_CLAIM_ARGUMENTS_REQUIRED')
+        elif (not isinstance(args, dict) or set(args) != {'task_id'} or
                 not isinstance(args['task_id'], str) or not 0 < len(args['task_id']) <= 160):
             raise ValueError('EXACT_CLAIM_ARGUMENTS_REQUIRED')
-        b = self.binding(identity, args['task_id'])
+        b = self.binding(identity) if name == 'task_claim_targets' else self.binding(identity, args['task_id'])
         if b is None: raise ValueError('CLAIM_HOST_EXECUTOR_BINDING_REQUIRED')
         if any(getattr(service, k) != identity.get(k) for k in ('tenant_id', 'principal_id', 'project_id')):
             raise ValueError('CLAIM_OAUTH_IDENTITY_MISMATCH')
@@ -61,6 +75,21 @@ class ClaimHost:
         try:
             g = GatewayKernel(s, TestTenantAuthority(service.authority_key))
             context = g.tenants.issue(identity['tenant_id'], identity['principal_id'])
+            if name == 'task_claim_targets':
+                # Worker-side autonomous discovery: each EXECUTOR task id already
+                # pinned to this exact authenticated principal is read back through
+                # the unchanged task_claim_status path. A drifted binding fails with
+                # the same code its claim would raise; listing never claims, never
+                # touches custody, lease, fence, epoch or the transport.
+                targets = []
+                for task_id in sorted({row['task_id'] for row in self.bindings}):
+                    if self.binding(identity, task_id) is None: continue
+                    envelope = self.rpc(service, identity, {'jsonrpc': '2.0', 'method': 'tools/call',
+                        'params': {'name': 'task_claim_status', 'arguments': {'task_id': task_id}}})
+                    targets.append(json.loads(envelope['result']['content'][0]['text']))
+                return {'jsonrpc': '2.0', 'id': value.get('id'), 'result': {'content': [{'type': 'text',
+                    'text': json.dumps({'targets': targets, 'listing_grants_nothing': True,
+                        'next_action': 'USE_TASK_CLAIM_WITH_A_LISTED_TASK_ID'}, sort_keys=True)}], 'isError': False}}
             task_id = args['task_id']
             def check():
                 g.assert_task_context(context, task_id)
