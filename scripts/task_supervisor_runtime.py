@@ -167,6 +167,27 @@ def tick(path, identity, snapshot, now=None, correction_interval=300):
         supervisor.supervisor_heartbeat(
             'mechanical-tick', 'pid:%d' % os.getpid(),
             source_hashes['task_supervisor_runtime.py'], now=now)
+        # Review round-2 (20261130): the mechanical tick is the original
+        # supervision entry, so it consumes durable FAULT_INTAKE_PENDING
+        # markers itself — a crash no longer waits for a manual helper
+        # call. The recovery path is register-only by construction
+        # (fault_intake.reconcile_intake_pending never executes, re-drives,
+        # replays or mutates the origin task, and opens no claim); it is
+        # contained here so an intake failure can never change this tick's
+        # supervision result, and the module digest is bound into the
+        # report so the recovery provenance names the exact code that ran.
+        intake_recovery = {'state': 'INTAKE_MODULE_UNAVAILABLE',
+                           'reconciled': 0, 'source_sha256': None}
+        try:
+            import fault_intake
+            recovered = fault_intake.reconcile_intake_pending(supervisor,
+                                                              now=now)
+            intake_recovery = {'state': 'REGISTER_ONLY_NO_EXECUTION',
+                               'reconciled': len(recovered),
+                               'source_sha256':
+                               fault_intake.fault_intake_source_sha256()}
+        except Exception as failure:
+            intake_recovery['error'] = type(failure).__name__
         # One explicit read transaction gives tasks and outbox one DB snapshot.
         supervisor.db.execute('BEGIN')
         try:
@@ -192,6 +213,7 @@ def tick(path, identity, snapshot, now=None, correction_interval=300):
                   'ledger_identity': _identity(info), 'tasks': tasks,
                   'actions': actions, 'pending_outbox': pending,
                   'correction_rules': corrections,
+                  'fault_intake_recovery': intake_recovery,
                   'provider': 'CAPABILITY_UNAVAILABLE',
                   'dispatch_performed': False, 'authority_effect': 'NONE',
                   'liveness': 'TICK_OBSERVED_NOT_CONTINUOUS_SERVICE_PROOF'}
