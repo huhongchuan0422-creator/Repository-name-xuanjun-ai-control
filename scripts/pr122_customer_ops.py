@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import os
+import secrets
 import sqlite3
 import tarfile
 import tempfile
@@ -18,6 +19,34 @@ from scripts.pr122_customer_profile import FULL,LOGIN_ONLY,profile,validate_pair
 HOST='iZvt5t8tlrm8oiZ'
 ROOT=Path('/var/lib/xuanjun-customer-center')
 CONFIG=Path('/etc/xuanjun-customer-center/config.json')
+
+# Single-source LOCAL_ONLY path entry for the original startup chain. Every path
+# of a local run comes from exactly one owner-visible document (local_mail);
+# there is no second hard-coded local path anywhere. Absence of the field keeps
+# the production chain on the fixed ROOT/CONFIG constants byte-for-byte unchanged.
+LOCAL_SYNTHETIC_EMAIL='local-sink-probe@local-mail.invalid'
+
+def local_isolation(config):
+    """Return the exclusive LOCAL_ONLY workspace or None (production shape).
+
+    Rejected fail-closed: unknown mode names, relative or symlinked paths, and
+    any root/sink equal to or under the production ROOT/CONFIG parents, so a
+    local candidate can never touch the live target and a live config can never
+    smuggle local paths into the systemd chain."""
+    local=config.get('local_mail') if type(config) is dict else None
+    if local is None:return None
+    if type(local) is not dict or set(local)!={'mode','root','sink'} or local.get('mode')!='LOCAL_ONLY':
+        raise Denied('LOCAL_ONLY_ENTRY_REQUIRED')
+    root=Path(local['root']);sink=Path(local['sink'])
+    for p in (root,sink):
+        if not p.is_absolute() or '..' in p.parts:raise Denied('LOCAL_ONLY_ABSOLUTE_PATHS_REQUIRED')
+        if p==ROOT or ROOT in p.parents or p==CONFIG or CONFIG.parent in p.parents:raise Denied('LOCAL_ONLY_PRODUCTION_PATH_FORBIDDEN')
+        private_path(p)
+    return {'root':root,'sink':sink}
+
+def isolated_root(config):
+    local=local_isolation(config)
+    return local['root'] if local is not None else ROOT
 
 RUNTIME_CONTEXT_DEPTH = {'message_evidence_context':2, 'privacy_policy_context':1, 'privacy_processing_context':3}
 
@@ -69,7 +98,7 @@ def factory(config,*,mail_configuration=None):
     scan=Path('/run/xuanjun-customer-scan')
     if selected==FULL and scan.exists() and scan.stat().st_uid==os.geteuid():os.chmod(scan,0o700)
     keys={k:base64.b64decode(v,validate=True) for k,v in config['keys'].items()}
-    center=Center(ROOT,keys,config['active_key'],mail_ready=bool(config.get('providers',{}).get('smtp')),scanner=ClamScanner() if selected==FULL else None,secretref=SecretRefMetadata(config['providers']['secretref']['socket'],config['providers']['secretref']['peer_uid']) if selected==FULL and config.get('providers',{}).get('secretref') else None,evidence_context=(lambda uid,pid:config.get('message_evidence_context',{}).get(pid,{}).get(uid,{})) if selected==FULL else None,privacy_policy_context=(lambda uid,pid:config.get('privacy_policy_context',{}).get(pid,{})) if selected==FULL else None,privacy_processing_context=(lambda uid,pid,rid:config.get('privacy_processing_context',{}).get(pid,{}).get(uid,{}).get(rid,{})) if selected==FULL else None)
+    center=Center(isolated_root(config),keys,config['active_key'],mail_ready=bool(config.get('providers',{}).get('smtp')),scanner=ClamScanner() if selected==FULL else None,secretref=SecretRefMetadata(config['providers']['secretref']['socket'],config['providers']['secretref']['peer_uid']) if selected==FULL and config.get('providers',{}).get('secretref') else None,evidence_context=(lambda uid,pid:config.get('message_evidence_context',{}).get(pid,{}).get(uid,{})) if selected==FULL else None,privacy_policy_context=(lambda uid,pid:config.get('privacy_policy_context',{}).get(pid,{})) if selected==FULL else None,privacy_processing_context=(lambda uid,pid,rid:config.get('privacy_processing_context',{}).get(pid,{}).get(uid,{}).get(rid,{})) if selected==FULL else None)
 
     try:
         from scripts.pr122_customer_identity import install as install_identity
@@ -178,8 +207,56 @@ def restore(backup_file,target,backup_key,keys,active_key):
         return {**check,'restored':'ISOLATED_MAINTENANCE','fresh_authority_required':True,'old_sessions_invalid':True,'old_grants_invalid':True}
     finally:c.db.close()
 
+def local_mail_command(action,input_path):
+    """LOCAL_ONLY entry attached to the original startup chain.
+
+    drain: runs the reviewed factory -> install_mail -> register -> deliver_outbox /
+    worker drain_outbox entries against the real local sink adapter; no supplier
+    authenticate, no credential store, no listening socket, no production path.
+    readback: independent interface. It needs no keys and opens no credentials: it
+    reads the persisted sink metadata and joins only the plaintext control columns
+    (message_key/outcome/detail/outbox status) read-only from the isolated Center.
+    A LOCAL record is a local persistence proof, never a real-email receipt."""
+    from scripts.community_mail_delivery import drain_outbox,local_sink_configuration,read_local_sink
+    if not input_path:raise Denied('LOCAL_MAIL_CONFIG_REQUIRED')
+    path=Path(input_path)
+    if not path.is_file() or path.is_symlink():raise Denied('LOCAL_MAIL_CONFIG_REQUIRED')
+    config=json.loads(path.read_bytes())
+    isolation=local_isolation(config)
+    if isolation is None:raise Denied('LOCAL_ONLY_ENTRY_REQUIRED')
+    if action=='local-mail-readback':
+        result=read_local_sink(isolation['sink'])
+        db=sqlite3.connect('file:'+str(isolation['root']/'center.sqlite')+'?mode=ro',uri=True)
+        db.row_factory=sqlite3.Row
+        try:
+            for record in result['records']:
+                row=db.execute('SELECT a.message_key,a.outcome,a.detail,a.provider,o.status AS outbox_status FROM mail_provider_attempts a LEFT JOIN outbox o ON o.id=substr(a.message_key,8) WHERE a.id=?',(record['attempt_id'],)).fetchone()
+                record['control_state']=dict(row) if row is not None else None
+        finally:db.close()
+        return result
+    validate_pair(config,config)
+    mail_configuration=local_sink_configuration(isolation['sink'])
+    c=factory(config,mail_configuration=mail_configuration)
+    try:
+        c.register(LOCAL_SYNTHETIC_EMAIL,secrets.token_urlsafe(24))
+        drained=drain_outbox(c)
+        uid=c.db.execute('SELECT id FROM accounts').fetchone()[0]
+        receipt=c.mail_receipt(uid,'VERIFY')
+        result={'profile':profile(config),'register':'CHECK_VERIFICATION_CHANNEL','mail':drained,'receipt':receipt}
+    finally:c.db.close()
+    result['sink_readback']=read_local_sink(isolation['sink'])
+    result['network_delivery']=False
+    return result
+
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('action',choices=('serve','worker','publisher','import-authority','import-geo-authority','import-identity-mapping','import-change-authority','issue-preview-delivery','integrity','backup','restore-isolated'));ap.add_argument('--input');ap.add_argument('--output');args=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('action',choices=('serve','worker','publisher','import-authority','import-geo-authority','import-identity-mapping','import-change-authority','issue-preview-delivery','integrity','backup','restore-isolated','local-mail-drain','local-mail-readback'));ap.add_argument('--input');ap.add_argument('--output');args=ap.parse_args()
+    # The LOCAL_ONLY pair is not an operator service command: it cannot reach any
+    # production path (local_isolation rejects ROOT/CONFIG), performs no privilege
+    # drop, opens no socket, and only manipulates synthetic material in the
+    # executor-owned workspace named by its single config document. The host/euid
+    # gates below protect the live operator scope and stay untouched.
+    if args.action in ('local-mail-drain','local-mail-readback'):
+        print(json.dumps(local_mail_command(args.action,args.input),ensure_ascii=False));return
     if os.geteuid()!=0 and args.action not in ('serve','worker'):raise SystemExit('HOLD: PROTECTED_OPERATOR_REQUIRED')
     if os.uname().nodename!=HOST:raise SystemExit('HOLD: WRONG_HOST')
     config=None

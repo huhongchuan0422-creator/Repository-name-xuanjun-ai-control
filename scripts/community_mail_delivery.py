@@ -18,10 +18,15 @@ from urllib.parse import urlencode, urlparse
 from urllib.request import HTTPRedirectHandler, Request
 
 PROVIDERS=('Resend','SMTP2GO','Brevo')
+# Isolated LOCAL_ONLY channel label. It is deliberately outside PROVIDERS so every
+# hosted surface (provider_state, endpoint pinning, ceilings, ordering of real
+# suppliers) keeps its reviewed shape; LOCAL candidates and real Hosted rows can
+# never be confused in the shared attempt/idempotency tables.
+LOCAL_PROVIDER='LocalMailSink'
 ATTEMPT_STATES=('INFLIGHT','NOT_SUBMITTED','DEFINITE_REJECTED','ACCEPTED','UNKNOWN','DELIVERED')
 TERMINAL_STATES=('DEFINITE_REJECTED','ACCEPTED','DELIVERED')
 RESEND_CEILINGS={'daily':90,'monthly':2700}
-DETAIL_CODES={'SUBMIT_STARTED','ACCEPTED_BY_PROVIDER','RATE_LIMITED','AUTH_FAILED','PROVIDER_REJECTED','TRANSPORT_TIMEOUT','TRANSPORT_UNCERTAIN','RECONCILIATION_PENDING','RECONCILED_NOT_SUBMITTED','DELIVERED_RECEIPT'}
+DETAIL_CODES={'SUBMIT_STARTED','ACCEPTED_BY_PROVIDER','LOCAL_SINK_PERSISTED','RATE_LIMITED','AUTH_FAILED','PROVIDER_REJECTED','TRANSPORT_TIMEOUT','TRANSPORT_UNCERTAIN','RECONCILIATION_PENDING','RECONCILED_NOT_SUBMITTED','DELIVERED_RECEIPT'}
 HTTP_ENDPOINTS={'Resend':'https://api.resend.com','SMTP2GO':'https://api.smtp2go.com','Brevo':'https://api.brevo.com'}
 SMTP_ENDPOINTS={'SMTP2GO':('smtp.smtp2go.com:465','smtp.smtp2go.com:587'),'Brevo':('smtp-relay.brevo.com:465','smtp-relay.brevo.com:587')}
 DDL='''
@@ -105,9 +110,17 @@ class _NoRedirect(HTTPRedirectHandler):
 class ProviderBinding:
     def __init__(self,provider,account_id,transport,endpoint,limits,authenticated=False,quota_scope='center-default',pool_limits=None,from_address='noreply@example.invalid'):
         self.provider=provider;self.account_id=account_id;self.transport=transport;self.endpoint=endpoint;self.limits=_validate_limits(limits);self.authenticated=authenticated is True;self.quota_scope=quota_scope;self.pool_limits=_validate_limits(pool_limits or limits);self.from_address=from_address
-        if provider not in PROVIDERS or type(account_id) is not str or not account_id or not self.authenticated:raise ValueError('AUTHENTICATED_PROVIDER_BINDING_REQUIRED')
+        local=provider==LOCAL_PROVIDER
+        if provider not in PROVIDERS and not local or type(account_id) is not str or not account_id or not self.authenticated:raise ValueError('AUTHENTICATED_PROVIDER_BINDING_REQUIRED')
         if provider=='Resend' and not {'daily','monthly'}<=set(self.limits):raise ValueError('RESEND_DAILY_MONTHLY_READBACK_REQUIRED')
-        _endpoint(provider,transport,endpoint,[endpoint])
+        if local:
+            # Data isolation only, not a network target: the LOCAL_ONLY transport is a
+            # local file adapter, so its endpoint must be an absolute private path
+            # instead of a hosted endpoint. Hosted providers still go through the
+            # reviewed _endpoint allowlist/pinning with zero change.
+            from pathlib import Path
+            if transport!='LOCAL' or type(endpoint) is not str or not Path(endpoint).is_absolute() or '..' in Path(endpoint).parts:raise ValueError('LOCAL_SINK_PATH_REQUIRED')
+        else:_endpoint(provider,transport,endpoint,[endpoint])
         if type(quota_scope) is not str or not quota_scope or type(from_address) is not str or '@' not in from_address:raise ValueError('EXPLICIT_QUOTA_SCOPE_AND_SENDER_REQUIRED')
 
 class ProviderHTTPTransport:
@@ -176,6 +189,74 @@ class ProviderHTTPTransport:
         if status in ('not_submitted','not-found'):return {'outcome':'NOT_SUBMITTED','detail_code':'RECONCILED_NOT_SUBMITTED'}
         if status in ('accepted','queued','sent'):return {'outcome':'ACCEPTED','detail_code':'ACCEPTED_BY_PROVIDER','provider_ref':provider_ref}
         return {'outcome':'UNKNOWN','detail_code':'RECONCILIATION_PENDING'}
+
+LOCAL_SINK_LIMITS={'daily':100000,'monthly':1000000}
+LOCAL_SINK_RECORD='XJ-LOCAL-MAIL-SINK-V1'
+
+class LocalMailSinkTransport:
+    """Real LOCAL_ONLY adapter for the original startup chain.
+
+    It persists synthetic-message METADATA with local file IO under one exclusive
+    directory. There is deliberately no network code path in this class (no socket,
+    no endpoint, no secret), and no recipient address, verification token or body
+    is ever written. A stored record proves the local sink persisted the synthetic
+    message; it is never a real-email delivery claim. Readback is the separate
+    read_local_sink interface, so writing and reading never share an entrypoint.
+    """
+    idempotent_submission=False
+    idempotency_policy='HOLD_RECONCILE'
+    def __init__(self,sink):
+        from pathlib import Path
+        sink=Path(sink)
+        if not sink.is_absolute() or '..' in sink.parts:raise ValueError('LOCAL_SINK_PATH_REQUIRED')
+        for q in (sink,*sink.parents):
+            if q.is_symlink():raise ValueError('SYMLINK_PATH')
+        self.sink=sink;self._authenticated=False
+        sink.mkdir(parents=True,mode=0o700,exist_ok=True)
+    def authenticate(self):
+        # Local readiness check only: the reviewed hosted transports authenticate
+        # against real suppliers; this one proves its exclusive directory is
+        # writable. No supplier is contacted, and no hosted fallback exists here.
+        probe=self.sink/'.local-sink-probe'
+        probe.write_bytes(b'local-only')
+        if probe.read_bytes()!=b'local-only':raise ValueError('LOCAL_SINK_WRITE_READBACK_REQUIRED')
+        probe.unlink()
+        self._authenticated=True;return True
+    def authenticated(self,binding):return self._authenticated is True and binding.provider==LOCAL_PROVIDER and binding.transport=='LOCAL'
+    def submit(self,binding,message,attempt_id,submission_key):
+        from scripts.pr122_customer_core import secure_write
+        record={'record':LOCAL_SINK_RECORD,'attempt_id':attempt_id,'submission_key':submission_key,
+                'kind':message.get('kind'),'network_delivery':False,
+                'recorded_at':int(time.time())}
+        try:secure_write(self.sink/(attempt_id+'.json'),json.dumps(record,sort_keys=True,separators=(',',':')).encode())
+        except FileExistsError:pass # same attempt replayed: the original durable record stands
+        return {'outcome':'ACCEPTED','detail_code':'LOCAL_SINK_PERSISTED','provider_ref':'local-sink-'+attempt_id}
+    def reconcile(self,binding,provider_ref,attempt_id,submission_key):
+        # Honest terminal silence: the sink can never confirm real-email delivery.
+        return {'outcome':'UNKNOWN','detail_code':'RECONCILIATION_PENDING'}
+
+def local_sink_configuration(sink):
+    """Build the isolated LOCAL_ONLY channel for the original factory/install_mail
+    entries: same ProviderBinding, attempt, idempotency and quota model as hosted
+    mail, real local persistence, zero supplier IO and zero hosted fallback."""
+    transport=LocalMailSinkTransport(sink)
+    transport.authenticate()
+    binding=ProviderBinding(LOCAL_PROVIDER,'local-sink','LOCAL',str(sink),LOCAL_SINK_LIMITS,True,
+        quota_scope='local-sink-only',from_address='sink@local-mail.invalid')
+    return (binding,),{(LOCAL_PROVIDER,'local-sink'):transport}
+
+def read_local_sink(sink):
+    """Independent readback interface for LOCAL_ONLY metadata. network_delivery is
+    False by construction: reading the sink is not, and must never be presented as,
+    real email receipt."""
+    from pathlib import Path
+    sink=Path(sink);records=[]
+    if sink.is_dir():
+        for p in sorted(sink.glob('*.json')):
+            if p.name.startswith('.'):continue
+            row=json.loads(p.read_bytes())
+            if row.get('record')==LOCAL_SINK_RECORD and row.get('network_delivery') is False:records.append(row)
+    return {'channel':LOCAL_PROVIDER,'network_delivery':False,'records':records}
 
 class ProviderSMTPTransport:
     def __init__(self,provider,endpoint,username,password,allowlist,smtp_factory=None,receipt_lookup=None):
@@ -260,7 +341,12 @@ def optional_mail_configuration(config,secret_resolver=None,opener=None,smtp_fac
 
 class MailDelivery:
     def __init__(self,db,bindings=(),transports=None,clock=time.time,after_submit=None):
-        self.db=db;self.clock=clock;self.after_submit=after_submit;self.bindings=tuple(sorted(bindings,key=lambda b:PROVIDERS.index(b.provider)));self.transports=transports or {};self._migrate();seen=set();pools={}
+        self.db=db;self.clock=clock;self.after_submit=after_submit
+        labels=[b.provider for b in bindings]
+        # Owner-required separation: real Hosted and LOCAL candidates never share a
+        # delivery, so no automatic fallback exists in either direction.
+        if LOCAL_PROVIDER in labels and any(p!=LOCAL_PROVIDER for p in labels):raise ValueError('LOCAL_SINK_CHANNEL_SEPARATION_REQUIRED')
+        self.bindings=tuple(sorted(bindings,key=lambda b:PROVIDERS.index(b.provider) if b.provider in PROVIDERS else len(PROVIDERS)));self.transports=transports or {};self._migrate();seen=set();pools={}
         for binding in self.bindings:
             key=(binding.provider,binding.account_id)
             if key in seen:raise ValueError('UNIQUE_PROVIDER_BINDING_REQUIRED')

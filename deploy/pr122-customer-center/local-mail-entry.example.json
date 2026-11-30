@@ -1,0 +1,25 @@
+{
+  "state": "EXAMPLE_NOT_DEPLOYABLE_SYNTHETIC_ONLY",
+  "purpose": "Single-source LOCAL_ONLY mail isolation entry for the original startup chain (scripts/pr122_customer_ops.py actions local-mail-drain / local-mail-readback). Copy into an executor-owned isolated workspace, keep every value synthetic, run offline. This document authorizes nothing: no install, no send, no CI, no production, no listener.",
+  "deployment_profile": "OFFICIAL_LOGIN_ONLY_V1",
+  "keys": {
+    "synthetic-local-mail-key": "BASE64_OF_32_SYNTHETIC_BYTES_NOT_A_REAL_KEY"
+  },
+  "active_key": "synthetic-local-mail-key",
+  "providers": {
+    "smtp": {
+      "host": "smtp.local-mail.invalid",
+      "port": 587,
+      "tls_mode": "starttls",
+      "username": "probe@local-mail.invalid",
+      "sender": "sink@local-mail.invalid",
+      "password": "SYNTHETIC_LOCAL_ONLY_SHAPE_NOT_A_SECRET"
+    }
+  },
+  "local_mail": {
+    "mode": "LOCAL_ONLY",
+    "root": "/workspace/tmp/email-775-local/ws/center",
+    "sink": "/workspace/tmp/email-775-local/ws/sink"
+  },
+  "notes": "local_mail is the ONLY path source for a LOCAL_ONLY run: ops.local_isolation rejects a missing/unknown mode, relative or symlinked paths, and any root/sink equal to or under the production /var/lib/xuanjun-customer-center or /etc/xuanjun-customer-center; when the field is absent the production chain keeps the fixed ROOT/CONFIG constants unchanged. The field is never accepted in a systemd runtime pair (ops.validate_runtime_contexts keeps rejecting unknown top-level fields), so a live config cannot smuggle local paths and a local run cannot reach live paths. The providers.smtp map here is shape-only for profile.validate_pair: the local actions never call drain_mail/SMTP and the sink adapter (community_mail_delivery.LocalMailSinkTransport) contains no socket/endpoint/secret code path. Readback (local-mail-readback) needs no keys or credentials at all and reports network_delivery=false: a sink record is a local persistence proof, never a real-email receipt."
+}
