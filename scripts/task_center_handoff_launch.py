@@ -158,7 +158,7 @@ def development_main(argv=None, *, issuer,provenance_source,principal_mapper,
         executor=NativeDevelopmentExecutor(native_runner,native_test_plan_sha256)
     from task_center_mcp_development import load_host
     development=load_host(args.mcp_development_config_file,
-        execution_provider=execution_provider,native_executor=executor)
+        execution_provider=execution_provider,native_executor=executor,db_path=args.db)
     if development is None:
         raise ValueError('EXISTING_MCP_DEVELOPMENT_HOST_REQUIRED')
     def connect():
