@@ -2682,6 +2682,7 @@ class Supervisor(object):
           WHERE delivered_at IS NULL AND dead_lettered_at IS NULL
             AND next_attempt_at<=? AND last_error NOT LIKE 'CORRECTION_%'
             AND last_error NOT LIKE 'HANDOFF_ALERT_%'
+            AND event_id NOT LIKE 'fault-intake-pending:%'
             AND NOT EXISTS (SELECT 1 FROM events e WHERE e.task_id=outbox.task_id
               AND e.attempt_id=outbox.attempt_id AND ((e.event_id=outbox.event_id
               AND e.kind='SUPERVISION_ACTION' AND e.evidence_ref='HANDOFF_CONTEXT_INCOMPLETE') OR (e.event_id=outbox.event_id
@@ -2710,6 +2711,31 @@ class Supervisor(object):
                 raise ValueError('CORRECTION_OUTBOX_REQUIRES_ORIGINAL_RECEIPT_PATH')
             if row['delivered_at'] is not None:
                 return {'duplicate': True}
+            if row['event_id'].startswith('fault-intake-pending:'):
+                # Review round-3 (slice D): a fault-intake control marker
+                # is register-only supervision state, never a transport
+                # item. It closes ONLY through the ticket+refs loop (the
+                # intake module's own _clear_pending pass); it never enters
+                # the ordinary success-ack, retry-attempt or dead-letter/
+                # origin-HOLD branches. No new queue, table or service.
+                fault_id = row['event_id'][len('fault-intake-pending:'):]
+                if not delivered:
+                    return {'delivered': False, 'control_marker': True,
+                            'attempts': row['attempts']}
+                closed = self.db.execute(
+                    "SELECT 1 FROM tasks WHERE task_id=? AND stage="
+                    "'FAULT_REMEDIATION'", (fault_id,)).fetchone()
+                refs = self.db.execute(
+                    "SELECT 1 FROM events WHERE task_id=? AND event_id=? "
+                    "AND kind='FAULT_INTAKE_REFS'",
+                    (fault_id, 'fault-intake:' + fault_id)).fetchone()
+                if closed is None or refs is None:
+                    raise ValueError(
+                        'FAULT_INTAKE_MARKER_REQUIRES_TICKET_AND_REFS')
+                self.db.execute(
+                    'UPDATE outbox SET delivered_at=? WHERE outbox_id=?',
+                    (now, outbox_id))
+                return {'delivered': True, 'control_marker': True}
             if delivered:
                 self.db.execute('UPDATE outbox SET delivered_at=? WHERE outbox_id=?',
                                 (now, outbox_id))

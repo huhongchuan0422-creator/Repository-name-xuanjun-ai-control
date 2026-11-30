@@ -177,13 +177,20 @@ def tick(path, identity, snapshot, now=None, correction_interval=300):
         # supervision result, and the module digest is bound into the
         # report so the recovery provenance names the exact code that ran.
         intake_recovery = {'state': 'INTAKE_MODULE_UNAVAILABLE',
-                           'reconciled': 0, 'source_sha256': None}
+                           'reconciled': 0, 'receipt_reconciled': 0,
+                           'source_sha256': None}
         try:
             import fault_intake
             recovered = fault_intake.reconcile_intake_pending(supervisor,
                                                               now=now)
+            # Review round-3 (slice E): the same mechanical pass also closes
+            # the durable-FAILED-receipt -> first-intake gap from the read-
+            # only receipt facts (register-only, zero execute/claim).
+            receipts = fault_intake.reconcile_native_receipts(supervisor,
+                                                              now=now)
             intake_recovery = {'state': 'REGISTER_ONLY_NO_EXECUTION',
                                'reconciled': len(recovered),
+                               'receipt_reconciled': len(receipts),
                                'source_sha256':
                                fault_intake.fault_intake_source_sha256()}
         except Exception as failure:

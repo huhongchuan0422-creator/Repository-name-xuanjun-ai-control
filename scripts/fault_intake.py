@@ -39,7 +39,16 @@ Properties (Owner 12:48/13:15/13:20):
     represented never aborts the registration: the fault is still
     registered with explicit pending evidence (no length/format throw-away,
     no lost ticket). A hash-only reference is never the sole durable
-    handoff fact.
+    handoff fact. Version references obey the SAME contract (review
+    round-3, slice A): only a version that passes the structured safe
+    grammar persists verbatim; anything else — credential-shaped material
+    in particular — is kept protectively as its digest (never in plain in
+    tasks, events or the durable marker) and the fault is still registered.
+    Protected coordinates additionally persist verbatim only when the
+    original trusted ledger read path can resolve them (an events:
+    coordinate must name a real row); request/stream coordinates this
+    component cannot resolve in-ledger follow the same honest
+    EVIDENCE_PENDING digest path — grammar is never treated as trust.
   * Attempt association and the reader boundary are enforced, not labelled
     (review round-2): the write side verifies the origin attempt against
     existing canonical attempt/event evidence (never fabricates it) and
@@ -110,11 +119,18 @@ DEADLINE_FIELDS = ('progress_deadline','receipt_deadline','started_deadline',
 # drop the ticket. SAFE_REF remains the verbatim eligibility charset.
 SAFE_REF = re.compile(r'[A-Za-z0-9_:./+@-]{1,160}')
 HEX64 = re.compile(r'[0-9a-f]{64}')
+HEX40_OR_64 = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
 REFS_EVENT_PREFIX = 'fault-intake:'
 PENDING_EVENT_PREFIX = 'fault-intake-pending:'
 MAX_PROTECTED_REFS = 16
 _REF_MAX_LEN = 160
 _COORD = r'[A-Za-z0-9_:.-]{1,96}'
+# Review round-3 (review-02aa5bce, slice A): the pending-entry schema is
+# unified — the marker, the refs payload and every recovery pass carry the
+# SAME four-key entry, and passthrough preserves the original digest (a
+# pending entry must never be re-hashed into identity drift).
+PENDING_DISPOSITION = 'EVIDENCE_PENDING'
+PENDING_RECOVERY = 'SHA256_MATCH_ON_FUTURE_LOCATOR_PROVISION'
 # The complete set of structured protected-evidence forms this branch
 # actually produces: native_development_executor and
 # local_development_executor pass exactly these (events:<t>/<a>/<e>,
@@ -128,6 +144,13 @@ STRUCTURED_REFS = (
                r'\.(?:stderr|stdout)'),
     re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}'),
 )
+_EVENTS_COORD = re.compile(r'events:([^/]+)/([^/]+)/(.+)$')
+# Review round-3 (slice E): the durable native receipt shape written by
+# native_development_executor; a trusted FAILED receipt of EXACTLY this
+# shape is a read-only fact the mechanical tick can reconcile from.
+_NATIVE_RECEIPT_FIELDS = {'schema', 'execution_id', 'candidate_sha256',
+                          'code_commit', 'test_plan_sha256', 'state',
+                          'isolation', 'tests_executed', 'result_sha256'}
 
 
 def _sha(value):
@@ -147,18 +170,69 @@ def _pending_entry(ref, reason):
     else:
         digest = _sha(ref)
     return {'ref_sha256': digest, 'reason': reason,
-            'disposition': 'EVIDENCE_PENDING',
-            'recovery': 'SHA256_MATCH_ON_FUTURE_LOCATOR_PROVISION'}
+            'disposition': PENDING_DISPOSITION,
+            'recovery': PENDING_RECOVERY}
 
 
 def _is_pending_entry(item):
-    return (isinstance(item, dict) and set(item) == {'ref_sha256', 'reason'}
-            and isinstance(item['reason'], str) and isinstance(
-                item['ref_sha256'], str)
+    # Review round-3 (slice B): the canonical four-key schema IS the
+    # persisted shape; the historical two-key form is recognised too and
+    # normalised WITHOUT touching its digest, so no pass ever re-hashes a
+    # pending entry (identity drift destroyed the future-locator match).
+    if not isinstance(item, dict):
+        return False
+    keys = set(item)
+    if keys not in (({'ref_sha256', 'reason'}),
+                    ({'ref_sha256', 'reason', 'disposition', 'recovery'})):
+        return False
+    if keys != {'ref_sha256', 'reason'} and (
+            item.get('disposition') != PENDING_DISPOSITION
+            or item.get('recovery') != PENDING_RECOVERY):
+        return False
+    return (isinstance(item['reason'], str)
+            and isinstance(item['ref_sha256'], str)
             and HEX64.fullmatch(item['ref_sha256']) is not None)
 
 
-def _classify_refs(refs):
+def _pending_passthrough(item):
+    return {'ref_sha256': item['ref_sha256'], 'reason': item['reason'],
+            'disposition': PENDING_DISPOSITION, 'recovery': PENDING_RECOVERY}
+
+
+def _structured_reference(value):
+    # Review round-3 (slice A): ONE safe-reference contract for versions
+    # and for typed protected refs: charset AND grammar, not charset alone.
+    # A credential-shaped string (API keys are exactly [A-Za-z0-9_-]) is
+    # never persisted verbatim anywhere; it stays protected as a digest.
+    return (isinstance(value, str)
+            and SAFE_REF.fullmatch(value) is not None
+            and any(rx.fullmatch(value) is not None for rx in STRUCTURED_REFS))
+
+
+def _reference_resolvable(supervisor, ref):
+    # Review round-3 (slice A, owner correction 2026-11-30): a locator is
+    # TYPED only if the ORIGINAL trusted ledger read path can resolve it.
+    # Bare hex digests are already protective digests themselves (no body,
+    # verbatim-safe). events:t/a/e resolves against the events rows. The
+    # task:/attempt:/request: coordinate names a request outside this
+    # component's ledger reads, and the retained-evidence stream names live
+    # in the runner evidence directory, not in the ledger — neither can be
+    # verified here, so they follow the honest digest-only EVIDENCE_PENDING
+    # path instead of their grammar being treated as trust. Without a
+    # supervisor read context nothing claimable persists verbatim.
+    if HEX40_OR_64.fullmatch(ref) is not None:
+        return True
+    match = _EVENTS_COORD.fullmatch(ref)
+    if match is not None:
+        if supervisor is None:
+            return False
+        return supervisor.db.execute(
+            'SELECT 1 FROM events WHERE task_id=? AND attempt_id=? AND '
+            'event_id=? LIMIT 1', match.groups()).fetchone() is not None
+    return False
+
+
+def _classify_refs(refs, supervisor=None):
     """Split caller refs into verbatim-structured and pending-evidence.
 
     Review round-2 contract: ref CONTENT can never abort an intake. An
@@ -166,7 +240,9 @@ def _classify_refs(refs):
     locator is downgraded to a digest-only EVIDENCE_PENDING entry so the
     fault is still registered and the evidence gap stays explicit; only a
     non-list argument (caller programming error, never a locator) fails
-    closed. Already-sanitized pending entries pass through unchanged so
+    closed. Review round-3 (slice A): an events: coordinate only persists
+    verbatim when the referenced ledger row exists (typed, not decorative);
+    already-sanitized pending entries pass through UNCHANGED so
     reconcile_intake_pending() converges on the same durable payloads.
     """
     if refs is None:
@@ -176,7 +252,7 @@ def _classify_refs(refs):
     safe, pending = [], []
     for index, ref in enumerate(refs):
         if _is_pending_entry(ref):
-            pending.append(dict(ref))
+            pending.append(_pending_passthrough(ref))
             continue
         reason = None
         if not isinstance(ref, str) or not ref:
@@ -190,6 +266,8 @@ def _classify_refs(refs):
         elif not any(rx.fullmatch(ref) is not None
                      for rx in STRUCTURED_REFS):
             reason = 'REF_NON_STRUCTURED_LOCATOR'
+        elif not _reference_resolvable(supervisor, ref):
+            reason = 'REF_UNRESOLVED_COORDINATE'
         if reason is None:
             safe.append(ref)
         else:
@@ -205,6 +283,29 @@ def _outbox_id(task_id, attempt_id, event_id):
     return hashlib.sha256(seed).hexdigest()
 
 
+def _claim_lineage(supervisor, task, attempt_id):
+    """Original task-scoped claim lineage (slice C), UNKNOWN-intolerant.
+
+    Mirrors Supervisor._attempt_id_used — the predicate the ORIGINAL claim
+    routes use to decide whether an attempt belongs to a task's durable
+    claim history — except that (a) the placeholder UNKNOWN is NEVER a
+    valid claim coordinate here, and (b) the intake module's own
+    FAULT_INTAKE_REFS/PENDING meta-events do not count as lineage: a
+    reference coordinate inherited onto a fault ticket is not a claim that
+    ticket ever made.
+    """
+    if not isinstance(attempt_id, str) or attempt_id == 'UNKNOWN':
+        return False
+    if task['attempt_id'] == attempt_id:
+        return True
+    binding = (task['task_id'], attempt_id)
+    return supervisor.db.execute(
+        "SELECT 1 FROM events WHERE task_id=? AND attempt_id=? AND event_id"
+        " NOT LIKE 'fault-intake%'"
+        ' UNION ALL SELECT 1 FROM revocation_drains WHERE task_id=? AND '
+        'attempt_id=? LIMIT 1', binding + binding).fetchone() is not None
+
+
 def _receipt(task, dedup):
     """Project the canonical ticket row; reads come from the tasks table only."""
     return {'fault_id':task['task_id'],'parent_task_id':task['parent_task_id'],
@@ -217,7 +318,8 @@ def _receipt(task, dedup):
 
 
 def record_fault(supervisor, *, task_id, attempt_id, kind, evidence,
-                 owner, entry, version_ref=None, instruction_ref=None,
+                 owner, entry, version_ref=None, version_ref_sha256=None,
+                 instruction_ref=None,
                  instruction_ref_sha256=None, protected_refs=None,
                  now=None):
     """Register (or return the existing) canonical fault ticket.
@@ -230,7 +332,12 @@ def record_fault(supervisor, *, task_id, attempt_id, kind, evidence,
     existing principals (e.g. the origin task assignment); this is routing,
     not a verified professional match.
     version_ref: best available artifact/version reference (commit, package
-    version, image tag...) or None -> recorded as an UNKNOWN version.
+    version, image tag...) or None -> recorded as an UNKNOWN version. Review
+    round-3 (slice A): only references that pass the SAME structured safe
+    contract as protected refs persist verbatim; anything else is kept
+    protectively as its digest (HASH_ONLY_NON_SAFE_SHAPE), never in plain —
+    and the fault is still registered. version_ref_sha256 is the recovery
+    form reconcile uses when only the digest was durably kept.
     instruction_ref: optional association string (e.g. message id + spec
     digest); stored only as its sha256 so the link survives without copying
     instruction content. instruction_ref_sha256 is the recovery form used
@@ -255,26 +362,49 @@ def record_fault(supervisor, *, task_id, attempt_id, kind, evidence,
         raise ValueError('FAULT_ORIGIN_BINDING_REQUIRED')
     now = time.time() if now is None else now
     origin = supervisor._task(task_id)          # KeyError if no canonical link
-    # Review round-2: the attempt association is verified against EXISTING
-    # canonical evidence — the origin row's durable claim attempt (written
-    # atomically by the original claim route) or any events row already
-    # recorded for that task+attempt. Nothing is fabricated; a missing
-    # association downgrades the access boundary instead of lying.
-    attempt_associated = (origin['attempt_id'] == attempt_id) or (
-        supervisor.db.execute('SELECT 1 FROM events WHERE task_id=? AND '
-                              'attempt_id=? LIMIT 1',
-                              (task_id, attempt_id)).fetchone() is not None)
+    # Review round-2/3 (slice C): association is verified against the
+    # ORIGINAL task-scoped claim lineage (the durable claimed attempt the
+    # Supervisor.claim route wrote, or real ledger events / revocation
+    # records under that task+attempt — the same lineage predicate the
+    # claim route itself uses). The intake module's own FAULT_INTAKE_REFS
+    # / PENDING meta-events never count (an inherited reference coordinate
+    # is not a claim this task made) and the pre-claim UNKNOWN placeholder
+    # never verifies. Nothing is fabricated; a missing association
+    # downgrades the access boundary instead of lying. Caller authentication
+    # itself stays in the trusted bootstrap consumer (deployment domain);
+    # this boundary is lineage, not an identity oracle.
+    attempt_associated = _claim_lineage(supervisor, origin, attempt_id)
     evidence_sha = _sha(evidence)
     fault_id = fault_task_id(task_id,attempt_id,kind,evidence)
     spec = {'kind':kind,'origin_task_id':task_id,
         'origin_attempt_id':attempt_id,'evidence_sha256':evidence_sha,
         'effect':('PENDING_RECONCILE' if kind=='EXECUTION_UNKNOWN'
                   else 'DEFINITIVE')}
+    if version_ref is not None and version_ref_sha256 is not None:
+        raise ValueError('FAULT_VERSION_REF_INVALID')
+    # Review round-3 (slice A): ONE safe-reference contract for versions
+    # and typed protected refs (charset AND grammar AND resolvability).
+    # A credential-shaped version never enters tasks/events/outbox in
+    # plain; it survives protectively as a digest, and the fault is still
+    # registered — a non-verbatimable version is an evidence gap, never a
+    # lost ticket and never a new approval gate.
     if version_ref is not None:
         if not isinstance(version_ref,str) or not version_ref.strip():
             raise ValueError('FAULT_VERSION_REF_INVALID')
-        spec['version_ref_sha256']=_sha({'version_ref':version_ref})
-    refs, pending_refs = _classify_refs(protected_refs)
+        version_fact = (version_ref if _structured_reference(version_ref)
+                        else _sha({'version_ref':version_ref}))
+    elif version_ref_sha256 is not None:
+        if (not isinstance(version_ref_sha256,str)
+                or HEX64.fullmatch(version_ref_sha256) is None):
+            raise ValueError('FAULT_VERSION_REF_INVALID')
+        version_fact = version_ref_sha256
+    else:
+        version_fact = 'UNKNOWN'
+    if version_fact != 'UNKNOWN':
+        # Same spec shape as before for versioned facts; an UNKNOWN version
+        # keeps no version field (no artificial gate, unchanged business).
+        spec['version_ref_sha256'] = _sha({'version_ref':version_fact})
+    refs, pending_refs = _classify_refs(protected_refs, supervisor)
     if instruction_ref is not None and instruction_ref_sha256 is not None:
         raise ValueError('FAULT_INSTRUCTION_REF_INVALID')
     instruction_sha=None
@@ -295,7 +425,7 @@ def record_fault(supervisor, *, task_id, attempt_id, kind, evidence,
             spec['pending_evidence_refs'] = pending_refs
     value = {'task_id':fault_id,'parent_task_id':task_id,'stage':STAGE,
         'owner':owner,'entry':entry,
-        'checkpoint_sha256':_sha({'version_ref':version_ref or 'UNKNOWN'}),
+        'checkpoint_sha256':_sha({'version_ref':version_fact}),
         'spec_sha256':_sha(spec),
         'next_action':('RECONCILE_EFFECT_ONLY' if kind=='EXECUTION_UNKNOWN'
                        else 'REPAIR_AND_RERUN'),
@@ -307,17 +437,14 @@ def record_fault(supervisor, *, task_id, attempt_id, kind, evidence,
         **{name:(origin[name] if isinstance(origin[name],(int,float))
                  and origin[name]>now else now+DEFAULT_REPAIR_WINDOW_SECONDS)
            for name in DEADLINE_FIELDS}}
-    durable_version = version_ref if (isinstance(version_ref,str)
-        and SAFE_REF.fullmatch(version_ref.strip()) is not None) else None
+    durable_version = (version_ref if _structured_reference(version_ref)
+                       else version_fact if version_fact == 'UNKNOWN'
+                       else 'HASH_ONLY_NON_SAFE_SHAPE')
     refs_payload = {'schema':1,'fault_task_id':fault_id,
         'origin_task_id':task_id,'origin_attempt_id':attempt_id,
         'kind':kind,'evidence_sha256':evidence_sha,
-        'version_ref':(durable_version if durable_version is not None
-                       else ('UNKNOWN' if version_ref is None
-                             else 'HASH_ONLY_NON_SAFE_SHAPE')),
+        'version_ref':durable_version,
         'version_ref_sha256':spec.get('version_ref_sha256'),
-        'instruction_ref_sha256':instruction_sha,
-        'protected_refs':refs,
         'instruction_ref_sha256':instruction_sha,
         'protected_refs':refs,
         'pending_evidence_refs':pending_refs,
@@ -424,7 +551,7 @@ def mark_intake_pending(supervisor, *, task_id, attempt_id, kind, evidence,
     origin task mutation, no new claim.
     """
     try:
-        refs, pending_refs = _classify_refs(protected_refs)
+        refs, pending_refs = _classify_refs(protected_refs, supervisor)
     except ValueError:
         refs, pending_refs = [], [_pending_entry(protected_refs,
                                                 'REF_NOT_A_LIST')]
@@ -432,12 +559,24 @@ def mark_intake_pending(supervisor, *, task_id, attempt_id, kind, evidence,
         raise ValueError('FAULT_KIND_UNKNOWN')
     if not isinstance(evidence,dict) or not evidence:
         raise ValueError('FAULT_EVIDENCE_REQUIRED')
+    # Review round-3 (slice A): the write-ahead marker is durable on EVERY
+    # fresh registration, so the marker payload follows the same safe-
+    # reference contract as the refs event: a version that is not
+    # structured-safe (credential-shaped material in particular) is stored
+    # protectively as its digest here too — never in plain in the outbox.
+    if version_ref is not None and not isinstance(version_ref, str):
+        raise ValueError('FAULT_VERSION_REF_INVALID')
+    marker_version = (version_ref
+                      if _structured_reference(version_ref) else None)
+    marker_version_sha = (None if version_ref is None or marker_version
+                          is not None else _sha({'version_ref':version_ref}))
     now = time.time() if now is None else now
     fault_id=fault_task_id(task_id,attempt_id,kind,evidence)
     payload={'schema':1,'kind':'FAULT_INTAKE_PENDING',
         'fault_task_id':fault_id,'origin_task_id':task_id,
         'origin_attempt_id':attempt_id,'fault_kind':kind,'evidence':evidence,
-        'owner':owner,'entry':entry,'version_ref':version_ref,
+        'owner':owner,'entry':entry,'version_ref':marker_version,
+        'version_ref_sha256':marker_version_sha,
         'instruction_ref_sha256':instruction_ref_sha256,
         'protected_refs':refs + pending_refs,
         'recovery':'REGISTER_TICKET_ONLY_NO_EXECUTION_NO_REPLAY',
@@ -482,6 +621,7 @@ def reconcile_intake_pending(supervisor, now=None, limit=100):
                 kind=payload['fault_kind'],evidence=payload['evidence'],
                 owner=payload['owner'],entry=payload['entry'],
                 version_ref=payload.get('version_ref'),
+                version_ref_sha256=payload.get('version_ref_sha256'),
                 instruction_ref_sha256=payload.get('instruction_ref_sha256'),
                 protected_refs=payload.get('protected_refs') or None,
                 now=now))
@@ -490,18 +630,116 @@ def reconcile_intake_pending(supervisor, now=None, limit=100):
     return results
 
 
-def fault_evidence_refs(supervisor, fault_id, attempt_id=None):
-    """Safe handoff read-back, enforced against canonical claim state.
+def _native_ticket_args(supervisor, row):
+    """Deterministic intake arguments rebuilt from ONE durable native
+    receipt row (review round-3, slice E).
 
-    Review round-2: the access boundary is no longer a label. The caller
-    must present the durable attempt coordinates that the ORIGINAL
-    Supervisor.claim route atomically wrote — either the fault ticket's own
-    claimed attempt or the origin task's current claim attempt. There is
-    deliberately no owner/role parameter, so a caller-supplied identity can
-    never authenticate a read; an absent or non-canonical attempt
-    coordinate returns None. Denied reads mutate or delete nothing, and
-    pending-evidence entries stay visible to authorized readers so the
-    evidence gap remains explicit.
+    Same evidence/refs/version construction native_development_executor's
+    _fault_ticket_args performs live, so the rebuilt fault id converges on
+    the ticket the seam would have registered — never a second ticket.
+    Returns None unless the row is a canonical, exact-shape FAILED receipt
+    (trusted by the same digest binding the reader uses)."""
+    try:
+        value = json.loads(row['payload_json'])
+    except (TypeError, ValueError):
+        return None
+    if (not isinstance(value, dict)
+            or set(value) != {'candidate_sha256', 'receipt'}
+            or row['evidence_ref'] != _sha(value)
+            or not isinstance(value['candidate_sha256'], str)
+            or HEX64.fullmatch(value['candidate_sha256']) is None):
+        return None
+    receipt = value['receipt']
+    if (not isinstance(receipt, dict)
+            or set(receipt) != _NATIVE_RECEIPT_FIELDS
+            or type(receipt['schema']) is not int or receipt['schema'] != 1
+            or receipt['state'] != 'FAILED'
+            or receipt['isolation'] != 'ISOLATED'
+            or receipt['execution_id'] != value['candidate_sha256']
+            or receipt['candidate_sha256'] != value['candidate_sha256']
+            or type(receipt['tests_executed']) is not int
+            or receipt['tests_executed'] < 1
+            or not isinstance(receipt['code_commit'], str)
+            or not receipt['code_commit'].strip()
+            or any(not isinstance(receipt[k], str)
+                   or HEX64.fullmatch(receipt[k]) is None
+                   for k in ('test_plan_sha256', 'result_sha256'))):
+        return None
+    origin = 'events:%s/%s/%s' % (row['task_id'], row['attempt_id'],
+                                  row['event_id'])
+    task = supervisor._task(row['task_id'])    # KeyError -> caller skips
+    return {'task_id': row['task_id'], 'attempt_id': row['attempt_id'],
+        'kind': 'EXECUTION_FAILED',
+        'evidence': {'source': 'native_development_executor',
+            'execution_id': receipt['execution_id'],
+            'code_commit': receipt['code_commit'],
+            'tests_executed': receipt['tests_executed'],
+            'result_sha256': receipt['result_sha256']},
+        'owner': task['owner'], 'entry': task['entry'],
+        'version_ref': receipt['code_commit'],
+        'protected_refs': [origin, origin + ':intent',
+            'native-execution-evidence/%s.stderr' % value['candidate_sha256'],
+            'native-execution-evidence/%s.stdout' % value['candidate_sha256']]}
+
+
+def reconcile_native_receipts(supervisor, now=None, limit=100):
+    """Close the durable-receipt -> first-intake gap (review round-3, E).
+
+    The write-ahead marker protects record_fault onward; the native seam
+    commits the DEVELOPMENT_EXECUTION receipt in its own transaction and
+    then attempts intake, so a process death between the two leaves a
+    canonical FAILED receipt with neither ticket nor marker. The ORIGINAL
+    mechanical tick therefore ALSO walks existing trusted receipt rows
+    (read-only fact, same canonical/digest checks the executor's reader
+    uses) and registers the missing ticket through the unchanged
+    record_fault route. Register-only: never an execute, never a claim,
+    never a re-drive, never an origin mutation; PASSED/UNKNOWN business
+    outcomes are untouched. Deterministic ids make this convergent with
+    any later seam pass — exactly one ticket per observed event.
+    """
+    now = time.time() if now is None else now
+    rows = supervisor.db.execute(
+        "SELECT * FROM events WHERE kind='DEVELOPMENT_EXECUTION' AND "
+        "event_id LIKE 'development-execution:%' AND NOT EXISTS "
+        "(SELECT 1 FROM tasks t WHERE t.parent_task_id=events.task_id "
+        "AND t.stage=?) ORDER BY observed_at,task_id,event_id LIMIT ?",
+        (STAGE, limit)).fetchall()
+    results = []
+    for row in rows:
+        try:
+            args = _native_ticket_args(supervisor, dict(row))
+            if args is None:
+                continue
+            fault_id = fault_task_id(args['task_id'], args['attempt_id'],
+                                     args['kind'], args['evidence'])
+            if supervisor.db.execute('SELECT 1 FROM tasks WHERE task_id=?',
+                                     (fault_id,)).fetchone() is not None:
+                continue                      # ticket already durable
+            results.append(record_fault(supervisor, now=now, **args))
+        except Exception:
+            continue                          # stays a reconcilable fact
+    return results
+
+
+def fault_evidence_refs(supervisor, fault_id, attempt_id=None):
+    """Safe handoff read-back, enforced against canonical claim LINEAGE.
+
+    Review round-2: the access boundary is not a label. Review round-3
+    (slice C): the check is the ORIGINAL task-scoped claim-lineage
+    predicate (what the unchanged claim routes use to decide an attempt
+    belongs to a task's durable claim history), not an equality against one
+    public attempt string. The pre-claim UNKNOWN placeholder NEVER reads
+    (both branches — an unclaimed origin's placeholder string is public);
+    the intake module's own reference meta-events never count as lineage,
+    so an attempt a ticket never claimed cannot be validated by borrowing
+    the meta-event row; a legitimate HISTORICAL claim attempt still reads
+    read-only, with no re-execute and no re-claim required. There is
+    deliberately no owner/role parameter: a caller-supplied identity cannot
+    authenticate a read, and caller AUTHENTICATION (who presents the
+    coordinates) stays the deployment-domain trusted consumer's job — this
+    module enforces lineage, never poses as an identity oracle. Denied
+    reads mutate or delete nothing, and pending-evidence entries stay
+    visible to legitimate readers so the gap remains explicit.
     """
     if attempt_id is None or not isinstance(attempt_id, str):
         return None
@@ -512,15 +750,16 @@ def fault_evidence_refs(supervisor, fault_id, attempt_id=None):
         return None
     payload = json.loads(row['payload_json'])
     ticket = supervisor.db.execute(
-        'SELECT attempt_id FROM tasks WHERE task_id=?',
-        (fault_id,)).fetchone()
-    if ticket is not None and ticket['attempt_id'] != 'UNKNOWN' \
-            and ticket['attempt_id'] == attempt_id:
-        return payload                       # holder after the original claim
+        'SELECT * FROM tasks WHERE task_id=?',(fault_id,)).fetchone()
+    if ticket is not None and _claim_lineage(supervisor, dict(ticket),
+                                             attempt_id):
+        return payload            # holder lineage: an attempt this ticket's
+                                  # own task durably claimed (incl. history)
     origin = supervisor.db.execute(
-        'SELECT attempt_id FROM tasks WHERE task_id=?',
+        'SELECT * FROM tasks WHERE task_id=?',
         (payload.get('origin_task_id'),)).fetchone()
-    if origin is not None and origin['attempt_id'] == attempt_id:
+    if origin is not None and _claim_lineage(supervisor, dict(origin),
+                                             attempt_id):
         return payload                       # same-origin task-scoped reader
     return None
 

@@ -19,6 +19,7 @@ Same-version boundaries exercised on the existing canonical routes:
      re-attaches the ticket with zero extra runner.execute calls.
 Not a real sandbox, not a real identity, not a formal registration proof.
 """
+import hashlib
 import importlib.util
 import json
 import os
@@ -231,25 +232,43 @@ class FaultExecutorEntryTests(FaultIntakeBase):
 class FaultHandoffRefTests(FaultIntakeBase):
     """Review fix 20261130 delta 1: durable safe references, not hash-only."""
     def test_protected_refs_attempt_and_version_are_handable(self):
-        refs=['events:demo-b/attempt-b/development-execution:'+'1'*64,
-              'native-execution-evidence/'+'2'*64+'.stderr']
-        receipt=self.record(protected_refs=refs)
-        self.assertEqual(receipt['dedup'],'CREATED')
+        # Review round-3 contract (slice A): a structured coordinate
+        # persists verbatim ONLY when the original trusted ledger read path
+        # resolves it. The events: coordinate below is a REAL event row of
+        # demo-b (read-only fact); the retained-evidence stream name lives
+        # outside this component's ledger reads and therefore follows the
+        # honest digest-only EVIDENCE_PENDING path — grammar is never
+        # treated as trust, and the fault/handoff itself stays readable.
+        real_event = self.s.db.execute(
+            "SELECT task_id,attempt_id,event_id FROM events WHERE task_id="
+            "'demo-b' AND attempt_id='attempt-b' AND event_id NOT LIKE "
+            "'fault-intake%' LIMIT 1").fetchone()
+        self.assertIsNotNone(real_event)   # fixture precondition
+        events_ref = 'events:%s/%s/%s' % tuple(real_event)
+        stream_ref = 'native-execution-evidence/' + '2' * 64 + '.stderr'
+        receipt = self.record(protected_refs=[events_ref, stream_ref])
+        self.assertEqual(receipt['dedup'], 'CREATED')
         # Review round-2: read-back is enforced against the canonical claim
         # coordinates (the origin row's durable attempt-b), not anonymous.
-        stored=fault_evidence_refs(self.s,receipt['fault_id'],'attempt-b')
-        self.assertEqual(stored['origin_task_id'],'demo-b')
-        self.assertEqual(stored['origin_attempt_id'],'attempt-b')
-        self.assertEqual(stored['version_ref'],'5'*40)   # readable value
-        self.assertEqual(stored['protected_refs'],refs)
-        self.assertEqual(stored['access_boundary']['origin_task_id'],'demo-b')
+        stored = fault_evidence_refs(self.s, receipt['fault_id'], 'attempt-b')
+        self.assertEqual(stored['origin_task_id'], 'demo-b')
+        self.assertEqual(stored['origin_attempt_id'], 'attempt-b')
+        self.assertEqual(stored['version_ref'], '5' * 40)   # readable value
+        self.assertEqual(stored['protected_refs'], [events_ref])
+        self.assertEqual([e['reason'] for e in
+                          stored['pending_evidence_refs']],
+                         ['REF_UNRESOLVED_COORDINATE'])
+        self.assertEqual(stored['pending_evidence_refs'][0]['ref_sha256'],
+                         hashlib.sha256(stream_ref.encode('utf-8')).hexdigest())
+        self.assertTrue(stored['evidence_pending'])  # gap stays explicit
+        self.assertEqual(stored['access_boundary']['origin_task_id'], 'demo-b')
         self.assertEqual(stored['access_boundary']['rule'],
             'SAME_ORIGIN_TASK_AND_ATTEMPT_READBACK')
         # The canonical task row still carries digests only, unchanged shape.
         task=self.s._task(receipt['fault_id'])
         self.assertEqual(len(task['spec_sha256']),64)
         # Re-entry never writes a second reference row (INSERT OR IGNORE).
-        self.record(protected_refs=refs)
+        self.record(protected_refs=[events_ref, stream_ref])
         self.assertEqual(self.s.db.execute(
             "SELECT count(*) FROM events WHERE kind='FAULT_INTAKE_REFS'"
             ).fetchone()[0],1)
@@ -506,9 +525,38 @@ class FaultReviewRound2Tests(FaultIntakeBase):
             self.s,receipt['fault_id'],'attempt-w'))
         self.assertIsNone(fault_evidence_refs(self.s,receipt['fault_id'],
             'UNKNOWN'))
-        # Denied reads mutate nothing: the durable event row is intact.
+        # Review round-3 (slice C): the ORIGIN branch too — an unclaimed
+        # task's placeholder 'UNKNOWN' is a public string, never reader
+        # lineage. (Previously only the ticket branch was tested.)
+        now=time.time()
+        self.s.register(dict(task_id='gate-unclaimed',parent_task_id='p',
+            stage='develop',owner='dev-role',entry='WORK',
+            checkpoint_sha256='e'*64,spec_sha256='f'*64,
+            next_action='KEEP_OR_RECONCILE_SAME_TASK',dependencies=[],
+            completion_conditions=[],progress_deadline=now+2000,
+            receipt_deadline=now+2000,started_deadline=now+2000,
+            terminal_deadline=now+2000,handoff_deadline=now+2000),now=now)
+        pending=self.record(task_id='gate-unclaimed',attempt_id='UNKNOWN',
+            evidence={'source':'unit-fixture','case':'origin-unknown'})
+        stored=fault_evidence_refs(self.s,pending['fault_id'],'UNKNOWN')
+        self.assertIsNone(stored)      # UNKNOWN never authenticates a read
+        refs=json.loads(self.s.db.execute(
+            "SELECT payload_json FROM events WHERE task_id=? AND kind="
+            "'FAULT_INTAKE_REFS'",(pending['fault_id'],)).fetchone()[0])
+        self.assertFalse(refs['origin_attempt_verified'])
+        self.assertEqual(refs['access_boundary']['rule'],
+            'REGISTERED_PENDING_ATTEMPT_ASSOCIATION')
+        # After the origin's FIRST real claim the same coordinates read
+        # again — lineage, no re-execute, no second claim required.
+        self.s.claim('gate-unclaimed','attempt-u1','dev-role','WORK',
+            'run-u1','session-u1','lease-u1',1,1)
+        self.assertIsNotNone(fault_evidence_refs(
+            self.s,pending['fault_id'],'attempt-u1'))
+        # Denied reads mutate nothing: the durable event row is intact
+        # (scoped to THIS ticket; the added origin-UNKNOWN case has its own).
         self.assertEqual(self.s.db.execute(
             "SELECT count(*) FROM events WHERE kind='FAULT_INTAKE_REFS'"
+            " AND task_id=?",(receipt['fault_id'],)
             ).fetchone()[0],1)
 
     def test_credential_shaped_locator_never_reaches_the_ledger(self):
@@ -594,11 +642,26 @@ class FaultReviewRound2Tests(FaultIntakeBase):
             finally:s.close()
         threads=[threading.Thread(target=worker) for _ in range(2)]
         for th in threads:th.start()
+        th2=threading.Thread(target=self._reconcile_worker)
+        th2.start()
         for th in threads:th.join(timeout=30)
+        th2.join(timeout=30)
         self.assertEqual([o for o in out if isinstance(o,Exception)],[])
         self.assertEqual(len(self.tickets()),1)
         self.assertEqual(self._undelivered(),[])
         self.assertEqual(len({o['fault_id'] for o in out}),1)
+    def _reconcile_worker(self):
+        # Review round-3: the race must actually include a CONCURRENT
+        # reconcile pass (what a restarting supervisor does against a
+        # live producer), not just a second record_fault.
+        s=Supervisor(str(self.b.f.root/'ledger.sqlite'))
+        try:
+            mark_intake_pending(s,task_id='demo-b',attempt_id='attempt-b',
+                kind='EXECUTION_FAILED',
+                evidence={'source':'unit-fixture','case':'race'},
+                owner=self.origin['owner'],entry=self.origin['entry'])
+            reconcile_intake_pending(s)
+        finally:s.close()
 
 
 class FaultTickRecoveryTests(unittest.TestCase):
@@ -641,19 +704,32 @@ class FaultTickRecoveryTests(unittest.TestCase):
         return self.s
 
     def test_tick_recovers_crash_marker_with_zero_execute(self):
-        calls=[]
-        def blocked(*a,**k):raise RuntimeError('FIXTURE_LEDGER_BUSY')
-        self.s.register=blocked
-        try:
-            with self.assertRaises(RuntimeError):
-                self.record()
-        finally:
-            del self.s.register
-        self.assertEqual(len(self.fresh().db.execute(
-            "SELECT 1 FROM outbox WHERE event_id LIKE"
-            " 'fault-intake-pending:%' AND delivered_at IS NULL").
-            fetchall()),1)
-        report=self.do_tick()          # the restarted process recovers
+        # Review round-3: the "zero execute" claim is now BOUND to the
+        # actual executor and claim surfaces (any call raises the fixture
+        # assertion) instead of an unattached local list.
+        import native_development_executor as ndx
+        from unittest.mock import patch
+        def forbidden(*a,**k):
+            raise AssertionError('tick recovery must not execute or claim')
+        ev={'source':'tick-fixture','case':'crash'}
+        with patch.object(ndx.NativeDevelopmentExecutor,'run',
+                          side_effect=forbidden), \
+             patch.object(ndx.NativeDevelopmentExecutor,'_execute',
+                          side_effect=forbidden), \
+             patch.object(Supervisor,'claim',autospec=True,
+                          side_effect=forbidden):
+            def boom(*a,**k):raise RuntimeError('FIXTURE_LEDGER_BUSY')
+            self.s.register=boom
+            try:
+                with self.assertRaises(RuntimeError):
+                    self.record(evidence=ev)
+            finally:
+                del self.s.register
+            self.assertEqual(len(self.fresh().db.execute(
+                "SELECT 1 FROM outbox WHERE event_id LIKE"
+                " 'fault-intake-pending:%' AND delivered_at IS NULL").
+                fetchall()),1)
+            report=self.do_tick()          # the restarted process recovers
         self.assertEqual(report['fault_intake_recovery']['state'],
             'REGISTER_ONLY_NO_EXECUTION')
         self.assertEqual(report['fault_intake_recovery']['reconciled'],1)
@@ -666,19 +742,38 @@ class FaultTickRecoveryTests(unittest.TestCase):
         origin=self.s._task('tick-origin')
         self.assertEqual((origin['state'],origin['owner'],
             origin['lease_id']),('READY','dev-role','UNKNOWN'))
-        self.assertEqual(calls,[])     # no business registration re-driven
         second=self.do_tick()
         self.assertEqual(second['fault_intake_recovery']['reconciled'],0)
         self.assertEqual(len(list_fault_tickets(
             self.fresh(),'tick-origin')),1)   # idempotent, never doubled
 
     def test_tick_survives_still_failing_recovery_and_converges_later(self):
+        # Review round-3: the failure is now ACTUALLY injected (the tick's
+        # fresh connection keeps failing at the original register route),
+        # the marker stays durable through the failing pass, and the later
+        # healthy pass converges — previously the name claimed this and the
+        # body never failed anything.
+        import task_supervisor as ts
         mark_intake_pending(self.s,task_id='tick-origin',
             attempt_id='tick-origin',kind='EXECUTION_UNKNOWN',
             evidence={'source':'tick-fixture','case':'busy'},
             owner='dev-role',entry='WORK')
-        report=self.do_tick()
-        self.assertEqual(report['fault_intake_recovery']['reconciled'],1)
+        original=ts.Supervisor.register
+        def boom(*a,**k):raise RuntimeError('FIXTURE_LEDGER_BUSY')
+        ts.Supervisor.register=boom
+        try:
+            report=self.do_tick()
+        finally:
+            ts.Supervisor.register=original
+        self.assertEqual(report['fault_intake_recovery']['state'],
+            'REGISTER_ONLY_NO_EXECUTION')   # tick survives the failing pass
+        self.assertEqual(report['fault_intake_recovery']['reconciled'],0)
+        self.assertEqual(len(self.fresh().db.execute(
+            "SELECT 1 FROM outbox WHERE event_id LIKE"
+            " 'fault-intake-pending:%' AND delivered_at IS NULL"
+            " AND dead_lettered_at IS NULL").fetchall()),1)  # still durable
+        report2=self.do_tick()               # healthy pass converges
+        self.assertEqual(report2['fault_intake_recovery']['reconciled'],1)
         self.assertEqual(len(list_fault_tickets(
             self.fresh(),'tick-origin')),1)
 
