@@ -1,0 +1,10 @@
+task-center-app: POST /api/session/login
+task-center-app: POST /api/session/login
+....task-center-app: POST /api/session/login
+.task-center-app: POST /api/admin/handoff-reference
+.task-center-app: POST /api/admin/handoff-reference
+....
+----------------------------------------------------------------------
+Ran 10 tests in 0.890s
+
+OK

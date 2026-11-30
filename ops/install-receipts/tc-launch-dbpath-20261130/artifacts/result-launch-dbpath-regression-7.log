@@ -1,0 +1,9 @@
+....task-center-app: POST /api/session/login
+.task-center-app: POST /api/session/login
+task-center-app: POST /api/session/login
+.task-center-app: POST /api/session/login
+.
+----------------------------------------------------------------------
+Ran 7 tests in 0.398s
+
+OK
