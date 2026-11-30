@@ -174,6 +174,31 @@ class HostPrincipalMapper(object):
                 'principal_id': binding['principal_id'], 'roles': roles}
 
 
+class DevelopmentExecutorMapper(HostPrincipalMapper):
+    """Only the signed developer already bound to this development task.
+
+    This translates the existing task role to its existing Web/OAuth role;
+    it creates no account, password, admin privilege or development assignment.
+    """
+    def __init__(self,source,development_host):
+        super().__init__(source)
+        from task_center_mcp_development import DevelopmentHost
+        if not isinstance(development_host,DevelopmentHost):
+            raise ValueError('EXISTING_DEVELOPMENT_HOST_REQUIRED')
+        self.development_host=development_host
+
+    def __call__(self,binding):
+        identity=super().__call__(binding)
+        matches=[b for b in self.development_host.bindings
+            if b['tenant_id']==identity['tenant_id']
+            and b['principal_id']==identity['principal_id']
+            and b['task_id']==self.source._task_id() and b['phase']=='EXECUTOR']
+        if identity['roles']!=['developer'] or len(matches)!=1:
+            raise ValueError('FORMAL_DEVELOPMENT_EXECUTOR_BINDING_REQUIRED')
+        return dict(tenant_id=identity['tenant_id'],principal_id=identity['principal_id'],
+                    roles=['TASK_EXECUTOR'])
+
+
 def main(argv=None):
     import argparse
     parser = argparse.ArgumentParser(description='Read-only host binding probe; never a login oracle')
