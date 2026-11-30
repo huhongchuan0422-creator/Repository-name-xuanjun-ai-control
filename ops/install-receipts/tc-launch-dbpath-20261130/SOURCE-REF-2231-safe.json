@@ -1,0 +1,101 @@
+{
+  "at": "2026-11-30T22:32:33.529026+08:00",
+  "pid": "4058663",
+  "release": "1796048884-tc-launch-dbpath-e21afef",
+  "entry_direct_app": true,
+  "selected_formal_source": false,
+  "selected_formal_anchor": false,
+  "registered_refs": [
+    {
+      "ref": "/var/lib/xuanjun-task-center-test/v3/real-window-20261127/mcp-development-config.json",
+      "exists": true,
+      "same_service_object": true,
+      "is_formal_source": false,
+      "source_reference_fields_present": {
+        "host_provenance_config_file": false,
+        "credential_custody_ref": false,
+        "host_credential_custody_ref": false
+      }
+    },
+    {
+      "ref": "/var/lib/xuanjun-task-center-test/v3/real-window-20261127/bindings.json",
+      "exists": true,
+      "same_service_object": true,
+      "is_formal_source": false,
+      "source_reference_fields_present": {
+        "host_provenance_config_file": false,
+        "credential_custody_ref": false,
+        "host_credential_custody_ref": false
+      }
+    },
+    {
+      "ref": "/var/lib/xuanjun-task-center-test/v3/real-window-20261127/caller.json",
+      "exists": true,
+      "same_service_object": true,
+      "is_formal_source": false,
+      "source_reference_fields_present": {
+        "host_provenance_config_file": false,
+        "credential_custody_ref": false,
+        "host_credential_custody_ref": false
+      }
+    },
+    {
+      "ref": "/var/lib/xuanjun-task-center-test/v3/real-window-20261127/decision.json",
+      "exists": true,
+      "same_service_object": true,
+      "is_formal_source": false,
+      "source_reference_fields_present": {
+        "host_provenance_config_file": false,
+        "credential_custody_ref": false,
+        "host_credential_custody_ref": false
+      }
+    },
+    {
+      "ref": "/var/lib/xuanjun-task-center-test/v3/real-window-20261127/registration_custody.json",
+      "exists": true,
+      "same_service_object": true,
+      "is_formal_source": false,
+      "source_reference_fields_present": {
+        "host_provenance_config_file": false,
+        "credential_custody_ref": false,
+        "host_credential_custody_ref": false
+      }
+    },
+    {
+      "ref": "/var/lib/xuanjun-task-center-test/v3/real-window-20261127/writer_context.json",
+      "exists": true,
+      "same_service_object": true,
+      "is_formal_source": false,
+      "source_reference_fields_present": {
+        "host_provenance_config_file": false,
+        "credential_custody_ref": false,
+        "host_credential_custody_ref": false
+      }
+    }
+  ],
+  "anchor_ref": "/var/lib/xuanjun-task-center-test/authority/owner_public_key.pem",
+  "anchor_exists": true,
+  "anchor_service_same_object": true,
+  "source_class_present": true,
+  "base_mapper_class_present": true,
+  "executor_mapper_class_present": false,
+  "formal_identity_entry_present": false,
+  "launch_db_path_keyword_present": true,
+  "signer_ref": "/var/lib/xuanjun-task-center-test/authority/grant_signer.py",
+  "signer_sha256": "fd5c391ab2b3702ab7e0a187244ac1d4b57a700799314f6839fefb1ad60654eb",
+  "signer_accepts_field_sets": [
+    [
+      "contract_sha256",
+      "developer",
+      "issuer",
+      "subject",
+      "valid_until"
+    ]
+  ],
+  "signer_supports_host_binding_payload": false,
+  "issuer_from_existing_entry_contract": "project-trust-root",
+  "source_config_ref_verified": false,
+  "network_calls": 0,
+  "db_opened": false,
+  "identity_or_config_changed": false
+}
