@@ -1,0 +1,19 @@
+test_real_ledger_assignment_queue_worker_result_and_exactly_once (test_registered_dispatch.RegisteredDispatchTests.test_real_ledger_assignment_queue_worker_result_and_exactly_once) ... ERROR
+test_original_result_recovery_independent_reviews_then_accept (test_result_recovery.RecoveryTests.test_original_result_recovery_independent_reviews_then_accept) ... ok
+test_accept_repeat_requires_real_audit_and_keeps_request_attempt (test_result_recovery.RecoveryTests.test_accept_repeat_requires_real_audit_and_keeps_request_attempt) ... ok
+
+======================================================================
+ERROR: test_real_ledger_assignment_queue_worker_result_and_exactly_once (test_registered_dispatch.RegisteredDispatchTests.test_real_ledger_assignment_queue_worker_result_and_exactly_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/tc-successor-intake-20261128/isolated-first-20261203-0530/release/tests/test_registered_dispatch.py", line 45, in test_real_ledger_assignment_queue_worker_result_and_exactly_once
+    queued=self.mcp.dispatch(self.dispatch)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/tc-successor-intake-20261128/isolated-first-20261203-0530/release/scripts/task_center_mcp.py", line 364, in dispatch
+    raise ValueError('TASK_CONTRACT_UNKNOWN')
+ValueError: TASK_CONTRACT_UNKNOWN
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.936s
+
+FAILED (errors=1)
