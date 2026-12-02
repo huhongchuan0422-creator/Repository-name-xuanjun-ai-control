@@ -1,0 +1,30 @@
+{
+  "at": "2026-12-03T02:02:52.934677+08:00",
+  "bindings_ref": "/var/lib/xuanjun-task-center-test/v3/real-window-20261127/bindings.json",
+  "rows": [
+    {
+      "role": "developer",
+      "anchor_matches": true,
+      "expired": true,
+      "executor_identity_matches": true,
+      "currently_verified": false
+    },
+    {
+      "role": "independent-reviewer",
+      "anchor_matches": true,
+      "expired": true,
+      "executor_identity_matches": false,
+      "currently_verified": false
+    },
+    {
+      "role": "product-acceptance-ai",
+      "anchor_matches": true,
+      "expired": true,
+      "executor_identity_matches": false,
+      "currently_verified": false
+    }
+  ],
+  "source_login_constructed": false,
+  "private_key_read": false,
+  "side_effects": false
+}
