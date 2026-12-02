@@ -1,0 +1,18 @@
+{
+  "at": "2026-12-03T06:27:33.831876+08:00",
+  "unit": "xuanjun-task-center-test",
+  "pid": "4058663",
+  "journal_exit": 0,
+  "journal_records_visible": 0,
+  "max_records": 2000,
+  "window": "last 30 minutes",
+  "journal_stderr_present": false,
+  "journal_access_warning": false,
+  "rejects": [],
+  "source_file_hashes": {
+    "/opt/xuanjun-task-center-test/releases/1796044702-tc-claim-targets-f5a4284/scripts/task_center_app.py": "26bd2fa6d8cdd76945a61f95acebf127b0562d68fdfa7d20341a6cfd39bfb043",
+    "/opt/xuanjun-task-center-test/current/scripts/task_center_app.py": "26bd2fa6d8cdd76945a61f95acebf127b0562d68fdfa7d20341a6cfd39bfb043"
+  },
+  "loaded_code_boundary": "unit/PID binds log to live test instance; source at prior cwd matches disk hash, memory exact module bytes NOT_INTROSPECTED; not certified current Dots node",
+  "raw_messages_output": false
+}
