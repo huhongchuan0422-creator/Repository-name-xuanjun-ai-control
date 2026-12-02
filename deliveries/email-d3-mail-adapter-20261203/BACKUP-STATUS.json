@@ -1,0 +1,12 @@
+{
+  "checked_at_utc": "2026-12-02T23:00:56.608244+00:00",
+  "commit_not_verified_on_github": "1983a8a2fe3cc227aa6541128bb69debc2142226",
+  "branch": "fix/pr122-local-mail-verify-20261130",
+  "configured_remotes": "origin\t/workspace/deliveries/email-a847-rebase-20261129/a8477a5-base.bundle (fetch)\norigin\t/workspace/deliveries/email-a847-rebase-20261129/a8477a5-base.bundle (push)\n",
+  "upstream_configured": false,
+  "github_push": "NOT_PERFORMED_NO_VERIFIED_GITHUB_REMOTE_IN_THIS_CHECKOUT",
+  "bundle": "email-d3-mail-overlay-increment.bundle",
+  "bundle_sha256": "dee0912be77feffef80d344d33993ee01e2cb61cdbf252237af4eb904614a20a",
+  "bundle_prerequisite": "3005ca82052165c250ce081a55f26b01cbbf73cc",
+  "continuation": "main relays this existing email bundle handoff to original aa281 maintenance backup path; verify target existing branch and fast-forward/readback; no force push or TC backup branch substitution"
+}

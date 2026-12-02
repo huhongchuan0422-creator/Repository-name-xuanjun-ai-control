@@ -1,0 +1,93 @@
+{
+  "b_tc_registration_wiring": "HANDOFF_TO_ORIGINAL_C30F_NOT_IMPLEMENTED_HERE",
+  "baseline": "d3 disk overlay only",
+  "baseline_manifest_sha256": "bc7b15f10e9a38fce6872a22a9383d737d0d4ab6b55346d8085dbdcdea120a94",
+  "dependencies_lock": "cryptography==42.0.8",
+  "files": [
+    {
+      "path": "BASE-INSTALL-MANIFEST.json",
+      "sha256": "bc7b15f10e9a38fce6872a22a9383d737d0d4ab6b55346d8085dbdcdea120a94",
+      "size": 417548
+    },
+    {
+      "path": "CANDIDATE-INSTALL-MANIFEST.json",
+      "sha256": "3d57f2b19ffb2299a77a9a9cd94de2f1ccbe6b7d47d56d825c2c4e4dc76bad43",
+      "size": 418604
+    },
+    {
+      "path": "DELTA-MANIFEST.json",
+      "sha256": "0cb37467c340bf65701771716a36457e72521ecfb461afb5a49d295d587f216c",
+      "size": 10402
+    },
+    {
+      "path": "HANDOFF.md",
+      "sha256": "9ded4563edec445f6f1ce6bd628455df760468137c51ee5479d5c3034f260099",
+      "size": 5910
+    },
+    {
+      "path": "INTAKE.json",
+      "sha256": "e8b88ae8a4d9ef0cf23265570f7394dce3f78baaf96926dae8fbd4d9bfd6c568",
+      "size": 308
+    },
+    {
+      "path": "authority-lock-RECEIPT.json",
+      "sha256": "4db5a0fe383316b87a37ba5857d877526c86ce14b60fdd0cea361f483376af43",
+      "size": 1092
+    },
+    {
+      "path": "evidence/patch-applied-42.0.8.log",
+      "sha256": "526b2b42e15acfbddb14327758fc0836304a33358b87cd249ac6417e72b3f131",
+      "size": 714
+    },
+    {
+      "path": "evidence/preservation.json",
+      "sha256": "7f2658ed2bc7e0bbff6e055b9168e3cc08ef7038fce41c479b2d340bf3ea3e67",
+      "size": 426
+    },
+    {
+      "path": "evidence/tests-42.0.8.log",
+      "sha256": "3f946588b0936ce47f6ca85b89768d8b88f65711e3c60b55301a38b09b4b90a2",
+      "size": 714
+    },
+    {
+      "path": "evidence/tests-46.0.3-comparison-only.log",
+      "sha256": "da0129e99d99adaefa25eb4496934a2d47c0b3be9c3ed7bc4980d08df048d0e2",
+      "size": 714
+    },
+    {
+      "path": "files/native-repository/requirements-authority.lock",
+      "sha256": "f78c0940bccf6688b7ae5f1404fd9a4259e528f8e678bc800e658cfca5b1b3e7",
+      "size": 21
+    },
+    {
+      "path": "files/scripts/community_mail_delivery.py",
+      "sha256": "68de17577c540dc5072df4e58708badfc9f7173c5f06b60cf8b8c920e9005de1",
+      "size": 47429
+    },
+    {
+      "path": "files/scripts/pr122_customer_mail_adapter.py",
+      "sha256": "5ba914d35bbc18800d738c6758401a2b8d7dce89378e62750e9b8eb7220a1014",
+      "size": 894
+    },
+    {
+      "path": "files/scripts/pr122_customer_ops.py",
+      "sha256": "aa1bd4cf4720879207f040af1d73043588149c9d4abc3c8e4209459e6bac9349",
+      "size": 19302
+    },
+    {
+      "path": "files/tests/test_pr122_customer_d3_mail_adapter.py",
+      "sha256": "4e0e455be34ca83b7f1cfaa959c951fd04cceae56be66f51e34efc4efacb515c",
+      "size": 5081
+    },
+    {
+      "path": "minimal.patch",
+      "sha256": "68a3786efc265073c26dfad8f75661d235ddcf78b596c5448ebbf5131a42d501",
+      "size": 58739
+    }
+  ],
+  "schema": 1,
+  "source_commit": "1983a8a2fe3cc227aa6541128bb69debc2142226",
+  "source_parent": "3005ca82052165c250ce081a55f26b01cbbf73cc",
+  "source_path": "deploy/pr122-customer-center/d3-mail-overlay",
+  "state": "FROZEN_CODE_CANDIDATE_NOT_INSTALLED"
+}

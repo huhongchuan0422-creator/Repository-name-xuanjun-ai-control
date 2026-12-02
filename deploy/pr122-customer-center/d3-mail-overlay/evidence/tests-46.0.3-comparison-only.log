@@ -1,0 +1,9 @@
+test_actual_http_register_verify_login_session_independent_readback (test_pr122_customer_d3_mail_adapter.D3MailAdapter.test_actual_http_register_verify_login_session_independent_readback) ... ok
+test_deployed_backup_snapshot_retained (test_pr122_customer_d3_mail_adapter.D3MailAdapter.test_deployed_backup_snapshot_retained) ... ok
+test_original_production_shape_and_isolation_refusals (test_pr122_customer_d3_mail_adapter.D3MailAdapter.test_original_production_shape_and_isolation_refusals) ... ok
+test_unknown_not_resubmitted (test_pr122_customer_d3_mail_adapter.D3MailAdapter.test_unknown_not_resubmitted) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.280s
+
+OK

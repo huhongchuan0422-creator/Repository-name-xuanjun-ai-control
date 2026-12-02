@@ -1,0 +1,13 @@
+{
+  "source_commit": "1983a8a2fe3cc227aa6541128bb69debc2142226",
+  "artifact_sha256": "a1be3a7878597e3e9267eac59d321c8f51c94a63ca1878c7ea4ea0e78fcea17e",
+  "artifact_manifest_sha256": "f50dd740ff27ffb7116f73700517181eb7ea022bc7c04ed93a53d93f1f261ea4",
+  "candidate_install_manifest_sha256": "3d57f2b19ffb2299a77a9a9cd94de2f1ccbe6b7d47d56d825c2c4e4dc76bad43",
+  "members": 17,
+  "member_bytes_verified": true,
+  "tests_locked_42_0_8": "4/4",
+  "tests_comparison_46_0_3": "4/4",
+  "patch_applied_42_0_8": "4/4",
+  "installed": false,
+  "hosted_mail_sent": false
+}

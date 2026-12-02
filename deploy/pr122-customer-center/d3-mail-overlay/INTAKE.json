@@ -1,0 +1,8 @@
+{
+  "verified_manifest_members": 206,
+  "tar_members": 207,
+  "all_manifest_bytes_match": true,
+  "unsafe_members": false,
+  "scope": "development handoff snapshot; d3 disk overlay only, NOT loaded f5 or install artifact",
+  "lock_sha256": "f78c0940bccf6688b7ae5f1404fd9a4259e528f8e678bc800e658cfca5b1b3e7"
+}
