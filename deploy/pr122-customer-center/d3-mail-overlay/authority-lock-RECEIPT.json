@@ -1,0 +1,15 @@
+{
+  "at": "2026-12-03T06:48:27.794011+08:00",
+  "requested_protected_ref": "/opt/xuanjun-task-center-test/releases/1796236890-tc-binding-verify-d3d5c69/native-repository/requirements-authority.lock",
+  "protected_target_accessed": false,
+  "protected_mode_acl_changed": false,
+  "source_existing_legally_readable_artifact": "/home/xuanjun_dev/.openclaw/workspace-developer/deliveries/tc-portable-source-20261127/repo/requirements-authority.lock",
+  "source_pin_ref": "/home/xuanjun_dev/.openclaw/workspace-developer/deliveries/tc-dispatch-assembly-20261203/source-files.sha256",
+  "delivered_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/tc-successor-intake-20261128/authority-lock-handoff-20261203-0647/requirements-authority.lock",
+  "size": 21,
+  "sha256": "f78c0940bccf6688b7ae5f1404fd9a4259e528f8e678bc800e658cfca5b1b3e7",
+  "matches_requested_installed_manifest_pin": true,
+  "source_bytes_copied_not_reconstructed": true,
+  "scope": "same-digest non-secret lock artifact; no statement of direct protected-target read",
+  "live_or_dependency_changed": false
+}

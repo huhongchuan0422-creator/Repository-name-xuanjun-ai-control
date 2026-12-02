@@ -1,0 +1,19 @@
+{
+  "modified_existing_functions": [
+    "factory"
+  ],
+  "identical_existing_functions": [
+    "validate_runtime_contexts",
+    "copy_sqlite_snapshot",
+    "backup",
+    "restore_key_material",
+    "restore",
+    "main"
+  ],
+  "new_functions": [
+    "isolated_root",
+    "local_isolation"
+  ],
+  "baseline_ops_sha256": "d469510959b5dbe1b00a3a3ef166cdd357ac768da065e486fc76efe239f5e753",
+  "no_tc_writer_files_changed": true
+}
