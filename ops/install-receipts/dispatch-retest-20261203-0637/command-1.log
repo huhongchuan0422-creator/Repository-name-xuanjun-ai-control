@@ -1,0 +1,6 @@
+test_real_ledger_assignment_queue_worker_result_and_exactly_once (test_registered_dispatch.RegisteredDispatchTests.test_real_ledger_assignment_queue_worker_result_and_exactly_once) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.563s
+
+OK

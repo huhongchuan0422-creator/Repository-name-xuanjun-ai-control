@@ -1,0 +1,57 @@
+{
+  "base": "31c8bbc58d3a6446fafa37100c1d361a9dc07a67",
+  "result": "2b0a82ca7580506ab47fbce89e6b557fd78eed81",
+  "source_checks": [
+    {
+      "path": "tests/test_registered_dispatch.py",
+      "expected": "8c462205f6e95ceb04d397d1cbe3bffcd27da5415bf747510e9d74e9511d78b7",
+      "actual": "8c462205f6e95ceb04d397d1cbe3bffcd27da5415bf747510e9d74e9511d78b7",
+      "match": true
+    },
+    {
+      "path": "tests/test_registered_dispatch_same_task.py",
+      "expected": "a6056970a8cd33cf5d76104a906388e05b12778dad73f65f41e1e731637b4772",
+      "actual": "a6056970a8cd33cf5d76104a906388e05b12778dad73f65f41e1e731637b4772",
+      "match": true
+    },
+    {
+      "path": "scripts/task_center_mcp.py",
+      "expected": "2145b82b4c9b5f4a2f885a5d548b9f981c7754978a0c96ce1a4cc5e566d4d4b3",
+      "actual": "2145b82b4c9b5f4a2f885a5d548b9f981c7754978a0c96ce1a4cc5e566d4d4b3",
+      "match": true
+    },
+    {
+      "path": "scripts/task_center_role_contract.py",
+      "expected": "69e4361e53e849e7ce0c80cf48e59859d72c4d5bad525a4625c18ec8409d8a0c",
+      "actual": "69e4361e53e849e7ce0c80cf48e59859d72c4d5bad525a4625c18ec8409d8a0c",
+      "match": true
+    },
+    {
+      "path": "scripts/task_center_mcp_dispatch_host.py",
+      "expected": "a2d662490d1fb21c3a76f09489dc539c02f29c76790abe2129e9cd795ea90f35",
+      "actual": "a2d662490d1fb21c3a76f09489dc539c02f29c76790abe2129e9cd795ea90f35",
+      "match": true
+    },
+    {
+      "path": "scripts/task_center_mcp_service.py",
+      "expected": "0ad279caf4407f04302d5c8701ff7fe33931405cfb74ff48ff1c4c4f94f81bcc",
+      "actual": "b06800f4355f28c1b9e213517ffa8010f2e5f178c065b197c20b4788ee4ac991",
+      "match": false
+    },
+    {
+      "path": "scripts/task_center_handoff_launch.py",
+      "expected": "4daa2563635ec4adf4bc95b4ec0ed00379932d1812800d3f84dc1438ee77269f",
+      "actual": "4daa2563635ec4adf4bc95b4ec0ed00379932d1812800d3f84dc1438ee77269f",
+      "match": true
+    },
+    {
+      "path": "requirements-authority.lock",
+      "expected": "f78c0940bccf6688b7ae5f1404fd9a4259e528f8e678bc800e658cfca5b1b3e7",
+      "actual": "f78c0940bccf6688b7ae5f1404fd9a4259e528f8e678bc800e658cfca5b1b3e7",
+      "match": true
+    }
+  ],
+  "scripts_unchanged_vs_actual_d3": true,
+  "author_exact_base_match": false,
+  "original_failure_copy_preserved": true
+}
