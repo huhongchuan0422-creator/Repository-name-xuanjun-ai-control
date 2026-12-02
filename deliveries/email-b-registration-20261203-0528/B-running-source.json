@@ -1,0 +1,17 @@
+{
+  "mode": "B-running-source",
+  "started_at": "2026-12-03T05:29:43.817770+08:00",
+  "workspace": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-registration-20261203-0528/B-running-source",
+  "network_delivery": false,
+  "not_formal_account": true,
+  "register": "BLOCKED",
+  "first_runtime_failure": "VERIFICATION_CHANNEL_PENDING",
+  "account_count": 0,
+  "outbox_count": 0,
+  "default_mail_ready": false,
+  "user_registration_route_literal_present": false,
+  "oauth_register_is_dcr": true,
+  "source_sha256": "c27354f5c288a58f275411653ee7295937c256745f5d036f141f6dd87f764c39",
+  "network_attempts": 0,
+  "completed_at": "2026-12-03T05:29:44.066152+08:00"
+}

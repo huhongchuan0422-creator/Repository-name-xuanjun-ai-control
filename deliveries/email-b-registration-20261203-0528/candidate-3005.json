@@ -1,0 +1,22 @@
+{
+  "mode": "candidate-3005",
+  "started_at": "2026-12-03T05:30:59.779172+08:00",
+  "workspace": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-registration-20261203-0528/candidate-3005",
+  "network_delivery": false,
+  "not_formal_account": true,
+  "register_response": "CHECK_VERIFICATION_CHANNEL",
+  "account_count": 1,
+  "account_verified": false,
+  "mail_state": "ACCEPTED",
+  "mail_detail": "LOCAL_SINK_PERSISTED",
+  "outbox_count": 1,
+  "provider_attempt_count": 1,
+  "login_before_verification": "INVALID_CREDENTIALS",
+  "verification_link_consumption": "NOT_RUN_NO_TOKEN_READ",
+  "synthetic_sink_record_count": 1,
+  "synthetic_sink_only": true,
+  "source_sha256": "993a8212263d6c11f5520440aef567bcd77ceb72cc8028629f385fc8170ed1d7",
+  "readback_config_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-registration-20261203-0528/candidate-3005/readback.json",
+  "network_attempts": 0,
+  "completed_at": "2026-12-03T05:31:00.123100+08:00"
+}

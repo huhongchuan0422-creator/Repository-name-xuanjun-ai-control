@@ -1,0 +1,54 @@
+{
+  "running_f5": {
+    "release_ref": "/opt/xuanjun-task-center-test/releases/1796044702-tc-claim-targets-f5a4284",
+    "files": {
+      "scripts/task_center_app.py": {
+        "exists": true,
+        "sha256": "26bd2fa6d8cdd76945a61f95acebf127b0562d68fdfa7d20341a6cfd39bfb043"
+      },
+      "scripts/task_center_session_auth.py": {
+        "exists": true,
+        "sha256": "265860c710d1e1e93df746f8d402001d4d93e15786d4e6f4973d5230749c8288"
+      },
+      "scripts/pr122_customer_core.py": {
+        "exists": true,
+        "sha256": "c27354f5c288a58f275411653ee7295937c256745f5d036f141f6dd87f764c39"
+      },
+      "scripts/pr122_customer_http.py": {
+        "exists": true,
+        "sha256": "72822ce89b3b6c818a9a17155eb53c94d702ddd6d8e4b2a4b33088abe4f5be9a"
+      },
+      "scripts/community_mail_delivery.py": {
+        "exists": false
+      }
+    }
+  },
+  "disk_d3": {
+    "release_ref": "/opt/xuanjun-task-center-test/releases/1796236890-tc-binding-verify-d3d5c69",
+    "files": {
+      "scripts/task_center_app.py": {
+        "exists": true,
+        "sha256": "26bd2fa6d8cdd76945a61f95acebf127b0562d68fdfa7d20341a6cfd39bfb043"
+      },
+      "scripts/task_center_session_auth.py": {
+        "exists": true,
+        "sha256": "265860c710d1e1e93df746f8d402001d4d93e15786d4e6f4973d5230749c8288"
+      },
+      "scripts/pr122_customer_core.py": {
+        "exists": true,
+        "sha256": "c27354f5c288a58f275411653ee7295937c256745f5d036f141f6dd87f764c39"
+      },
+      "scripts/pr122_customer_http.py": {
+        "exists": true,
+        "sha256": "72822ce89b3b6c818a9a17155eb53c94d702ddd6d8e4b2a4b33088abe4f5be9a"
+      },
+      "scripts/community_mail_delivery.py": {
+        "exists": false
+      }
+    }
+  },
+  "candidate3005": {
+    "commit": "3005ca82052165c250ce081a55f26b01cbbf73cc",
+    "ops_sha256": "993a8212263d6c11f5520440aef567bcd77ceb72cc8028629f385fc8170ed1d7"
+  }
+}
