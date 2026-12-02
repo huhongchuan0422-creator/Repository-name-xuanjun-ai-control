@@ -1,0 +1,38 @@
+== 1) READ-ONLY STATUS BEFORE ANY EFFECT ==
+{"protocol": "XJ-LOCAL-MAIL-EFFECT-STATUS-V1", "network_delivery": false, "effect_scope": "LOCAL_PERSISTENCE_ONLY", "implementation_sha256": {"scripts/pr122_customer_ops.py": "993a8212263d6c11f5520440aef567bcd77ceb72cc8028629f385fc8170ed1d7", "scripts/community_mail_delivery.py": "68de17577c540dc5072df4e58708badfc9f7173c5f06b60cf8b8c920e9005de1"}, "sink": {"channel": "LocalMailSink", "network_delivery": false, "records": []}, "outbox_statuses": {}, "effect": "NO_EFFECT_YET"}
+
+== 2) COMPOSITE CHAIN status->single drain->metadata readback ==
+{"protocol": "XJ-LOCAL-MAIL-VERIFY-V1", "status_effect": "NO_EFFECT_YET", "drain_mail": {"pending": false}, "readback_records": 1, "readback_control": {"message_key": "outbox:e973ccc070690f75006a08efe70ef4de", "outcome": "ACCEPTED", "detail": "LOCAL_SINK_PERSISTED", "provider": "LocalMailSink", "outbox_status": "ACCEPTED"}, "sink_files": null}
+
+== 3) STATUS AFTER (drain exactly once) ==
+{"effect": "LOCAL_PERSISTED", "records": 1, "outbox_statuses": {"ACCEPTED": 1}, "impl": {"scripts/pr122_customer_ops.py": "993a8212263d6c11f5520440aef567bcd77ceb72cc8028629f385fc8170ed1d7", "scripts/community_mail_delivery.py": "68de17577c540dc5072df4e58708badfc9f7173c5f06b60cf8b8c920e9005de1"}, "network_delivery": false, "effect_scope": "LOCAL_PERSISTENCE_ONLY"}
+
+== SINK FILES ==
+total 12
+drwx------ 2 1002 1002 4096 Nov 30 13:00 .
+drwxr-xr-x 4 1002 1002 4096 Nov 30 13:00 ..
+-rw------- 1 1002 1002  236 Nov 30 13:00 b75b7129c31c94f80fc3aaee663017323b82a4963d7c0b49f7366c475eab01b9.json
+== LISTENERS/PROCS ==
+0
+
+== 4) PRODUCTION-PATH IMPERSONATION REJECTED (status) ==
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/workspace/deliveries/email-a847-rebase-20261129/git-a8477a5/scripts/pr122_customer_ops.py", line 418, in <module>
+    if __name__=='__main__':main()
+                            ^^^^^^
+  File "/workspace/deliveries/email-a847-rebase-20261129/git-a8477a5/scripts/pr122_customer_ops.py", line 315, in main
+    print(json.dumps(local_mail_command(args.action,args.input),ensure_ascii=False));return
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/deliveries/email-a847-rebase-20261129/git-a8477a5/scripts/pr122_customer_ops.py", line 278, in local_mail_command
+    isolation=local_isolation(config)
+              ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/deliveries/email-a847-rebase-20261129/git-a8477a5/scripts/pr122_customer_ops.py", line 43, in local_isolation
+    if p==ROOT or ROOT in p.parents or p==CONFIG or CONFIG.parent in p.parents:raise Denied('LOCAL_ONLY_PRODUCTION_PATH_FORBIDDEN')
+                                                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts.pr122_customer_core.Denied: LOCAL_ONLY_PRODUCTION_PATH_FORBIDDEN
+exit=1
+
+== 5) ROLLBACK ==
+workspace removed, no service, no listener

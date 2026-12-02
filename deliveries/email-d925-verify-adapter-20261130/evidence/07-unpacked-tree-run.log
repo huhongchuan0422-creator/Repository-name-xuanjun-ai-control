@@ -1,0 +1,4 @@
+== UNPACKED-TREE RUN (tar /workspace/deliveries/email-d925-verify-adapter-20261130/pkg1/runA.tar.gz/PR122_CUSTOMER_CENTER_REVIEW_ONLY.tar.gz) ==
+tests.test_pr122_customer_local_mail_sink: Ran 8 OK
+mail suites (community/factory_1042/worker_drain/identity_mail_chain/login_mail_provider_entry): Ran 41 OK
+CUSTOMER_MANIFEST bound files full-byte re-verification: True (274/274)

@@ -1,0 +1,43 @@
+.........................................................................FFFF.....................................................................
+======================================================================
+FAIL: test_nonroot_and_parent_traversal_rejected (tests.test_pr122_customer_identity.ProtectedInputTests.test_nonroot_and_parent_traversal_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/deliveries/email-a847-rebase-20261129/git-a8477a5/tests/test_pr122_customer_identity.py", line 316, in setUp
+    self.assertEqual(os.geteuid(), 0)
+AssertionError: 1002 != 0
+
+======================================================================
+FAIL: test_operator_loader_only_reads_fixed_evidence_namespace (tests.test_pr122_customer_identity.ProtectedInputTests.test_operator_loader_only_reads_fixed_evidence_namespace)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/deliveries/email-a847-rebase-20261129/git-a8477a5/tests/test_pr122_customer_identity.py", line 316, in setUp
+    self.assertEqual(os.geteuid(), 0)
+AssertionError: 1002 != 0
+
+======================================================================
+FAIL: test_public_mode_hardlink_and_symlink_rejected (tests.test_pr122_customer_identity.ProtectedInputTests.test_public_mode_hardlink_and_symlink_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/deliveries/email-a847-rebase-20261129/git-a8477a5/tests/test_pr122_customer_identity.py", line 316, in setUp
+    self.assertEqual(os.geteuid(), 0)
+AssertionError: 1002 != 0
+
+======================================================================
+FAIL: test_root_private_bytes_are_read_bounded (tests.test_pr122_customer_identity.ProtectedInputTests.test_root_private_bytes_are_read_bounded)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/deliveries/email-a847-rebase-20261129/git-a8477a5/tests/test_pr122_customer_identity.py", line 316, in setUp
+    self.assertEqual(os.geteuid(), 0)
+AssertionError: 1002 != 0
+
+----------------------------------------------------------------------
+Ran 146 tests in 30.725s
+
+FAILED (failures=4)
+
+== BASELINE COMPARISON (identical failure sets) ==
+Same 9 suites run at commit d9259aec (pristine git archive): Ran 142 / FAILED (failures=4)
+Same tree with candidate delta applied:                        Ran 146 / FAILED (failures=4)
+Identical 4 failures: tests.test_pr122_customer_identity.ProtectedInputTests.{test_nonroot_and_parent_traversal_rejected,test_operator_loader_only_reads_fixed_evidence_namespace,test_public_mode_hardlink_and_symlink_rejected,test_root_private_bytes_are_read_bounded}
+=> pre-existing host-condition suites (require root/live host posture; this run is uid 1002 sandbox), NOT introduced by this delta (+4 = the new status/verify cases, all OK in evidence/02).

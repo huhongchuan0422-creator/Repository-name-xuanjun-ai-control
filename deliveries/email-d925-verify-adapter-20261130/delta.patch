@@ -1,0 +1,316 @@
+diff --git a/deploy/pr122-customer-center/LOCAL_MAIL_VERIFY_CHAIN.md b/deploy/pr122-customer-center/LOCAL_MAIL_VERIFY_CHAIN.md
+new file mode 100644
+index 00000000..aa8b90a4
+--- /dev/null
++++ b/deploy/pr122-customer-center/LOCAL_MAIL_VERIFY_CHAIN.md
+@@ -0,0 +1,72 @@
++# LOCAL_ONLY mail effect/status → single drain → metadata readback (candidate runbook)
++
++Scope: application-layer interfaces on the original startup chain
++(`scripts/pr122_customer_ops.py`), building on the reviewed LOCAL_ONLY entry
++(`fix/pr122-local-mail-sink-20261130` @ d9259aec). This file documents candidate
++use only. It grants nothing: no install authority, no maintenance permission,
++no production action, no listener, no send.
++
++## Why (parent-verified gap)
++The staging/install caller (run-staging side) could so far reach only
++runtime/version: the mail application exposed no read-only effect/status probe
++and no single composite call its one-shot flow could bind against. This delta
++adds exactly:
++
++- `local-mail-status` — read-only application effect/status probe. Reports the
++  sink metadata snapshot, its read-only control join
++  (`message_key/outcome/detail/outbox_status`), outbox status counts, an honest
++  effect verdict (`NO_EFFECT_YET` / `LOCAL_PERSISTED` /
++  `UNCERTAIN_RECONCILE_REQUIRED`), `network_delivery=false`,
++  `effect_scope=LOCAL_PERSISTENCE_ONLY`, and `implementation_sha256` for
++  `scripts/pr122_customer_ops.py` + `scripts/community_mail_delivery.py`
++  (same digest-binding pattern the runtime stage verifies). Never re-executes an
++  UNKNOWN effect; reports it for reconciliation over the original approved
++  channel.
++- `local-mail-verify` — one composite call of the agreed chain
++  只读effect/status → 单次LOCAL_ONLY合成drain → metadata-only读回, returning
++  per-step records (`status`, `drain`, `readback`). Exactly one drain per call.
++
++No path source, gate model, provider set, hosted chain or production behavior
++changed; all four pre-existing LOCAL_ONLY tests still pass unchanged.
++
++## One-shot startup (synthetic, non-listening, executor-owned workspace)
++Use the single-source config template
++`deploy/pr122-customer-center/local-mail-entry.example.json`
++(target = absolute `local_mail.root`/`local_mail.sink` inside an executor-owned
++isolated workspace, never under `/var/lib/xuanjun-customer-center` or
++`/etc/xuanjun-customer-center`; caller = the existing operator uid already
++executing the CLI — this adapter references that existing identity only and
++mints no new identity/issuer/signature/grant).
++
++```
++cd <repo-or-unpacked-tree>
++PY=<py3.11 + cryptography==46.0.3 (repo-pinned wheel via PYTHONPATH is enough)>
++WS=$(mktemp -d /tmp/email-d925-verify.XXXX)   # executor-owned; ≠ production paths
++# write $WS/local.json from the template (replace root/sink, keep values synthetic)
++PYTHONPATH=<libs>:. $PY -B -m scripts.pr122_customer_ops local-mail-status  --input $WS/local.json  # read-only, pre-effect
++PYTHONPATH=<libs>:. $PY -B -m scripts.pr122_customer_ops local-mail-verify  --input $WS/local.json  # status→single drain→readback
++PYTHONPATH=<libs>:. $PY -B -m scripts.pr122_customer_ops local-mail-status  --input $WS/local.json  # effect=LOCAL_PERSISTED, records==1
++```
++
++Expected honesty invariants: every response carries `network_delivery:false`; a
++sink record is a local persistence proof, never a real-email receipt; a config
++pointing at production paths exits non-zero
++(`LOCAL_ONLY_PRODUCTION_PATH_FORBIDDEN`).
++
++## Rollback
++The chain writes only inside `$WS`: `rm -rf $WS` fully reverts. No service, no
++listener, no system path is touched by status/verify (proven in the candidate
++delivery evidence 05: zero filesystem state created by a pre-drain status call).
++
++## What still needs the real install/maintenance authority (NOT granted by this code)
++1. Installation-record linkage: binding `implementation_sha256` + package
++   `manifest_sha256` + `source_commit` to the existing installation receipt and
++   delivery-maintenance entries stays with the install authority that owns
++   those existing records (原号待核; this delta does not create or claim them).
++2. Run-staging caller integration: wiring a read-only status call into the
++   staging flow (and keeping effect UNKNOWN → reconcile-never-rerun semantics)
++   is a change on the installer side, outside this repo's writer scope.
++3. Real hosted supplier receipt, E1/PROBE/SecretRef external items, push/CI and
++   any 1441 instance instantiation: unchanged external items, untouched here.
++4. Production install/drain/send actions: not authorized by anything in this
++   candidate; the LOCAL_ONLY field can never enter the systemd runtime pair.
+diff --git a/deploy/pr122-customer-center/local-mail-entry.example.json b/deploy/pr122-customer-center/local-mail-entry.example.json
+index 3089db4b..41740bfa 100644
+--- a/deploy/pr122-customer-center/local-mail-entry.example.json
++++ b/deploy/pr122-customer-center/local-mail-entry.example.json
+@@ -1,6 +1,6 @@
+ {
+   "state": "EXAMPLE_NOT_DEPLOYABLE_SYNTHETIC_ONLY",
+-  "purpose": "Single-source LOCAL_ONLY mail isolation entry for the original startup chain (scripts/pr122_customer_ops.py actions local-mail-drain / local-mail-readback). Copy into an executor-owned isolated workspace, keep every value synthetic, run offline. This document authorizes nothing: no install, no send, no CI, no production, no listener.",
++  "purpose": "Single-source LOCAL_ONLY mail isolation entry for the original startup chain (scripts/pr122_customer_ops.py actions local-mail-status / local-mail-drain / local-mail-readback / local-mail-verify). Copy into an executor-owned isolated workspace, keep every value synthetic, run offline. This document authorizes nothing: no install, no send, no CI, no production, no listener.",
+   "deployment_profile": "OFFICIAL_LOGIN_ONLY_V1",
+   "keys": {
+     "synthetic-local-mail-key": "BASE64_OF_32_SYNTHETIC_BYTES_NOT_A_REAL_KEY"
+@@ -21,5 +21,5 @@
+     "root": "/workspace/tmp/email-775-local/ws/center",
+     "sink": "/workspace/tmp/email-775-local/ws/sink"
+   },
+-  "notes": "local_mail is the ONLY path source for a LOCAL_ONLY run: ops.local_isolation rejects a missing/unknown mode, relative or symlinked paths, and any root/sink equal to or under the production /var/lib/xuanjun-customer-center or /etc/xuanjun-customer-center; when the field is absent the production chain keeps the fixed ROOT/CONFIG constants unchanged. The field is never accepted in a systemd runtime pair (ops.validate_runtime_contexts keeps rejecting unknown top-level fields), so a live config cannot smuggle local paths and a local run cannot reach live paths. The providers.smtp map here is shape-only for profile.validate_pair: the local actions never call drain_mail/SMTP and the sink adapter (community_mail_delivery.LocalMailSinkTransport) contains no socket/endpoint/secret code path. Readback (local-mail-readback) needs no keys or credentials at all and reports network_delivery=false: a sink record is a local persistence proof, never a real-email receipt."
++  "notes": "local_mail is the ONLY path source for a LOCAL_ONLY run: ops.local_isolation rejects a missing/unknown mode, relative or symlinked paths, and any root/sink equal to or under the production /var/lib/xuanjun-customer-center or /etc/xuanjun-customer-center; when the field is absent the production chain keeps the fixed ROOT/CONFIG constants unchanged. The field is never accepted in a systemd runtime pair (ops.validate_runtime_contexts keeps rejecting unknown top-level fields), so a live config cannot smuggle local paths and a local run cannot reach live paths. The providers.smtp map here is shape-only for profile.validate_pair: the local actions never call drain_mail/SMTP and the sink adapter (community_mail_delivery.LocalMailSinkTransport) contains no socket/endpoint/secret code path. Readback (local-mail-readback) needs no keys or credentials at all and reports network_delivery=false: a sink record is a local persistence proof, never a real-email receipt. The effect/status chain: local-mail-status is the read-only application effect/status probe (target = the executor-owned absolute root/sink named by local_mail; effect verdict NO_EFFECT_YET / LOCAL_PERSISTED / UNCERTAIN_RECONCILE_REQUIRED; an UNKNOWN row is reported honestly and never auto re-executed); local-mail-verify runs exactly one composite chain 只读status -> 单次合成drain -> metadata-only readback and returns per-step records. Implementation binding for the install caller: local-mail-status reports implementation_sha256 for scripts/pr122_customer_ops.py and scripts/community_mail_delivery.py (same digest-binding pattern the runtime stage verifies); the install/receipt side binds those digests, the package manifest_sha256 and its own source_commit against its existing reviewed records. This adapter mints no new identity, issuer, signature or grant: the caller identity is the existing operator/uid already executing the one-shot CLI (the same executor that owns this config document), and installation-record linkage (delivery maintenance / installation receipt) stays with the install authority that holds those existing entries."
+ }
+diff --git a/scripts/pr122_customer_ops.py b/scripts/pr122_customer_ops.py
+index ef115df2..9903b057 100644
+--- a/scripts/pr122_customer_ops.py
++++ b/scripts/pr122_customer_ops.py
+@@ -207,6 +207,55 @@ def restore(backup_file,target,backup_key,keys,active_key):
+         return {**check,'restored':'ISOLATED_MAINTENANCE','fresh_authority_required':True,'old_sessions_invalid':True,'old_grants_invalid':True}
+     finally:c.db.close()
+ 
++def local_sink_control_states(isolation,records,*,missing_ok):
++    """Read-only join of sink metadata with the isolated Center plaintext control
++    columns (message_key/outcome/detail/outbox status) plus outbox status counts.
++    No credentials, no writes; mode=ro only. When the control db is absent and
++    missing_ok is set, returns empty aggregates instead of failing (the status
++    probe legitimately runs before any drain)."""
++    db_path=isolation['root']/'center.sqlite'
++    if missing_ok and not db_path.exists():return [],{}
++    db=sqlite3.connect('file:'+str(db_path)+'?mode=ro',uri=True)
++    db.row_factory=sqlite3.Row
++    try:
++        controls=[]
++        for record in records:
++            row=db.execute('SELECT a.message_key,a.outcome,a.detail,a.provider,o.status AS outbox_status FROM mail_provider_attempts a LEFT JOIN outbox o ON o.id=substr(a.message_key,8) WHERE a.id=?',(record['attempt_id'],)).fetchone()
++            controls.append(dict(row) if row is not None else None)
++        statuses={row['status']:row['n'] for row in db.execute('SELECT status,COUNT(*) AS n FROM outbox GROUP BY status')}
++    finally:db.close()
++    return controls,statuses
++
++def local_mail_effect_status(isolation):
++    """Read-only application effect/status probe for the LOCAL_ONLY entry.
++
++    Step 1 of the agreed chain 只读effect/status -> 单次LOCAL_ONLY合成drain ->
++    metadata-only读回: reports the persisted sink metadata, its read-only control
++    join, outbox status counts, an honest effect verdict, and the implementation
++    digests (same digest binding pattern as the runtime stage) an install caller
++    verifies against its own reviewed manifest. It writes nothing, opens no
++    credentials, sockets or listeners, and never re-executes an uncertain effect:
++    UNKNOWN or stranded PENDING rows are reported as UNCERTAIN_RECONCILE_REQUIRED
++    for reconciliation over the original approved channel, not re-driven here.
++    effect_scope is LOCAL_PERSISTENCE_ONLY and network_delivery stays false by
++    construction: a local record is never presented as a real-email receipt."""
++    import scripts.community_mail_delivery as mail_module
++    from scripts.community_mail_delivery import read_local_sink
++    snapshot={'protocol':'XJ-LOCAL-MAIL-EFFECT-STATUS-V1','network_delivery':False,
++              'effect_scope':'LOCAL_PERSISTENCE_ONLY',
++              'implementation_sha256':{'scripts/pr122_customer_ops.py':digest(Path(__file__).read_bytes()),
++                                       'scripts/community_mail_delivery.py':digest(Path(mail_module.__file__).read_bytes())}}
++    sink=read_local_sink(isolation['sink'])
++    controls,statuses=local_sink_control_states(isolation,sink['records'],missing_ok=True)
++    for record,control in zip(sink['records'],controls):record['control_state']=control
++    snapshot['sink']=sink
++    snapshot['outbox_statuses']=statuses
++    if not sink['records']:effect='NO_EFFECT_YET'
++    elif any(control is None or control['outcome']!='ACCEPTED' for control in controls) or statuses.get('PENDING',0):effect='UNCERTAIN_RECONCILE_REQUIRED'
++    else:effect='LOCAL_PERSISTED'
++    snapshot['effect']=effect
++    return snapshot
++
+ def local_mail_command(action,input_path):
+     """LOCAL_ONLY entry attached to the original startup chain.
+ 
+@@ -216,6 +265,10 @@ def local_mail_command(action,input_path):
+     readback: independent interface. It needs no keys and opens no credentials: it
+     reads the persisted sink metadata and joins only the plaintext control columns
+     (message_key/outcome/detail/outbox status) read-only from the isolated Center.
++    status: read-only effect/status probe (see local_mail_effect_status), also the
++    step-1 interface the install/staging caller polls without triggering effects.
++    verify: one composite call of the agreed chain status -> single synthetic
++    drain -> metadata-only readback; exactly one drain per invocation.
+     A LOCAL record is a local persistence proof, never a real-email receipt."""
+     from scripts.community_mail_delivery import drain_outbox,local_sink_configuration,read_local_sink
+     if not input_path:raise Denied('LOCAL_MAIL_CONFIG_REQUIRED')
+@@ -226,14 +279,17 @@ def local_mail_command(action,input_path):
+     if isolation is None:raise Denied('LOCAL_ONLY_ENTRY_REQUIRED')
+     if action=='local-mail-readback':
+         result=read_local_sink(isolation['sink'])
+-        db=sqlite3.connect('file:'+str(isolation['root']/'center.sqlite')+'?mode=ro',uri=True)
+-        db.row_factory=sqlite3.Row
+-        try:
+-            for record in result['records']:
+-                row=db.execute('SELECT a.message_key,a.outcome,a.detail,a.provider,o.status AS outbox_status FROM mail_provider_attempts a LEFT JOIN outbox o ON o.id=substr(a.message_key,8) WHERE a.id=?',(record['attempt_id'],)).fetchone()
+-                record['control_state']=dict(row) if row is not None else None
+-        finally:db.close()
++        controls,_=local_sink_control_states(isolation,result['records'],missing_ok=False)
++        for record,control in zip(result['records'],controls):record['control_state']=control
+         return result
++    if action=='local-mail-status':
++        return local_mail_effect_status(isolation)
++    if action=='local-mail-verify':
++        return {'protocol':'XJ-LOCAL-MAIL-VERIFY-V1','network_delivery':False,
++                'effect_scope':'LOCAL_PERSISTENCE_ONLY',
++                'status':local_mail_effect_status(isolation),
++                'drain':local_mail_command('local-mail-drain',input_path),
++                'readback':local_mail_command('local-mail-readback',input_path)}
+     validate_pair(config,config)
+     mail_configuration=local_sink_configuration(isolation['sink'])
+     c=factory(config,mail_configuration=mail_configuration)
+@@ -249,13 +305,13 @@ def local_mail_command(action,input_path):
+     return result
+ 
+ def main():
+-    ap=argparse.ArgumentParser();ap.add_argument('action',choices=('serve','worker','publisher','import-authority','import-geo-authority','import-identity-mapping','import-change-authority','issue-preview-delivery','integrity','backup','restore-isolated','local-mail-drain','local-mail-readback'));ap.add_argument('--input');ap.add_argument('--output');args=ap.parse_args()
+-    # The LOCAL_ONLY pair is not an operator service command: it cannot reach any
++    ap=argparse.ArgumentParser();ap.add_argument('action',choices=('serve','worker','publisher','import-authority','import-geo-authority','import-identity-mapping','import-change-authority','issue-preview-delivery','integrity','backup','restore-isolated','local-mail-drain','local-mail-readback','local-mail-status','local-mail-verify'));ap.add_argument('--input');ap.add_argument('--output');args=ap.parse_args()
++    # The LOCAL_ONLY family is not an operator service command: it cannot reach any
+     # production path (local_isolation rejects ROOT/CONFIG), performs no privilege
+     # drop, opens no socket, and only manipulates synthetic material in the
+     # executor-owned workspace named by its single config document. The host/euid
+     # gates below protect the live operator scope and stay untouched.
+-    if args.action in ('local-mail-drain','local-mail-readback'):
++    if args.action in ('local-mail-drain','local-mail-readback','local-mail-status','local-mail-verify'):
+         print(json.dumps(local_mail_command(args.action,args.input),ensure_ascii=False));return
+     if os.geteuid()!=0 and args.action not in ('serve','worker'):raise SystemExit('HOLD: PROTECTED_OPERATOR_REQUIRED')
+     if os.uname().nodename!=HOST:raise SystemExit('HOLD: WRONG_HOST')
+diff --git a/tests/test_pr122_customer_local_mail_sink.py b/tests/test_pr122_customer_local_mail_sink.py
+index ec46a4bc..5a88e8cd 100644
+--- a/tests/test_pr122_customer_local_mail_sink.py
++++ b/tests/test_pr122_customer_local_mail_sink.py
+@@ -141,4 +141,101 @@ class LocalMailSink(unittest.TestCase):
+         with self.assertRaisesRegex(ValueError,'HTTP_OR_SMTP_TRANSPORT_REQUIRED'):
+             ProviderBinding('Resend','synthetic','LOCAL','/sink',{'daily':100,'monthly':3000},True)
+ 
++class LocalMailEffectStatusChain(unittest.TestCase):
++    """只读effect/status -> 单次LOCAL_ONLY合成drain -> metadata-only读回 adapter.
++    Synthetic only, same guards as above: no network, no production path, no real
++    secret. Status must be provably read-only and must never re-execute UNKNOWN."""
++    def setUp(self):
++        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
++        self.ws=Path(self.temp.name)/'ws';self.root=self.ws/'center';self.sink=self.ws/'sink'
++        self.cfg=write_config(Path(self.temp.name)/'local.json',self.root,self.sink)
++        for guard in network_guard():guard.start();self.addCleanup(guard.stop)
++
++    def workspace_state(self):
++        # Semantic proof of zero re-execution: persisted sink record bytes plus
++        # the isolated control rows. SQLite may refresh transient -shm/-wal side
++        # files on any reader connection (mode=ro included, identical to the
++        # reviewed readback join), so those are not application-state writes.
++        sinks={str(p.name):p.read_bytes() for p in sorted(self.sink.glob('*.json'))} if self.sink.exists() else {}
++        db_path=self.root/'center.sqlite'
++        rows=None
++        if db_path.exists():
++            db=sqlite3.connect('file:'+str(db_path)+'?mode=ro',uri=True)
++            try:rows=(db.execute('SELECT COUNT(*) FROM mail_provider_attempts').fetchone()[0],
++                      db.execute('SELECT COUNT(*) FROM outbox').fetchone()[0],
++                      tuple(sorted(tuple(r) for r in db.execute('SELECT id,outcome,detail FROM mail_provider_attempts'))))
++            finally:db.close()
++        return {'sinks':sinks,'rows':rows}
++
++    def test_status_is_read_only_binds_implementation_and_needs_no_keys(self):
++        before=self.workspace_state()
++        st=ops.local_mail_command('local-mail-status',str(self.cfg))
++        self.assertEqual(st['protocol'],'XJ-LOCAL-MAIL-EFFECT-STATUS-V1')
++        self.assertIs(st['network_delivery'],False)
++        self.assertEqual(st['effect_scope'],'LOCAL_PERSISTENCE_ONLY')
++        self.assertEqual(st['effect'],'NO_EFFECT_YET')
++        self.assertEqual(st['sink']['records'],[])
++        # Read-only probe creates nothing at all: no root, no sink, no db.
++        self.assertEqual(self.workspace_state(),before)
++        self.assertFalse(self.root.exists());self.assertFalse(self.sink.exists())
++        # Keys/credentials deliberately absent: status is a plain read interface.
++        stripped=write_config(Path(self.temp.name)/'status-nokeys.json',self.root,self.sink)
++        read=json.loads(stripped.read_text())
++        for field in ('keys','active_key','providers','deployment_profile'):read.pop(field)
++        stripped.write_text(json.dumps(read))
++        self.assertEqual(ops.local_mail_command('local-mail-status',str(stripped))['effect'],'NO_EFFECT_YET')
++        # After the single drain the same read-only probe reports persistence and
++        # the implementation digests an install caller binds against.
++        ops.local_mail_command('local-mail-drain',str(self.cfg))
++        state_after_drain=self.workspace_state()
++        st2=ops.local_mail_command('local-mail-status',str(self.cfg))
++        self.assertEqual(st2['effect'],'LOCAL_PERSISTED')
++        self.assertEqual(len(st2['sink']['records']),1)
++        control=st2['sink']['records'][0]['control_state']
++        self.assertEqual(control['outcome'],'ACCEPTED')
++        self.assertEqual(control['detail'],'LOCAL_SINK_PERSISTED')
++        self.assertEqual(control['outbox_status'],'ACCEPTED')
++        self.assertEqual(st2['outbox_statuses'].get('ACCEPTED'),1)
++        self.assertEqual(self.workspace_state(),state_after_drain)  # no state writes
++        from scripts.pr122_customer_core import digest as dig
++        self.assertEqual(st2['implementation_sha256']['scripts/pr122_customer_ops.py'],dig(Path(ops.__file__).read_bytes()))
++        import scripts.community_mail_delivery as mail_module
++        self.assertEqual(st2['implementation_sha256']['scripts/community_mail_delivery.py'],dig(Path(mail_module.__file__).read_bytes()))
++
++    def test_verify_chain_single_drain_metadata_only(self):
++        res=ops.local_mail_command('local-mail-verify',str(self.cfg))
++        self.assertEqual(res['protocol'],'XJ-LOCAL-MAIL-VERIFY-V1')
++        self.assertIs(res['network_delivery'],False)
++        self.assertEqual(res['status']['effect'],'NO_EFFECT_YET')  # step 1 read-only
++        self.assertEqual(res['drain']['register'],'CHECK_VERIFICATION_CHANNEL')  # step 2 once
++        self.assertIs(res['readback']['network_delivery'],False)   # step 3 metadata only
++        self.assertEqual(len(res['readback']['records']),1)
++        self.assertEqual(res['readback']['records'][0]['control_state']['outcome'],'ACCEPTED')
++        files=list(self.sink.glob('*.json'));self.assertEqual(len(files),1)
++        blob=json.dumps(res)
++        for leak in (SYNTH_EMAIL,'password','token','SYNTHETIC','secret'):
++            self.assertNotIn(leak.lower(),blob.lower())
++
++    def test_status_reports_uncertain_without_reexecution(self):
++        ops.local_mail_command('local-mail-drain',str(self.cfg))
++        # Synthetic uncertainty in the isolated workspace only: mark the attempt
++        # UNKNOWN (simulating an uncertain provider state after restart).
++        db=sqlite3.connect(self.root/'center.sqlite')
++        db.execute("UPDATE mail_provider_attempts SET outcome='UNKNOWN'");db.commit();db.close()
++        before=self.workspace_state()
++        st=ops.local_mail_command('local-mail-status',str(self.cfg))
++        self.assertEqual(st['effect'],'UNCERTAIN_RECONCILE_REQUIRED')
++        # Honest silence, no auto re-drive: identical workspace state afterwards.
++        self.assertEqual(self.workspace_state(),before)
++        self.assertEqual(len(list(self.sink.glob('*.json'))),1)
++
++    def test_status_and_verify_reject_production_shapes(self):
++        with self.assertRaises(Denied):ops.local_mail_command('local-mail-status',str(write_config(
++            Path(self.temp.name)/'prod-status.json',Path('/var/lib/xuanjun-customer-center'),self.sink)))
++        with self.assertRaises(Denied):ops.local_mail_command('local-mail-verify',str(write_config(
++            Path(self.temp.name)/'prod-verify.json',self.root,Path('/etc/xuanjun-customer-center/sink'))))
++        with self.assertRaises(Denied):ops.local_mail_command('local-mail-status',str(
++            write_config(Path(self.temp.name)/'hosted.json',self.root,self.sink,
++                local_mail={'mode':'HOSTED','root':str(self.root),'sink':str(self.sink)})))
++
+ if __name__=='__main__':unittest.main()

@@ -1,0 +1,13 @@
+test_status_and_verify_reject_production_shapes (tests.test_pr122_customer_local_mail_sink.LocalMailEffectStatusChain.test_status_and_verify_reject_production_shapes) ... ok
+test_status_is_read_only_binds_implementation_and_needs_no_keys (tests.test_pr122_customer_local_mail_sink.LocalMailEffectStatusChain.test_status_is_read_only_binds_implementation_and_needs_no_keys) ... ok
+test_status_reports_uncertain_without_reexecution (tests.test_pr122_customer_local_mail_sink.LocalMailEffectStatusChain.test_status_reports_uncertain_without_reexecution) ... ok
+test_verify_chain_single_drain_metadata_only (tests.test_pr122_customer_local_mail_sink.LocalMailEffectStatusChain.test_verify_chain_single_drain_metadata_only) ... ok
+test_drain_persists_metadata_via_real_adapter_then_independent_readback (tests.test_pr122_customer_local_mail_sink.LocalMailSink.test_drain_persists_metadata_via_real_adapter_then_independent_readback) ... ok
+test_hosted_and_local_channels_cannot_mix (tests.test_pr122_customer_local_mail_sink.LocalMailSink.test_hosted_and_local_channels_cannot_mix) ... ok
+test_local_entry_is_exclusive_paths_and_production_untouched (tests.test_pr122_customer_local_mail_sink.LocalMailSink.test_local_entry_is_exclusive_paths_and_production_untouched) ... ok
+test_receipt_and_worker_drain_reuse_original_model (tests.test_pr122_customer_local_mail_sink.LocalMailSink.test_receipt_and_worker_drain_reuse_original_model) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.345s
+
+OK

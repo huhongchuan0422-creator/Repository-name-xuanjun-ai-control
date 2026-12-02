@@ -1,0 +1,25 @@
+                     ~~^^^^^^^^^^^^
+KeyError: 'protocol'
+
+======================================================================
+ERROR: test_status_reports_uncertain_without_reexecution (tests.test_pr122_customer_local_mail_sink.LocalMailEffectStatusChain.test_status_reports_uncertain_without_reexecution)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/d925-base.x7jK/tests/test_pr122_customer_local_mail_sink.py", line 227, in test_status_reports_uncertain_without_reexecution
+    self.assertEqual(st['effect'],'UNCERTAIN_RECONCILE_REQUIRED')
+                     ~~^^^^^^^^^^
+KeyError: 'effect'
+
+======================================================================
+ERROR: test_verify_chain_single_drain_metadata_only (tests.test_pr122_customer_local_mail_sink.LocalMailEffectStatusChain.test_verify_chain_single_drain_metadata_only)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/d925-base.x7jK/tests/test_pr122_customer_local_mail_sink.py", line 207, in test_verify_chain_single_drain_metadata_only
+    self.assertEqual(res['protocol'],'XJ-LOCAL-MAIL-VERIFY-V1')
+                     ~~~^^^^^^^^^^^^
+KeyError: 'protocol'
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.316s
+
+FAILED (errors=3)
