@@ -1,0 +1,14 @@
+{
+  "at": "2026-12-03T06:59:41.565850+08:00",
+  "package_sha256": "336bc80400a9cd4391508992e1d568d92ccd44baf78b5fa1caf681c93d222850",
+  "manifest_sha256": "ad00dd94e2a98b1dbbf80d6ff0e760722b9f4008fe258af35b8a063b7b0ecafb",
+  "package_size": 691477,
+  "member_count": 221,
+  "target_ref": "/home/xuanjun_dev/.openclaw/workspace-product-acceptance-ai/deliveries/tc-dispatch-composite-20261203-0657/actual-d3-tests-acceptance.tar.gz",
+  "target_workspace_relative_ref": "deliveries/tc-dispatch-composite-20261203-0657/actual-d3-tests-acceptance.tar.gz",
+  "target_registration": "recipient original workspace declaration message8b2e4571-6895-45de-b0ad-f56f38ece54b + existing directory AGENTS role verified",
+  "sender_postcopy_hash_match": true,
+  "recipient_own_hash_check": "PENDING_NOT_CLAIMED",
+  "recipient_receipt_time": null,
+  "mode_acl_mount_changed": false
+}
