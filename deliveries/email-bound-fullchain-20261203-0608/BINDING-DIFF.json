@@ -1,0 +1,28 @@
+{
+  "tested_source_commit": "3005ca82052165c250ce081a55f26b01cbbf73cc",
+  "source_isolated_copy": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-bound-fullchain-20261203-0608/source",
+  "private_config_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-bound-fullchain-20261203-0608/isolated/local.json",
+  "config_owner_uid": 1002,
+  "config_mode": "0o600",
+  "binding_diff_fields": [
+    "local_mail.mode=LOCAL_ONLY",
+    "local_mail.root=<owned isolated center path>",
+    "local_mail.sink=<owned isolated sink path>",
+    "factory.mail_configuration=local_sink_configuration(local_mail.sink)"
+  ],
+  "config_value_origins": {
+    "deployment_profile": "existing LOCAL_ONLY template",
+    "providers": "existing synthetic shape only, no actual SMTP identity",
+    "keys/active_key": "program-generated ephemeral synthetic encryption material, private config only",
+    "local_mail.mode/root/sink": "original local_isolation strict schema, this authorized technical workspace",
+    "factory.mail_configuration": "original community_mail_delivery.local_sink_configuration, no new adapter"
+  },
+  "custody": "repair-installer email03 owns only this isolated technical config",
+  "live_B_configuration_changed": false,
+  "runtime_f5_disk_d3_not_claimed_as_this_test": true,
+  "implementation_sha256": {
+    "scripts/pr122_customer_ops.py": "993a8212263d6c11f5520440aef567bcd77ceb72cc8028629f385fc8170ed1d7",
+    "scripts/community_mail_delivery.py": "68de17577c540dc5072df4e58708badfc9f7173c5f06b60cf8b8c920e9005de1",
+    "scripts/pr122_customer_core.py": "d51ca10c42572abaf9dd5ba5c09408947aaa79012ac47afab9219c55af7aa6cf"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "observed_at": "2026-12-03T06:10:03.392726+08:00",
+  "tested_source_commit": "3005ca82052165c250ce081a55f26b01cbbf73cc",
+  "new_process": true,
+  "config_exists": true,
+  "config_uid": 1002,
+  "config_mode": "0o600",
+  "config_local_scope_valid": true,
+  "binding_config_sha256": "1d158f73fd5ba92c8ba84609b718f47c1782ed7bd1b300574037780aea6d10f7",
+  "account_count": 1,
+  "verified_account_count": 1,
+  "session_count": 1,
+  "used_verify_challenge_count": 1,
+  "mail_provider_attempt_count": 1,
+  "metadata_record_count": 1,
+  "all_accepted": true,
+  "network_delivery": false,
+  "no_secret_fields_projected": true,
+  "formal_instance_untouched": true
+}

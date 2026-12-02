@@ -1,0 +1,54 @@
+{
+  "started_at": "2026-12-03T06:09:35.922072+08:00",
+  "tested_source_commit": "3005ca82052165c250ce081a55f26b01cbbf73cc",
+  "stage": "complete",
+  "steps": [
+    {
+      "stage": "binding",
+      "mail_ready": true,
+      "local_only": true
+    },
+    {
+      "stage": "register_and_local_mailer",
+      "register_status": "CHECK_VERIFICATION_CHANNEL",
+      "account_count": 1,
+      "verified_before": false,
+      "outbox_count": 1,
+      "provider_attempt_count": 1,
+      "mail_state": "ACCEPTED",
+      "mail_detail": "LOCAL_SINK_PERSISTED"
+    },
+    {
+      "stage": "verify",
+      "verified": true,
+      "challenge_used_count": 1,
+      "internal_synthetic_value_only": true
+    },
+    {
+      "stage": "login",
+      "session_authenticated": true,
+      "csrf_valid": true,
+      "same_registered_account": true
+    },
+    {
+      "stage": "account_readback",
+      "account_count": 1,
+      "verified": true,
+      "activation_epoch_advanced": true,
+      "session_count": 1
+    },
+    {
+      "stage": "independent_mail_metadata_readback",
+      "record_count": 1,
+      "all_accepted": true,
+      "local_sink_persisted": true,
+      "network_delivery": false
+    }
+  ],
+  "network_attempts": 0,
+  "token_or_credentials_logged": false,
+  "network_delivery": false,
+  "formal_account_created": false,
+  "result": "TECHNICAL_FULLCHAIN_PASS_NOT_LIVE_ACCEPTANCE",
+  "completed_at": "2026-12-03T06:09:36.284462+08:00"
+}
