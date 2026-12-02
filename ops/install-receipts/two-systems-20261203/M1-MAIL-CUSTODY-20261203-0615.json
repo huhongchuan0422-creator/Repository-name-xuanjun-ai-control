@@ -1,0 +1,24 @@
+{
+  "at": "2026-12-03T06:16:09.349805+08:00",
+  "checked_host": "iZd7oeikknn1z21sq6ji6zZ",
+  "observer_identity": "xuanjun_dev uid1002",
+  "live_service": "MainPID=4058663\nExecMainStartTimestamp=Mon 2026-11-30 21:18:22 CST\nUser=xuanjun-task-center-test\nActiveState=active\n",
+  "release_metadata": {
+    "runtime_cwd_ref_prior": {
+      "release": "/opt/xuanjun-task-center-test/releases/1796044702-tc-claim-targets-f5a4284",
+      "mail_adapter_file_exists": false,
+      "ops_module_exists": true
+    },
+    "disk_current": {
+      "release": "/opt/xuanjun-task-center-test/releases/1796236890-tc-binding-verify-d3d5c69",
+      "mail_adapter_file_exists": false,
+      "ops_module_exists": true
+    }
+  },
+  "mail_transport_bound": null,
+  "test_recipient_permitted": null,
+  "single_send_scope_valid": null,
+  "provider_protected_ref_available": false,
+  "m1_host_identity_bound": null,
+  "formal_actions_called": 0
+}
