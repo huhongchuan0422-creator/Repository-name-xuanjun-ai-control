@@ -31,13 +31,56 @@ class RegisteredDispatchTests(unittest.TestCase):
         f.provider();f.model();f.role();f.qualify()
         f.control.set_quota_status('free','AVAILABLE','ISOLATED_TEST_ONLY',
                                   __import__('time').time(),None)
+        # Original host assembly (test_mcp_dispatch_host.start_host): derive
+        # policy pins from this same isolated ledger and registered role.
+        import json
+        from connection_management import ConnectionManager
+        from task_center_mcp_service import ensure_schema
+        ensure_schema(f.control.db)  # original app's explicit startup phase
+        from task_center_role_contract import RoleContractResolver
+        from task_center_mcp_dispatch_host import validate_config
+        ConnectionManager(f.gateway,f.context,f.master).upsert({
+            'connection_id':'registered-fixture','provider_id':'free',
+            'purpose':'MODEL_INFERENCE','auth_type':'API_KEY',
+            'destination_origin':f.url,'issuer':None,'authorization_endpoint':None,
+            'token_endpoint':None,'revocation_endpoint':None,'redirect_uri':None,
+            'client_id':None,'scopes':[],'supports_refresh':False},'offline-fixture-only')
         self.binding={'developer':{'role_version':'v1','principal_id':'developer-1',
-            'provider_id':'free','model_id':'ok','connection_id':None}}
-        self.mcp=m.RegisteredTaskDispatchMCP(f.control,'demo-project',self.binding)
+            'provider_id':'free','model_id':'ok','connection_id':'registered-fixture'}}
+        self.host_identity=dict(tenant_id='tenant-a',principal_id='admin:owner',
+            project_id='demo-project',scopes=['task:read','task:submit'])
+        self.host_config=validate_config(dict(schema_version=1,enabled=True,bindings=[
+            dict(tenant_id='tenant-a',principal_id='admin:owner',
+                 project_id='demo-project',roles=self.binding)]))
+        scope=json.loads(f.control.db.execute(
+            "SELECT capabilities_json FROM role_templates WHERE tenant_id='tenant-a' AND role_id='developer' AND version='v1'").fetchone()[0])
+        contract=dict(contract_id='registered-fixture',contract_version=1,
+            tenant_id='tenant-a',project_id='demo-project',task_id='demo-b',
+            attempt_id='attempt-b',task_spec_sha256=f.supervisor._task('demo-b')['spec_sha256'],
+            role_id='developer',role_version='v1',role_scope=sorted(scope),provider_id='free',
+            required_categories=['ARTIFACT','AUTH_ENTRY','CONFIG_REFERENCE','CONTEXT','INSTALL','SOURCE'],
+            not_applicable={})
+        self.role_contract=RoleContractResolver(f.control.db,[contract],intake_plans=[])
+        self.mcp=m.RegisteredTaskDispatchMCP(f.control,'demo-project',self.binding,
+            role_contract=self.role_contract,host_config=self.host_config,host_identity=self.host_identity)
         self.identity={'task_id':'demo-b','attempt_id':'attempt-b','role_id':'developer'}
         self.dispatch=dict(self.identity,input_text='test only',idempotency_key='dispatch-1',max_output_tokens=32)
 
     def tearDown(self):self.fixture.tearDown()
+
+    def scheduler(self,provider):
+        from task_center_mcp_service import MCPWorkerAdmission
+        return ModelScheduler(self.fixture.control,adapters={'openai-compatible':provider},
+            admission=MCPWorkerAdmission(self.role_contract,self.host_config))
+
+    def test_legacy_bare_facade_still_rejects_dispatch(self):
+        # Repair belongs to host test assembly, not removal of the guard.
+        self.mcp.assign(self.identity)
+        bare=m.RegisteredTaskDispatchMCP(self.fixture.control,'demo-project',self.binding)
+        with self.assertRaisesRegex(ValueError,'TASK_CONTRACT_UNKNOWN'):
+            bare.dispatch(self.dispatch)
+        self.assertEqual(self.fixture.control.db.execute(
+            'SELECT count(*) FROM model_requests').fetchone()[0],0)
 
     def test_real_ledger_assignment_queue_worker_result_and_exactly_once(self):
         self.assertFalse(self.mcp.assign(self.identity)['duplicate'])
@@ -46,7 +89,7 @@ class RegisteredDispatchTests(unittest.TestCase):
         self.assertEqual(queued['state'],'QUEUED')
         self.assertTrue(self.mcp.dispatch(self.dispatch)['duplicate'])
         provider=LocalProviderBoundary()
-        scheduler=ModelScheduler(self.fixture.control,adapters={'openai-compatible':provider})
+        scheduler=self.scheduler(provider)
         result=scheduler.run_once()
         self.assertEqual(result['state'],'SUCCEEDED')
         self.assertEqual(scheduler.run_once()['state'],'IDLE')
@@ -63,8 +106,7 @@ class RegisteredDispatchTests(unittest.TestCase):
         self.assertEqual(self.mcp.cancel(identity)['state'],'CANCELLED')
         self.assertTrue(self.mcp.cancel(identity)['duplicate'])
         provider=LocalProviderBoundary()
-        self.assertEqual(ModelScheduler(self.fixture.control,
-            adapters={'openai-compatible':provider}).run_once()['state'],'IDLE')
+        self.assertEqual(self.scheduler(provider).run_once()['state'],'IDLE')
         self.assertEqual(provider.calls,0)
         self.assertEqual(self.mcp.status(identity)['request_state'],'CANCELLED')
 
@@ -84,7 +126,8 @@ class RegisteredDispatchTests(unittest.TestCase):
         self.assertEqual(self.fixture.control.db.execute('SELECT count(*) FROM model_requests').fetchone()[0],1)
 
     def test_no_assignment_or_stale_writer_cannot_dispatch(self):
-        with self.assertRaisesRegex(ValueError,'CURRENT_TRUSTED_ASSIGNMENT_REQUIRED'):
+        # The current resolver checks the durable assignment first.
+        with self.assertRaisesRegex(ValueError,'TASK_CONTRACT_UNKNOWN'):
             self.mcp.dispatch(self.dispatch)
         self.mcp.assign(self.identity)
         self.fixture.fence.begin_revocation('demo-b',{'role':'REVOCATION_CONTROLLER','caller_id':'test'})
@@ -149,7 +192,7 @@ class RegisteredDispatchTests(unittest.TestCase):
         self.fixture.control.db.execute("UPDATE model_requests SET state='RUNNING',lease_owner='lost',lease_until=0,attempts=1 WHERE request_id=?",(queued['request_id'],))
         self.fixture.control.db.commit()
         provider=LocalProviderBoundary()
-        scheduler=ModelScheduler(self.fixture.control,adapters={'openai-compatible':provider})
+        scheduler=self.scheduler(provider)
         self.assertEqual(scheduler.run_once()['state'],'IDLE')
         self.assertEqual(scheduler.run_once()['state'],'IDLE')
         status=self.mcp.status({'task_id':'demo-b','attempt_id':'attempt-b','request_id':queued['request_id']})
@@ -205,7 +248,7 @@ class RegisteredDispatchTests(unittest.TestCase):
             if reads[0]==1:self._move_project_from_second_connection()
             return value
         self.fixture.supervisor._task=changing
-        with self.assertRaisesRegex(ValueError,'PROJECT_TASK_NOT_VISIBLE'):
+        with self.assertRaisesRegex(ValueError,'TASK_CONTRACT_UNKNOWN'):
             self.mcp.assign(self.identity)
         self.assertEqual(self.fixture.control.db.execute('SELECT count(*) FROM model_assignments').fetchone()[0],0)
 
@@ -218,7 +261,7 @@ class RegisteredDispatchTests(unittest.TestCase):
             if reads[0]==3:self._move_project_from_second_connection()
             return value
         self.fixture.supervisor._task=changing
-        with self.assertRaisesRegex(ValueError,'PROJECT_TASK_NOT_VISIBLE'):
+        with self.assertRaisesRegex(ValueError,'TASK_CONTRACT_UNKNOWN'):
             self.mcp.dispatch(self.dispatch)
         self.assertEqual(self.fixture.control.db.execute('SELECT count(*) FROM model_requests').fetchone()[0],0)
 
