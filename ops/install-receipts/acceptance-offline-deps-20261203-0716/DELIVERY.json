@@ -1,0 +1,20 @@
+{
+  "at": "2026-12-03T07:19:55.192490+08:00",
+  "first_tool_at": "2026-12-03T07:16:51+08:00",
+  "versions": {
+    "cryptography": "42.0.8",
+    "cffi": "2.0.0",
+    "pycparser": "2.23"
+  },
+  "package_sha256": "dbbe531013902da778b924c0070761235dbe3e9c9be38113264d4b7d0f7de316",
+  "manifest_sha256": "d2385f5361dae07f5c6e4ae7d8e7d873a5c71888f5be4ea96ddc650be9fe5288",
+  "package_size": 4149286,
+  "members": 9,
+  "recipient_relative_ref": "deliveries/tc-offline-deps-20261203-0716/offline-crypto42-cp311-x86_64.tar.gz",
+  "target_ref": "/home/xuanjun_dev/.openclaw/workspace-product-acceptance-ai/deliveries/tc-offline-deps-20261203-0716/offline-crypto42-cp311-x86_64.tar.gz",
+  "sender_copy_hash_match": true,
+  "recipient_hash_import_and_tests": "PENDING_BY_RECIPIENT_ONLY",
+  "network_requests": 0,
+  "system_or_live_changes": false,
+  "private_deps_copied": false
+}

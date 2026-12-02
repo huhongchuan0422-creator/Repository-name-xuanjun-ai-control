@@ -1,0 +1,51 @@
+{
+  "versions": {
+    "cryptography": "42.0.8",
+    "cffi": "2.0.0",
+    "pycparser": "2.23"
+  },
+  "runtime": {
+    "implementation": "cpython",
+    "python": "3.11",
+    "SOABI": "cpython-311-x86_64-linux-gnu",
+    "system": "Linux",
+    "arch": "x86_64",
+    "glibc_minimum": "2.28"
+  },
+  "public_wheels_original_licenses_retained": true,
+  "private_site_copied": false,
+  "files": {
+    "wheels/cryptography-42.0.8-cp39-abi3-manylinux_2_28_x86_64.whl": {
+      "size": 3852478,
+      "sha256": "9c0c1716c8447ee7dbf08d6db2e5c41c688544c61074b54fc4564196f55c25a7"
+    },
+    "wheels/cffi-2.0.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl": {
+      "size": 215574,
+      "sha256": "8941aaadaf67246224cee8c3803777eed332a19d909b47e29c9842ef1e79ac26"
+    },
+    "wheels/pycparser-2.23-py3-none-any.whl": {
+      "size": 118140,
+      "sha256": "e5c6e8d3fbad53479cab09ac03729e0a9faf2bee3db8208a550daf5af81a5934"
+    },
+    "WHEEL-SOURCES.json": {
+      "size": 3181,
+      "sha256": "ecddf91316d711a4d2651491a9cb498deaa0a1f680305cb039b13673b4cafe65"
+    },
+    "README.md": {
+      "size": 2862,
+      "sha256": "929988cfcc0664ca2e2424d087e788dcd51a02be265465aca4d3c795bcda2968"
+    },
+    "install-offline.py": {
+      "size": 1970,
+      "sha256": "ec981844eded4dcafdd97e2e7f25b82b1db87c2737c4455bfb95b449e2bee9fa"
+    },
+    "offline-requirements.txt": {
+      "size": 286,
+      "sha256": "d772d8bfeabfb2d8178e6d951c670816b1035d27752ab2437d52a1057aa50a3e"
+    },
+    "requirements-authority.lock": {
+      "size": 21,
+      "sha256": "f78c0940bccf6688b7ae5f1404fd9a4259e528f8e678bc800e658cfca5b1b3e7"
+    }
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "at": "2026-12-03T07:18:01.859958+08:00",
+  "source_install_report": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/tc-successor-intake-20261128/isolated-deps-20261203-0604/install-report.json",
+  "files": [
+    {
+      "name": "cryptography",
+      "version": "42.0.8",
+      "file": "wheels/cryptography-42.0.8-cp39-abi3-manylinux_2_28_x86_64.whl",
+      "size": 3852478,
+      "sha256": "9c0c1716c8447ee7dbf08d6db2e5c41c688544c61074b54fc4564196f55c25a7",
+      "original_url": "https://files.pythonhosted.org/packages/fa/e2/b7e6e8c261536c489d9cf908769880d94bd5d9a187e166b0dc838d2e6a56/cryptography-42.0.8-cp39-abi3-manylinux_2_28_x86_64.whl",
+      "recovered_from": "/home/xuanjun_dev/.cache/pip/http/6/8/b/6/7/68b67cf9a134bfcb0aa8d6795646295a08c687cb21650e3214c7e9d8",
+      "recovery_kind": "original pip CacheControl response.body, hash-verified upstream wheel",
+      "license_members": [
+        "cryptography-42.0.8.dist-info/LICENSE.APACHE",
+        "cryptography-42.0.8.dist-info/LICENSE.BSD",
+        "cryptography-42.0.8.dist-info/LICENSE"
+      ],
+      "wheel_tags": [
+        "cp39-abi3-manylinux_2_28_x86_64"
+      ]
+    },
+    {
+      "name": "cffi",
+      "version": "2.0.0",
+      "file": "wheels/cffi-2.0.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "size": 215574,
+      "sha256": "8941aaadaf67246224cee8c3803777eed332a19d909b47e29c9842ef1e79ac26",
+      "original_url": "https://files.pythonhosted.org/packages/d7/91/500d892b2bf36529a75b77958edfcd5ad8e2ce4064ce2ecfeab2125d72d1/cffi-2.0.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "recovered_from": "/home/xuanjun_dev/.cache/pip/http/3/4/f/3/5/34f35e68224a7918339af3f1e6f6dfcfd5192fd17c6ebb73cd6dd91a",
+      "recovery_kind": "original pip CacheControl response.body, hash-verified upstream wheel",
+      "license_members": [
+        "cffi-2.0.0.dist-info/licenses/",
+        "cffi-2.0.0.dist-info/licenses/AUTHORS",
+        "cffi-2.0.0.dist-info/licenses/LICENSE"
+      ],
+      "wheel_tags": [
+        "cp311-cp311-manylinux_2_17_x86_64",
+        "cp311-cp311-manylinux2014_x86_64"
+      ]
+    },
+    {
+      "name": "pycparser",
+      "version": "2.23",
+      "file": "wheels/pycparser-2.23-py3-none-any.whl",
+      "size": 118140,
+      "sha256": "e5c6e8d3fbad53479cab09ac03729e0a9faf2bee3db8208a550daf5af81a5934",
+      "original_url": "https://files.pythonhosted.org/packages/a0/e3/59cd50310fc9b59512193629e1984c1f95e5c8ae6e5d8c69532ccc65a7fe/pycparser-2.23-py3-none-any.whl",
+      "recovered_from": "/home/xuanjun_dev/.cache/pip/http/8/4/2/1/2/84212a3b68a2985b8d1a208b4844d03b724f34daaeac9ba4de543839",
+      "recovery_kind": "original pip CacheControl response.body, hash-verified upstream wheel",
+      "license_members": [
+        "pycparser-2.23.dist-info/LICENSE"
+      ],
+      "wheel_tags": [
+        "py3-none-any"
+      ]
+    }
+  ],
+  "cache_files_examined": 9,
+  "public_distribution_archives_only": true,
+  "private_installed_site_copied": false,
+  "network_requests": 0,
+  "first_attempt": "ZIP-suffix hash did not match cached msgpack wrapper; no installation/network. Correct native serialization parser used."
+}
