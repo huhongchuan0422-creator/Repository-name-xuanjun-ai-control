@@ -1,0 +1,197 @@
+{
+  "function_delta": {
+    "scripts/pr122_customer_ops.py": {
+      "added_in_candidate": [
+        "configured_factory",
+        "isolated_root",
+        "local_isolation",
+        "local_mail_command",
+        "local_mail_effect_status",
+        "local_sink_control_states"
+      ],
+      "only_in_deployed": [
+        "copy_sqlite_snapshot"
+      ],
+      "changed": [
+        "backup",
+        "factory",
+        "main",
+        "validate_runtime_contexts"
+      ],
+      "candidate_factory_signature": {
+        "line": 95,
+        "args": [
+          "config"
+        ],
+        "kwonly": [
+          "mail_configuration"
+        ]
+      },
+      "deployed_factory_signature": {
+        "line": 70,
+        "args": [
+          "config"
+        ],
+        "kwonly": []
+      }
+    },
+    "scripts/pr122_customer_core.py": {
+      "added_in_candidate": [],
+      "only_in_deployed": [],
+      "changed": [
+        "__init__",
+        "binding_challenge",
+        "challenge",
+        "decrypt",
+        "encrypt",
+        "revoke"
+      ],
+      "candidate_factory_signature": {},
+      "deployed_factory_signature": {}
+    },
+    "scripts/pr122_customer_http.py": {
+      "added_in_candidate": [],
+      "only_in_deployed": [],
+      "changed": [
+        "__init__",
+        "execute",
+        "handler",
+        "serve"
+      ],
+      "candidate_factory_signature": {},
+      "deployed_factory_signature": {}
+    }
+  },
+  "candidate_module_imports": {
+    "scripts/community_mail_delivery.py": [
+      "email.message",
+      "pathlib",
+      "scripts.community_mini_host_config",
+      "scripts.pr122_customer_core",
+      "scripts.pr122_customer_identity",
+      "urllib.error",
+      "urllib.parse",
+      "urllib.request"
+    ],
+    "scripts/pr122_customer_ops.py": [
+      "cryptography.hazmat.primitives.ciphers.aead",
+      "pathlib",
+      "scripts.community_mail_delivery",
+      "scripts.community_mini_host_config",
+      "scripts.pr122_customer_change_authority",
+      "scripts.pr122_customer_core",
+      "scripts.pr122_customer_delivery_source",
+      "scripts.pr122_customer_evidence",
+      "scripts.pr122_customer_geo",
+      "scripts.pr122_customer_http",
+      "scripts.pr122_customer_identity",
+      "scripts.pr122_customer_privacy",
+      "scripts.pr122_customer_profile",
+      "scripts.pr122_customer_providers",
+      "scripts.pr122_customer_publication_worker"
+    ]
+  },
+  "manifest_selected_entries": {
+    "f5": {
+      "manifest_sha256": "2b0ca59c3dca971930eaf8a116e7a2bc456723448d68091a28d8286ece13a0f0",
+      "entry_container_type": "list",
+      "base_commit": "2c901e2ce7d8efd3d39f24c7ff3baf303cdfe87b",
+      "parent_commit": "3df3fc40d4cadaa51276dd9d5e6f59372bd2ddaa",
+      "selected": {
+        "scripts/pr122_customer_core.py": {
+          "path": "scripts/pr122_customer_core.py",
+          "sha256": "c27354f5c288a58f275411653ee7295937c256745f5d036f141f6dd87f764c39",
+          "size": 41957,
+          "type": "file"
+        },
+        "scripts/pr122_customer_http.py": {
+          "path": "scripts/pr122_customer_http.py",
+          "sha256": "72822ce89b3b6c818a9a17155eb53c94d702ddd6d8e4b2a4b33088abe4f5be9a",
+          "size": 22865,
+          "type": "file"
+        },
+        "scripts/pr122_customer_ops.py": {
+          "path": "scripts/pr122_customer_ops.py",
+          "sha256": "d469510959b5dbe1b00a3a3ef166cdd357ac768da065e486fc76efe239f5e753",
+          "size": 17778,
+          "type": "file"
+        }
+      }
+    },
+    "d3": {
+      "manifest_sha256": "bc7b15f10e9a38fce6872a22a9383d737d0d4ab6b55346d8085dbdcdea120a94",
+      "entry_container_type": "list",
+      "base_commit": "2c901e2ce7d8efd3d39f24c7ff3baf303cdfe87b",
+      "parent_commit": "3df3fc40d4cadaa51276dd9d5e6f59372bd2ddaa",
+      "selected": {
+        "scripts/pr122_customer_core.py": {
+          "path": "scripts/pr122_customer_core.py",
+          "sha256": "c27354f5c288a58f275411653ee7295937c256745f5d036f141f6dd87f764c39",
+          "size": 41957,
+          "type": "file"
+        },
+        "scripts/pr122_customer_http.py": {
+          "path": "scripts/pr122_customer_http.py",
+          "sha256": "72822ce89b3b6c818a9a17155eb53c94d702ddd6d8e4b2a4b33088abe4f5be9a",
+          "size": 22865,
+          "type": "file"
+        },
+        "scripts/pr122_customer_ops.py": {
+          "path": "scripts/pr122_customer_ops.py",
+          "sha256": "d469510959b5dbe1b00a3a3ef166cdd357ac768da065e486fc76efe239f5e753",
+          "size": 17778,
+          "type": "file"
+        }
+      }
+    }
+  },
+  "candidate_manifest": {
+    "sha256": "725de8684669ad003d7647662344622d7a060ef81228330b29e56e39e6f424ca",
+    "source_commit": "3005ca82052165c250ce081a55f26b01cbbf73cc",
+    "cryptography": "46.0.3",
+    "minimum_python": "3.11",
+    "selected_files": [
+      {
+        "path": "deploy/pr122-customer-center/local-mail-entry.example.json",
+        "sha256": "383f5b5fac358800b29aacbe1ea426b3c179c6ad3fdebaa9f61597af15e753d6",
+        "size": 3214
+      },
+      {
+        "path": "scripts/community_mail_delivery.py",
+        "sha256": "68de17577c540dc5072df4e58708badfc9f7173c5f06b60cf8b8c920e9005de1",
+        "size": 47429
+      },
+      {
+        "path": "scripts/pr122_customer_core.py",
+        "sha256": "d51ca10c42572abaf9dd5ba5c09408947aaa79012ac47afab9219c55af7aa6cf",
+        "size": 41509
+      },
+      {
+        "path": "scripts/pr122_customer_http.py",
+        "sha256": "6b252f8b576547f32aa1808c0db1d1ffb59898453b03c0fe8357c070c86ccc9f",
+        "size": 24868
+      },
+      {
+        "path": "scripts/pr122_customer_ops.py",
+        "sha256": "993a8212263d6c11f5520440aef567bcd77ceb72cc8028629f385fc8170ed1d7",
+        "size": 26989
+      },
+      {
+        "path": "scripts/pr122_customer_runtime.py",
+        "sha256": "70c811656ab62953c30285e24be2f6a13247899684141e9ecf3b7aba3a6c0df0",
+        "size": 22595
+      }
+    ]
+  },
+  "candidate_runtime_wheels": {
+    "cffi-2.0.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl": "8941aaadaf67246224cee8c3803777eed332a19d909b47e29c9842ef1e79ac26",
+    "cryptography-46.0.3-cp311-abi3-manylinux_2_34_x86_64.whl": "10b01676fc208c3e6feeb25a8b83d81767e8059e1fe86e1dc62d10a3018fa926",
+    "pycparser-2.23-py3-none-any.whl": "e5c6e8d3fbad53479cab09ac03729e0a9faf2bee3db8208a550daf5af81a5934"
+  },
+  "candidate_lock_refs": [
+    "ci/native-syntax/package-lock.json",
+    "deploy/pr122-domestic-website/PRODUCTION_EXECUTION.lock",
+    ".syntax/package-lock.json",
+    "plans/PR99_PR122_SHARED_DEPENDENCY_LEDGER_20261015.md"
+  ]
+}

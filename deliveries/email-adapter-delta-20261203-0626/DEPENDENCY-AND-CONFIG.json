@@ -1,0 +1,194 @@
+{
+  "scope": "static optional module closure, not whole deployment closure",
+  "dependencies": {
+    "scripts/pr122_customer_identity.py": {
+      "candidate_exists": true,
+      "candidate_sha256": "5b2ac934db915193fc6e8930f5b59af43d17bd88ee3fbd5b8393d90f3cdbf6c0",
+      "f5": {
+        "exists": true,
+        "sha256": "c78833fb121c4c719e9825fdeff165894762c326a88a2244227145986df475e7",
+        "same_as_candidate": false
+      },
+      "d3": {
+        "exists": true,
+        "sha256": "c78833fb121c4c719e9825fdeff165894762c326a88a2244227145986df475e7",
+        "same_as_candidate": false
+      }
+    },
+    "scripts/community_mini_host_config.py": {
+      "candidate_exists": true,
+      "candidate_sha256": "d308248892e1ef54a63e1ae89c43d5e79b090b938d7b4226ac0af282342659c2",
+      "f5": {
+        "exists": false
+      },
+      "d3": {
+        "exists": false
+      }
+    },
+    "scripts/pr122_customer_profile.py": {
+      "candidate_exists": true,
+      "candidate_sha256": "b23d8bb8c9d355d4a557ec38bd624d0f768430638398dccc3463a463c7042042",
+      "f5": {
+        "exists": true,
+        "sha256": "b23d8bb8c9d355d4a557ec38bd624d0f768430638398dccc3463a463c7042042",
+        "same_as_candidate": true
+      },
+      "d3": {
+        "exists": true,
+        "sha256": "b23d8bb8c9d355d4a557ec38bd624d0f768430638398dccc3463a463c7042042",
+        "same_as_candidate": true
+      }
+    },
+    "scripts/pr122_customer_providers.py": {
+      "candidate_exists": true,
+      "candidate_sha256": "0bef5c4a58c1df563e5662f11d516057fbd22e322066c86c8b75f78beb698d81",
+      "f5": {
+        "exists": true,
+        "sha256": "0bef5c4a58c1df563e5662f11d516057fbd22e322066c86c8b75f78beb698d81",
+        "same_as_candidate": true
+      },
+      "d3": {
+        "exists": true,
+        "sha256": "0bef5c4a58c1df563e5662f11d516057fbd22e322066c86c8b75f78beb698d81",
+        "same_as_candidate": true
+      }
+    },
+    "scripts/pr122_customer_evidence.py": {
+      "candidate_exists": true,
+      "candidate_sha256": "e4cfa96df6e1c340c2d3f75a2a64b75edcb1e664ed4663ccec3e1f2ca582a3dd",
+      "f5": {
+        "exists": true,
+        "sha256": "e4cfa96df6e1c340c2d3f75a2a64b75edcb1e664ed4663ccec3e1f2ca582a3dd",
+        "same_as_candidate": true
+      },
+      "d3": {
+        "exists": true,
+        "sha256": "e4cfa96df6e1c340c2d3f75a2a64b75edcb1e664ed4663ccec3e1f2ca582a3dd",
+        "same_as_candidate": true
+      }
+    },
+    "scripts/pr122_customer_privacy.py": {
+      "candidate_exists": true,
+      "candidate_sha256": "99ba0b6810ab6eca07fbbdcc5e921970d783e49262c93102632f1d44417acad4",
+      "f5": {
+        "exists": true,
+        "sha256": "99ba0b6810ab6eca07fbbdcc5e921970d783e49262c93102632f1d44417acad4",
+        "same_as_candidate": true
+      },
+      "d3": {
+        "exists": true,
+        "sha256": "99ba0b6810ab6eca07fbbdcc5e921970d783e49262c93102632f1d44417acad4",
+        "same_as_candidate": true
+      }
+    }
+  },
+  "deployed_dependency_manifest_refs": {
+    "f5": [
+      "native-repository/docs/backup/tc-reviewed-a55c-20261115/third-party-licenses/cryptography-46.0.3",
+      "native-repository/producer-test-assets/deps/cryptography",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/asn1",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/backends",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/backends/openssl",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/bindings",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/bindings/_rust",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/bindings/_rust/openssl",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/bindings/openssl",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/decrepit",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/decrepit/ciphers",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/primitives",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/primitives/asymmetric",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/primitives/ciphers",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/primitives/kdf",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/primitives/serialization",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/primitives/twofactor",
+      "native-repository/producer-test-assets/deps/cryptography/x509",
+      "producer-test-assets/deps/cryptography",
+      "producer-test-assets/deps/cryptography/hazmat",
+      "producer-test-assets/deps/cryptography/hazmat/asn1",
+      "producer-test-assets/deps/cryptography/hazmat/backends",
+      "producer-test-assets/deps/cryptography/hazmat/backends/openssl",
+      "producer-test-assets/deps/cryptography/hazmat/bindings",
+      "producer-test-assets/deps/cryptography/hazmat/bindings/_rust",
+      "producer-test-assets/deps/cryptography/hazmat/bindings/_rust/openssl",
+      "producer-test-assets/deps/cryptography/hazmat/bindings/openssl",
+      "producer-test-assets/deps/cryptography/hazmat/decrepit",
+      "producer-test-assets/deps/cryptography/hazmat/decrepit/ciphers"
+    ],
+    "d3": [
+      "native-repository/docs/backup/tc-reviewed-a55c-20261115/third-party-licenses/cryptography-46.0.3",
+      "native-repository/producer-test-assets/deps/cryptography",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/asn1",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/backends",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/backends/openssl",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/bindings",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/bindings/_rust",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/bindings/_rust/openssl",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/bindings/openssl",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/decrepit",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/decrepit/ciphers",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/primitives",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/primitives/asymmetric",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/primitives/ciphers",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/primitives/kdf",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/primitives/serialization",
+      "native-repository/producer-test-assets/deps/cryptography/hazmat/primitives/twofactor",
+      "native-repository/producer-test-assets/deps/cryptography/x509",
+      "producer-test-assets/deps/cryptography",
+      "producer-test-assets/deps/cryptography/hazmat",
+      "producer-test-assets/deps/cryptography/hazmat/asn1",
+      "producer-test-assets/deps/cryptography/hazmat/backends",
+      "producer-test-assets/deps/cryptography/hazmat/backends/openssl",
+      "producer-test-assets/deps/cryptography/hazmat/bindings",
+      "producer-test-assets/deps/cryptography/hazmat/bindings/_rust",
+      "producer-test-assets/deps/cryptography/hazmat/bindings/_rust/openssl",
+      "producer-test-assets/deps/cryptography/hazmat/bindings/openssl",
+      "producer-test-assets/deps/cryptography/hazmat/decrepit",
+      "producer-test-assets/deps/cryptography/hazmat/decrepit/ciphers"
+    ]
+  },
+  "config_field_names": {
+    "private_config_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-bound-fullchain-20261203-0608/isolated/local.json",
+    "owner_uid": 1002,
+    "mode": "0o600",
+    "top_level_fields": [
+      "deployment_profile",
+      "keys",
+      "active_key",
+      "providers",
+      "local_mail"
+    ],
+    "local_mail_fields": [
+      "mode",
+      "root",
+      "sink"
+    ],
+    "factory_injection_keyword": "mail_configuration",
+    "adapter_constructor": "community_mail_delivery.local_sink_configuration",
+    "live_config_read": false
+  },
+  "registration_route_contract": {
+    "candidate": {
+      "pr122_module_prefix": "/customer/center/",
+      "public_register_calls_center": true,
+      "B_active_handler_is_other_module": false
+    },
+    "f5": {
+      "pr122_module_prefix": "/customer/center/",
+      "public_register_calls_center": true,
+      "B_active_handler_is_other_module": true
+    },
+    "d3": {
+      "pr122_module_prefix": "/customer/center/",
+      "public_register_calls_center": true,
+      "B_active_handler_is_other_module": true
+    }
+  },
+  "runtime_boundary": {
+    "technical_evidence_ref": "../email-b-registration-20261203-0528/DEPENDENCY-TECHNICAL.json",
+    "candidate_runtime_pin": "cryptography46.0.3 manylinux2_34; cffi2.0.0; pycparser2.23",
+    "technical_compatible_build": "same crypto version manylinux2_28 cached RECORD checked; not production runtime proof",
+    "live_python_dependency_identity": "NOT_READ_FROM_PROTECTED_RUNTIME; whitelist projection by 82b if needed"
+  }
+}
