@@ -1,0 +1,19 @@
+{
+  "at": "2026-12-03T04:53:34.840642+08:00",
+  "method": "GET",
+  "authorization_supplied": false,
+  "business_writes": 0,
+  "registry_mutated": false,
+  "public_projection": {
+    "path": "/api/public-projection",
+    "http_status": 502,
+    "body_sha256": "066215def9f4dee72b5a5a1e5c9ab3355b17f2295e5764a9aa0468f8b2f01384",
+    "json_parse": false
+  },
+  "event_timeline": {
+    "path": "/api/admin/execution-timeline",
+    "http_status": 502,
+    "body_sha256": "066215def9f4dee72b5a5a1e5c9ab3355b17f2295e5764a9aa0468f8b2f01384",
+    "json_parse": false
+  }
+}

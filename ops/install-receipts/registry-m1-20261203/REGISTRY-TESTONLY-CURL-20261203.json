@@ -1,0 +1,40 @@
+{
+  "at": "2026-12-03T04:53:56.699187+08:00",
+  "route": "original maintenance curl, unchanged Host and loopback target",
+  "authorization_supplied": false,
+  "method": "GET",
+  "site_writes": 0,
+  "prior_urllib_502_not_application_refusal": true,
+  "public_projection": {
+    "path": "/api/public-projection",
+    "curl_rc": 0,
+    "http_status": "200",
+    "body_sha256": "6bd68961ef9212482454ba34a0d2b37c9af7e888093d6ddf991563117759227e",
+    "top_level_fields": [
+      "boards",
+      "freshness",
+      "mode",
+      "observed_at",
+      "observed_at_semantics",
+      "observed_at_unit",
+      "production_status",
+      "schema_version",
+      "snapshot_sha256",
+      "source",
+      "valid_until"
+    ],
+    "error_code": null,
+    "dots_direction_registration_candidates": [],
+    "not_canonical_registry_readback": true
+  },
+  "event_timeline": {
+    "path": "/api/admin/execution-timeline",
+    "curl_rc": 0,
+    "http_status": "403",
+    "body_sha256": "13dffd3ed4fc9dce5f37fc02fd18db5d861a5611f27ce968a7d9c715750b37dc",
+    "top_level_fields": [
+      "error"
+    ],
+    "error_code": "ADMIN_REQUIRED"
+  }
+}
