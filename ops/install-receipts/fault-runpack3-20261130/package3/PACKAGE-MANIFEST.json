@@ -1,0 +1,52 @@
+{
+ "activation_semantics": "On install, the already-running TC service (observer interval 300 live) loads the merged runtime; the register-only intake pass may canonically register tickets/markers/refs for PRE-EXISTING durable FAILED receipts on first passes. That is designed recovery writing (no execute/claim/replay), not zero-write; no filter/queue/gate invented. Reload is \u5c0f\u7ef4-scope; this run installed/started nothing.",
+ "chain_preserved": "02aa5bce -> 170c6c3a -> 6f0ac281 -> 23315f42 -> 09fd587 (accepted; NOT rewritten) -> 6770a98",
+ "files_sha256": {
+  "scripts/fault_intake.py": "1bb9dc3dd2a715dbce504355584c55f7f5da75f3170b2c81106a276d9a2f6250",
+  "scripts/task_supervisor.py": "b94430160906565219cba11160a5d839fbc0c77f0ef8fa249ab4e92381a03849",
+  "scripts/task_supervisor_runtime.py": "bda07b0b662d5d59b91a874b50506f667557a922062bbb295d967336f8445d24",
+  "scripts/task_supervisor_runtime_entry.py": "b9af62e9122be314d2546d7bcff1bc3f37540d23cc3e4b2fd9ec956cf1bc2351"
+ },
+ "github": "ops preserved to 2ac473f7 and prior; this round appends artifacts without force-push; remote verification attempted this round",
+ "live_to_result": {
+  "scripts/fault_intake.py": {
+   "live_before": "ABSENT (confirmed)",
+   "op": "ADD (unchanged bytes since 6f0ac281)",
+   "result": "1bb9dc3dd2a715dbce504355584c55f7f5da75f3170b2c81106a276d9a2f6250"
+  },
+  "scripts/task_supervisor.py": {
+   "live_before": "4ede7b5bad86874858df42f81ab174da24aaac93bebe986d2f4b4a228a069f5f (\u5c0f\u7ef4 22:05:51 \u5b9e\u6d4b)",
+   "op": "MODIFY (additive merge: installed received-alert regions kept verbatim from their lineage commit 27af2d0 + branch renewal/registration content kept + fault marker isolation/recovery added; live bytes themselves unreachable from this sandbox so \u5c0f\u7ef4 must DRY the alert-region text against the real file at install, as planned)",
+   "result": "b94430160906565219cba11160a5d839fbc0c77f0ef8fa249ab4e92381a03849"
+  },
+  "scripts/task_supervisor_runtime.py": {
+   "live_before": "ad4805b3a5482e71ef6288107d1cc68dd11ad725cb286eadfac7c8406000bf09 (= this repo blob 27af2d0:scripts/task_supervisor_runtime.py, byte-verified)",
+   "op": "MODIFY (PROVABLY ADDITIVE: merged from the live-exact base bytes with zero removed lines; alerts_only/--alerts-only/received_alerts/observer alert outputs all preserved; fault intake recovery added)",
+   "result": "bda07b0b662d5d59b91a874b50506f667557a922062bbb295d967336f8445d24"
+  },
+  "scripts/task_supervisor_runtime_entry.py": {
+   "live_before": "a4edfd98f4acbc59b3e54f9d3a5d6fec2710878b85c78fde08f9f6f9cbafbde6",
+   "op": "NOT INSTALLED on this host (\u5c0f\u7ef4 confirmed optional); shipped for release-surface hosts only",
+   "result": "b9af62e9122be314d2546d7bcff1bc3f37540d23cc3e4b2fd9ec956cf1bc2351"
+  }
+ },
+ "package": "fault-self-healing-runpack3-6770a98.tar.gz",
+ "regressions_fixed": "runpack2 candidates would have deleted installed received-alert functionality (supervisor regions + tick alerts_only/--alerts-only/observer alert outputs); round-3 preserves them per \u5c0f\u7ef4 CHECKPOINT 22:51 and layers ONLY the fault delta",
+ "release_manifest_sha256": "51f48e428fc02fc7ecb9ed447ee58ceb6da6129863aaa60e97337a8876471185",
+ "result_commit": "6770a98e6c85f83dc19640e3c712349b3e48c890",
+ "result_tree": "9ff8b76975098b7bf80711fa8aa63cf633787193",
+ "rollback": {
+  "data": "registered tickets/markers/refs are canonical history and are RETAINED (code revert != data revert)",
+  "db": "never touched",
+  "entry": "untouched on this host",
+  "fault_intake": "delete added file",
+  "runtime": "restore ad4805b3a548\u2026 (live before)",
+  "supervisor": "restore 4ede7b5bad86\u2026 (live before)"
+ },
+ "round": 3,
+ "schema": 1,
+ "tests": {
+  "combined": "85/85 OK on merged files = received_alert_supervision 20 + fault_intake_runtime_wiring 8 + correction_observer 8 + task_supervisor_runtime 21 + fault_intake_delta 28",
+  "reused_not_rerun": "round-1 90/90 and round-2 37/37 results stand"
+ }
+}

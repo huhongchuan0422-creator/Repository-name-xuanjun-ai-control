@@ -1,0 +1,1002 @@
+From 6770a98e6c85f83dc19640e3c712349b3e48c890 Mon Sep 17 00:00:00 2001
+From: developer <developer@openclaw.local>
+Date: Mon, 30 Nov 2026 16:34:05 +0000
+Subject: [PATCH] Preserve the installed received-alert capabilities on the
+ live before-images and layer ONLY the fault isolation/recovery (runpack3
+ merge)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Live-facts correction (小维 22:49-22:50 receipt + both full diffs read): the
+installed TC files are not this branch's blobs. Live runtime bytes are
+BYTE-EXACT 27af2d09's scripts/task_supervisor_runtime.py (file sha256
+ad4805b3a5482e71ef6288107d1cc68dd11ad725cb286eadfac7c8406000bf09 verified
+against this repo's object); live supervisor (4ede7b5b...) carries the
+same-received-alert lineage on an ops base that also includes this
+branch's renewal/registration content. The round-2 candidate therefore
+regressed installed features and was correctly NOT installed; earlier
+"single-lineage" framing is withdrawn: preserving installed capability
+outranks lineage tidiness.
+
+This delta merges fault-intake with the installed feature set on the
+actual live before-images:
+
+scripts/task_supervisor.py: keeps every installed received-alert region
+(RECEIVED_ALERT_THRESHOLDS 180/300, received_alerts,
+received_alert_status, received_alert_delivery verbatim from the lineage
+commit that introduced them) and the live due_outbox RECEIVED_ALERT
+exclusion + EXISTS branches; the fault additions are strictly ADDITIVE:
+due_outbox additionally excludes 'fault-intake-pending:%' control markers
+and outbox_result gains the ticket+refs marker-close branch while the
+RECEIVED_ALERT_REQUIRES_TRUSTED_TRANSPORT_RECEIPT guard stays in place.
+
+scripts/task_supervisor_runtime.py: rebuilt on the live-exact base bytes
+(zero removed lines versus ad4805b3 - verified by diff direction check):
+tick(alerts_only=False), the +180/+300 evaluation pass, the
+received_alerts report field, the observer received_alerts attribute and
+received_alert_state/count outputs, and --alerts-only all stay installed.
+The fault layer adds only: the contained register-only intake recovery
+pass inside tick, the fault_intake_recovery report key, and the observer
+fault_intake_recovery method merged into the same status dict. No gate,
+filter, queue, thread, unit, timer, table, account or identity added.
+
+tests/test_received_alert_supervision.py: the alert-lineage regression
+suite (from 27af2d0, byte-verbatim) lands alongside so this merge can
+never silently drop the receipt-alert capability again.
+
+Verification (minimal necessary; 37/90 reused from prior accepted rounds,
+not rerun): 85/85 OK = received_alert_supervision 20 (thresholds,
+dedup/replay, ladder isolation, alerts-only tick, observer due-alerts,
+delivery seam) + fault_intake_runtime_wiring 8 + correction_observer 8 +
+task_supervisor_runtime 21 + fault_intake_delta 28, all against the
+merged files.
+
+Activation semantics disclosed honestly (owner 23:03): once the merged
+runtime is loaded by the already-running TC service (observer already at
+300), the first register-only pass scans PRE-EXISTING durable
+DEVELOPMENT_EXECUTION FAILED receipt rows and may canonically register
+fault tickets/markers/refs for old failures. That is real ledger
+writing (register-only, never an execute/replay/claim), by design of
+slice E; no filter/queue is invented to hide it and no old FAILED task
+is re-driven for a nonzero report. Install and reload remain 小维's.
+---
+ scripts/task_supervisor.py               | 264 +++++++++++++-
+ scripts/task_supervisor_runtime.py       |  90 +++--
+ tests/test_received_alert_supervision.py | 440 +++++++++++++++++++++++
+ 3 files changed, 758 insertions(+), 36 deletions(-)
+ create mode 100644 tests/test_received_alert_supervision.py
+
+diff --git a/scripts/task_supervisor.py b/scripts/task_supervisor.py
+index fbf3980..67df56a 100644
+--- a/scripts/task_supervisor.py
++++ b/scripts/task_supervisor.py
+@@ -22,6 +22,12 @@ TERMINAL = frozenset(('SUCCESS', 'FAILURE', 'CANCELLED', 'HOLD',
+ REAL_PROGRESS = frozenset(('SOURCE_COMMIT', 'TEST_RUN', 'ARTIFACT',
+                            'PHASE_EXECUTION'))
+ ACTIVE = frozenset(('RECEIVED', 'STARTED', 'RUNNING', 'HANDOFF_PENDING'))
++# Owner 2026-11-28 16:27 reaffirmed original agreement: after receipt, a
++# reminder at +180s and an intervention request to the already registered
++# optimiser/maintenance post at +300s.  Evaluation only; the original scan
++# ladder (300/600/900 with its HOLD) stays untouched and separate.
++RECEIVED_ALERT_THRESHOLDS = ((180, 'REMIND_EXISTING_RECEIVING_OWNER'),
++                             (300, 'REQUEST_REGISTERED_OPTIMISER_INTERVENTION'))
+ SUPERVISOR_APPLICATION_ID = 0x58534A31
+ SUPERVISOR_SCHEMA_VERSION = 3
+ AUTHORITY_STATES = frozenset(('NONE', 'VALID', 'REVOKING', 'REVOKED',
+@@ -2637,6 +2643,254 @@ class Supervisor(object):
+                 'business_mutation':not observe_only,
+                 'observations':observations,'dispatch_performed':False,'authority_effect':'NONE'}
+ 
++    def received_alerts(self, now=None, observe_only=False):
++        """Durable +180s reminder / +300s intervention rows for RECEIVED tasks.
++
++        This is alert evaluation only.  It never changes canonical task state,
++        deadlines, recovery_level or the original scan ladder, and never
++        claims, renews, takes over or replays.  The task/attempt/fence/epoch/
++        received_at/threshold binding is the idempotency key, so restarts and
++        repeated ticks deduplicate onto the one original outbox.  Rows are
++        delivered only through received_alert_delivery's admitted host seam.
++        """
++        now = self.clock() if now is None else now
++        if type(observe_only) is not bool or not finite(now):
++            raise ValueError('RECEIVED_ALERT_ARGS_REQUIRED')
++        self.db.execute('BEGIN' if observe_only else 'BEGIN IMMEDIATE')
++        alerts = []
++        with self.db:
++            rows = [dict(r) for r in self.db.execute(
++                "SELECT * FROM tasks WHERE state='RECEIVED' AND"
++                " received_at IS NOT NULL ORDER BY task_id")]
++            for task in rows:
++                if not finite(task['received_at']):
++                    continue
++                age = now - task['received_at']
++                for threshold, action in RECEIVED_ALERT_THRESHOLDS:
++                    if age < threshold:
++                        continue
++                    binding = {'task_id': task['task_id'],
++                        'attempt_id': task['attempt_id'],
++                        'fence': task['fence'], 'epoch': task['epoch'],
++                        'recovery_generation': task['recovery_generation'],
++                        'received_at': task['received_at'],
++                        'threshold': threshold}
++                    event_id = 'received-alert-' + hashlib.sha256(
++                        canonical(binding).encode('utf-8')).hexdigest()
++                    payload = dict(binding,
++                        action=action, overdue_seconds=age,
++                        owner=task['owner'], entry=task['entry'],
++                        started_deadline=task['started_deadline'],
++                        started_deadline_before_receipt=(task['started_deadline']
++                            is not None and task['started_deadline']
++                            <= task['received_at']),
++                        state_observed=task['state'],
++                        canonical_state_mutation=False,
++                        deadline_mutation=False, takeover_allowed=False,
++                        authority_effect='NONE', dispatch_performed=False,
++                        recipient_registration=(
++                            'TASK_OWNER_ENTRY_REGISTERED_AT_CLAIM' if
++                            threshold == 180 else
++                            'HOST_REGISTERED_BINDINGS_ONLY'),
++                        source_ref=['ledger:tasks/' + task['task_id']])
++                    prior = self.db.execute('SELECT event_id FROM events WHERE'
++                        ' task_id=? AND attempt_id=? AND event_id=?',
++                        (task['task_id'], task['attempt_id'],
++                         event_id)).fetchone()
++                    persisted = prior is None and not observe_only
++                    if persisted:
++                        self.db.execute('INSERT INTO events VALUES'
++                            ' (?,?,?,?,?,?,?,?)', (task['task_id'],
++                            task['attempt_id'], event_id, 'RECEIVED_ALERT',
++                            now, 'PHASE_EXECUTION', action, canonical(payload)))
++                        self._enqueue(task['task_id'], task['attempt_id'],
++                                      event_id, payload, now)
++                    seed = canonical({'task_id': task['task_id'],
++                        'attempt_id': task['attempt_id'],
++                        'event_id': event_id}).encode('utf-8')
++                    alerts.append(dict(payload, event_id=event_id,
++                        outbox_id=hashlib.sha256(seed).hexdigest(),
++                        duplicate=prior is not None, persisted=persisted))
++        return {'state': 'OBSERVATION_ONLY' if observe_only else
++                'ALERTS_QUEUED_PROVIDER_NOT_ADMITTED',
++                'interval': None, 'alerts': alerts,
++                'dispatch_performed': False, 'business_mutation': not observe_only,
++                'canonical_state_mutation': False, 'authority_effect': 'NONE'}
++
++    def received_alert_status(self, outbox_id):
++        row = self.db.execute('SELECT * FROM outbox WHERE outbox_id=?',
++                              (outbox_id,)).fetchone()
++        if row is None:
++            raise KeyError(outbox_id)
++        # Only the recipient's own canonical progress receipt naming this
++        # exact delivery is ACK, never SENT and never a producer-side claim.
++        task = self._task(row['task_id'])
++        ack = None
++        intent = self.db.execute("SELECT observed_at FROM events WHERE"
++            " task_id=? AND attempt_id=? AND event_id=?"
++            " AND kind='RECEIVED_ALERT_INTENT'", (row['task_id'],
++            row['attempt_id'], 'received-alert-intent-' + outbox_id)).fetchone()
++        if (intent is not None and task['attempt_id'] == row['attempt_id']
++                and row['delivered_at'] is not None):
++            for e in self.db.execute("SELECT event_id,evidence_kind,"
++                "evidence_ref,observed_at,payload_json FROM events WHERE"
++                " task_id=? AND attempt_id=? AND kind='PROGRESS'",
++                (row['task_id'], row['attempt_id'])):
++                payload = json.loads(e['payload_json'])
++                if (payload.get('alert_ack_outbox_id') == outbox_id
++                        and e['observed_at'] >= intent['observed_at']
++                        and e['evidence_kind'] in REAL_PROGRESS
++                        and e['evidence_ref'] not in ('', UNKNOWN)):
++                    ack = {'event_id': e['event_id'],
++                           'source_ref': e['evidence_ref']}
++        return {'outbox_id': outbox_id, 'task_id': row['task_id'],
++            'attempt_id': row['attempt_id'],
++            'state': ('ACK_OBSERVED' if ack else ('SENT_ACK_PENDING' if
++                row['delivered_at'] is not None else
++                ('HOLD_DELIVERY_UNKNOWN_NO_RETRY' if row['attempts'] or
++                 row['dead_lettered_at'] is not None or intent is not None
++                 else 'NOT_DISPATCHED'))),
++            'ack': ack, 'attempts': row['attempts'],
++            'canonical_state': task['state']}
++
++    def received_alert_delivery(self, outbox_id, host_adapter=None):
++        """Opt-in original-outbox host seam; no adapter is installed by default.
++
++        admit(packet) is a LOCAL host authorization check against the host's
++        already registered recipient for this task project, never model input.
++        request_alert(packet) must use the host's already admitted official
++        message or agent-execution exit with outbox_id as its idempotency key.
++        It may only request attention, never run code, grant authority or
++        replace Writer.  An uncertain call is permanently non-retriable here;
++        the durable intent row forces lookup reconciliation instead.
++        """
++        if host_adapter is None:
++            return {'state': 'HOLD_PROVIDER_NOT_ADMITTED',
++                'dispatch_performed': False,
++                'interface': {
++                    'methods': ['admit', 'request_alert'],
++                    'admit': 'admit(packet)->{approved:True,'
++                        'packet_sha256:<sha256 of canonical(packet)>,'
++                        'source_ref:<host admission evidence, 1..1024 chars>}',
++                    'request_alert': 'request_alert(packet)->{state:"SENT",'
++                        'outbox_id:<same>,source_ref:<official exit receipt>}',
++                    'packet_fields': ['action', 'attempt_id', 'entry', 'epoch',
++                        'event_id', 'fence', 'owner', 'outbox_id',
++                        'received_at', 'run_id', 'scope_digest',
++                        'session_id', 'source_ref', 'task_id',
++                        'threshold_seconds'],
++                    'channel': 'host official message/agent-execution exit '
++                        'bound to the registered recipient; never shell/CLI/RPC '
++                        'from the supervisor, never a producer-written ACK',
++                    'unknown_effect': 'intent row makes the outbox permanently '
++                        'non-retriable here; reconcile via received_alert_status'
++                        ' and the host transport lookup'}}
++        self.db.execute('BEGIN IMMEDIATE')
++        with self.db:
++            row = self.db.execute('SELECT * FROM outbox WHERE outbox_id=?',
++                                  (outbox_id,)).fetchone()
++            if row is None:
++                raise KeyError(outbox_id)
++            intent = self.db.execute("SELECT 1 FROM events WHERE task_id=?"
++                " AND attempt_id=? AND event_id=?"
++                " AND kind='RECEIVED_ALERT_INTENT'", (row['task_id'],
++                row['attempt_id'],
++                'received-alert-intent-' + outbox_id)).fetchone()
++            if (intent is not None or row['attempts']
++                    or row['delivered_at'] is not None
++                    or row['dead_lettered_at'] is not None):
++                return dict(self.received_alert_status(outbox_id),
++                            dispatch_performed=False)
++            task = self._task(row['task_id'])
++            event = self.db.execute('SELECT kind FROM events WHERE task_id=?'
++                ' AND attempt_id=? AND event_id=?', (row['task_id'],
++                row['attempt_id'], row['event_id'])).fetchone()
++            payload = json.loads(row['payload_json'])
++            if (not event or event['kind'] != 'RECEIVED_ALERT'
++                    or payload.get('action') not in
++                    ('REMIND_EXISTING_RECEIVING_OWNER',
++                     'REQUEST_REGISTERED_OPTIMISER_INTERVENTION')):
++                raise ValueError('HOLD_CURRENT_RECEIVED_ALERT_ROW_REQUIRED')
++            now = self.clock()
++            if not finite(now):
++                raise ValueError('FINITE_TIME_REQUIRED')
++            if (task['attempt_id'] != row['attempt_id']
++                    or task['state'] != 'RECEIVED'):
++                # The canonical attempt advanced or left RECEIVED; that is an
++                # observation, never a time rewrite or takeover.
++                self.db.execute("UPDATE outbox SET dead_lettered_at=?,"
++                    "last_error='RECEIVED_ALERT_OBSOLETE_CANONICAL_ADVANCED'"
++                    " WHERE outbox_id=?", (now, outbox_id))
++                return {'state': 'ALERT_OBSOLETE_CANONICAL_ADVANCED',
++                    'dispatch_performed': False,
++                    'canonical_state': task['state']}
++            if (task['last_trusted_time'] is not None
++                    and now < task['last_trusted_time']):
++                raise ValueError('CLOCK_ROLLBACK_HOLD')
++            packet = {'outbox_id': outbox_id, 'task_id': task['task_id'],
++                'attempt_id': task['attempt_id'], 'event_id': row['event_id'],
++                'action': payload['action'],
++                'threshold_seconds': payload['threshold'],
++                'owner': task['owner'], 'entry': task['entry'],
++                'run_id': task['run_id'], 'session_id': task['session_id'],
++                'received_at': payload['received_at'], 'fence': task['fence'],
++                'epoch': task['epoch'],
++                'scope_digest': task['resource_scope_digest'],
++                'source_ref': 'ledger:events/' + row['event_id']}
++            expected = hashlib.sha256(canonical(packet).encode('utf-8')).hexdigest()
++            admitted = host_adapter.admit(dict(packet))
++            if (not isinstance(admitted, dict) or admitted.get('approved')
++                    is not True or admitted.get('packet_sha256') != expected
++                    or not isinstance(admitted.get('source_ref'), str)
++                    or admitted['source_ref'] in ('', UNKNOWN)
++                    or len(admitted['source_ref']) > 1024):
++                raise ValueError('HOLD_HOST_PROVIDER_ADMISSION_REQUIRED')
++            if self._task(row['task_id']) != task:
++                raise ValueError('HOLD_HOST_ADMISSION_SNAPSHOT_CHANGED')
++            dispatch_at = self.clock()
++            if not finite(dispatch_at) or dispatch_at < now:
++                raise ValueError('CLOCK_ROLLBACK_HOLD')
++            # Durable intent BEFORE the external seam: crash => UNKNOWN, not
++            # retry.  The tasks row is never written here.
++            self.db.execute('INSERT INTO events VALUES (?,?,?,?,?,?,?,?)',
++                (task['task_id'], task['attempt_id'],
++                 'received-alert-intent-' + outbox_id,
++                 'RECEIVED_ALERT_INTENT', dispatch_at, 'PHASE_EXECUTION',
++                 admitted['source_ref'], canonical({'outbox_id': outbox_id,
++                 'packet_sha256': expected, 'state': 'DISPATCHING_NO_RETRY'})))
++            self.db.execute("UPDATE outbox SET attempts=attempts+1,"
++                "last_error='RECEIVED_ALERT_DISPATCHING_NO_RETRY'"
++                " WHERE outbox_id=?", (outbox_id,))
++        try:
++            receipt = host_adapter.request_alert(dict(packet))
++            sent = (isinstance(receipt, dict) and receipt.get('state') == 'SENT'
++                and receipt.get('outbox_id') == outbox_id
++                and isinstance(receipt.get('source_ref'), str)
++                and receipt['source_ref'] not in ('', UNKNOWN)
++                and len(receipt['source_ref']) <= 1024)
++        except Exception:
++            sent = False
++            receipt = None
++        self.db.execute('BEGIN IMMEDIATE')
++        with self.db:
++            self.db.execute('UPDATE outbox SET delivered_at=?,last_error=?'
++                ' WHERE outbox_id=?',
++                (self.clock() if sent else None,
++                 'RECEIVED_ALERT_SENT_ACK_PENDING' if sent else
++                 'RECEIVED_ALERT_UNKNOWN_NO_RETRY', outbox_id))
++            if sent:
++                eid = 'received-alert-delivery-' + hashlib.sha256(
++                    outbox_id.encode('utf-8')).hexdigest()
++                self.db.execute('INSERT OR IGNORE INTO events VALUES'
++                    ' (?,?,?,?,?,?,?,?)', (packet['task_id'],
++                    packet['attempt_id'], eid, 'RECEIVED_ALERT_DELIVERY',
++                    self.clock(), 'PHASE_EXECUTION', receipt['source_ref'],
++                    canonical({'outbox_id': outbox_id,
++                    'admission_source_ref': admitted['source_ref'],
++                    'state': 'SENT_NOT_ACK'})))
++        return dict(self.received_alert_status(outbox_id),
++                    dispatch_performed=True)
++
+     def supervisor_heartbeat(self, instance_id, process_ref, evidence_ref,
+                              now=None):
+         now = self.clock() if now is None else now
+@@ -2683,10 +2937,11 @@ class Supervisor(object):
+             AND next_attempt_at<=? AND last_error NOT LIKE 'CORRECTION_%'
+             AND last_error NOT LIKE 'HANDOFF_ALERT_%'
+             AND event_id NOT LIKE 'fault-intake-pending:%'
++            AND last_error NOT LIKE 'RECEIVED_ALERT_%'
+             AND NOT EXISTS (SELECT 1 FROM events e WHERE e.task_id=outbox.task_id
+               AND e.attempt_id=outbox.attempt_id AND ((e.event_id=outbox.event_id
+               AND e.kind='SUPERVISION_ACTION' AND e.evidence_ref='HANDOFF_CONTEXT_INCOMPLETE') OR (e.event_id=outbox.event_id
+-              AND e.kind='CORRECTION_PROPOSAL') OR (e.event_id='correction-intent-'||outbox.outbox_id AND e.kind='CORRECTION_INTENT') OR (e.event_id='handoff-alert-intent:'||outbox.outbox_id AND e.kind='HANDOFF_ALERT_INTENT')))
++              AND e.kind='CORRECTION_PROPOSAL') OR (e.event_id=outbox.event_id AND e.kind='RECEIVED_ALERT') OR (e.event_id='correction-intent-'||outbox.outbox_id AND e.kind='CORRECTION_INTENT') OR (e.event_id='received-alert-intent-'||outbox.outbox_id AND e.kind='RECEIVED_ALERT_INTENT') OR (e.event_id='handoff-alert-intent:'||outbox.outbox_id AND e.kind='HANDOFF_ALERT_INTENT')))
+           ORDER BY next_attempt_at,outbox_id LIMIT ?''', (now, limit))]
+ 
+     def outbox_result(self, outbox_id, delivered, now=None, error=''):
+@@ -2703,6 +2958,13 @@ class Supervisor(object):
+             handoff=self.db.execute("SELECT 1 FROM events WHERE task_id=? AND attempt_id=? AND event_id=? AND kind='SUPERVISION_ACTION' AND evidence_ref='HANDOFF_CONTEXT_INCOMPLETE'",(row['task_id'],row['attempt_id'],row['event_id'])).fetchone()
+             if handoff is not None:
+                 raise ValueError('HANDOFF_ALERT_REQUIRES_TRUSTED_TRANSPORT_RECEIPT')
++
++            # A received-alert row may only complete through the original
++            # trusted-receipt path in received_alert_delivery, never by a
++            # generic provider asserting SENT.
++            alert=self.db.execute("SELECT 1 FROM events WHERE task_id=? AND attempt_id=? AND ((event_id=? AND kind='RECEIVED_ALERT') OR (event_id=? AND kind='RECEIVED_ALERT_INTENT')) LIMIT 1",(row['task_id'],row['attempt_id'],row['event_id'],'received-alert-intent-'+outbox_id)).fetchone()
++            if alert is not None:
++                raise ValueError('RECEIVED_ALERT_REQUIRES_TRUSTED_TRANSPORT_RECEIPT')
+             protected=self.db.execute('''SELECT 1 FROM events WHERE task_id=? AND attempt_id=?
+               AND ((event_id=? AND kind='CORRECTION_PROPOSAL') OR (event_id=? AND kind='CORRECTION_INTENT')
+                    OR (event_id=? AND kind='HANDOFF_ALERT_INTENT')) LIMIT 1''',
+diff --git a/scripts/task_supervisor_runtime.py b/scripts/task_supervisor_runtime.py
+index 690feb8..a6169a7 100644
+--- a/scripts/task_supervisor_runtime.py
++++ b/scripts/task_supervisor_runtime.py
+@@ -135,9 +135,12 @@ def publish(path, value):
+             os.unlink(temporary)
+ 
+ 
+-def tick(path, identity, snapshot, now=None, correction_interval=300):
++def tick(path, identity, snapshot, now=None, correction_interval=300,
++         alerts_only=False):
+     if type(correction_interval) is not int or correction_interval not in (180,300):
+         raise ValueError('CORRECTION_INTERVAL_180_OR_300_REQUIRED')
++    if type(alerts_only) is not bool:
++        raise ValueError('ALERTS_ONLY_FLAG_REQUIRED')
+     if snapshot != path + '.supervisor.json':
+         raise ValueError('HOLD_FIXED_SNAPSHOT_REQUIRED')
+     lock = acquire_lock(path + '.supervisor.lock')
+@@ -152,8 +155,17 @@ def tick(path, identity, snapshot, now=None, correction_interval=300):
+         supervisor.db = db
+         _validate_open_file(path, ledger_fd, identity)
+         now = time.time() if now is None else now
+-        actions = supervisor.scan(now=now)
+-        corrections = supervisor.correction_rules(now=now, interval=correction_interval)
++        # The owner-agreed receipt alert is evaluated first and separately so
++        # the old scan ladder can neither suppress it nor be reached through
++        # it.  With alerts_only, the backlog-safe single evaluation performs
++        # no scan state transition at all.
++        alerts = supervisor.received_alerts(now=now)
++        if alerts_only:
++            actions = []
++            corrections = {'state': 'SKIPPED_ALERTS_ONLY', 'observations': []}
++        else:
++            actions = supervisor.scan(now=now)
++            corrections = supervisor.correction_rules(now=now, interval=correction_interval)
+         source_hashes = {}
+         sources = {
+             'task_supervisor.py': supervisor_module.__file__,
+@@ -167,15 +179,14 @@ def tick(path, identity, snapshot, now=None, correction_interval=300):
+         supervisor.supervisor_heartbeat(
+             'mechanical-tick', 'pid:%d' % os.getpid(),
+             source_hashes['task_supervisor_runtime.py'], now=now)
+-        # Review round-2 (20261130): the mechanical tick is the original
+-        # supervision entry, so it consumes durable FAULT_INTAKE_PENDING
+-        # markers itself — a crash no longer waits for a manual helper
+-        # call. The recovery path is register-only by construction
+-        # (fault_intake.reconcile_intake_pending never executes, re-drives,
+-        # replays or mutates the origin task, and opens no claim); it is
+-        # contained here so an intake failure can never change this tick's
+-        # supervision result, and the module digest is bound into the
+-        # report so the recovery provenance names the exact code that ran.
++        # Fault self-healing V1 delivery wiring (20261130 runpack3): the
++        # mechanical tick consumes durable FAULT_INTAKE_PENDING markers and
++        # closes the durable-receipt-without-ticket gap through the
++        # UNCHANGED register-only fault_intake routes (never an execute,
++        # re-drive, replay, claim or origin mutation). Contained: an intake
++        # failure can never change this tick's supervision result, and the
++        # module digest is bound into the report so the recovery
++        # provenance names the exact code that ran.
+         intake_recovery = {'state': 'INTAKE_MODULE_UNAVAILABLE',
+                            'reconciled': 0, 'receipt_reconciled': 0,
+                            'source_sha256': None}
+@@ -183,9 +194,6 @@ def tick(path, identity, snapshot, now=None, correction_interval=300):
+             import fault_intake
+             recovered = fault_intake.reconcile_intake_pending(supervisor,
+                                                               now=now)
+-            # Review round-3 (slice E): the same mechanical pass also closes
+-            # the durable-FAILED-receipt -> first-intake gap from the read-
+-            # only receipt facts (register-only, zero execute/claim).
+             receipts = fault_intake.reconcile_native_receipts(supervisor,
+                                                               now=now)
+             intake_recovery = {'state': 'REGISTER_ONLY_NO_EXECUTION',
+@@ -213,13 +221,16 @@ def tick(path, identity, snapshot, now=None, correction_interval=300):
+             supervisor.db.rollback()
+             raise
+         _validate_open_file(path, ledger_fd, identity)
+-        report = {'schema': 1, 'state': 'SCAN_COMPLETED_PROVIDER_NOT_ADMITTED',
++        report = {'schema': 1, 'state':
++                  ('ALERTS_ONLY_EVALUATED_PROVIDER_NOT_ADMITTED' if alerts_only
++                   else 'SCAN_COMPLETED_PROVIDER_NOT_ADMITTED'),
+                   'observed_at': now, 'runtime_sha256':
+                   source_hashes['task_supervisor_runtime.py'],
+                   'source_sha256': source_hashes,
+                   'ledger_identity': _identity(info), 'tasks': tasks,
+                   'actions': actions, 'pending_outbox': pending,
+                   'correction_rules': corrections,
++                  'received_alerts': alerts,
+                   'fault_intake_recovery': intake_recovery,
+                   'provider': 'CAPABILITY_UNAVAILABLE',
+                   'dispatch_performed': False, 'authority_effect': 'NONE',
+@@ -237,21 +248,17 @@ def tick(path, identity, snapshot, now=None, correction_interval=300):
+ class CorrectionObserver:
+     """Existing HTTP server loop hook; no extra thread/service.
+ 
+-    The correction observation itself stays byte-for-byte read-only. The
+-    only write introduced here is the delivery-wiring pass
+-    (fault_intake_recovery): it consumes durable FAULT_INTAKE_PENDING
+-    markers and durable-receipt-without-ticket gaps through the UNCHANGED
+-    register-only fault_intake routes, is fully contained (an intake
+-    failure never changes the observation result), never dispatches,
+-    executes, replays or claims, and opens no second ledger, unit, timer,
+-    queue or cron entry. On live hosts without the supervision
+-    service/timer this in-process loop hook is the existing supervision
+-    entry the fault chain rides on (installer activates it with the
+-    already-shipped --correction-observer-interval flag)."""
++    The correction and received-alert observations stay read-only, exactly
++    as installed. The only new write surface is the additive fault-intake
++    delivery path (fault_intake_recovery below): register-only consumption
++    of durable FAULT_INTAKE_PENDING markers and durable-receipt gaps via
++    the UNCHANGED fault_intake routes, contained so an intake failure
++    never changes the observation result, never dispatch/execute/replay/
++    claim, and opens no second ledger, unit, timer, queue or cron."""
+     def __init__(self,path,interval=300,clock=None):
+         if type(interval) is not int or interval not in (180,300):raise ValueError('CORRECTION_INTERVAL_180_OR_300_REQUIRED')
+         self.path=os.path.realpath(path);self.interval=interval;self.clock=clock or time.monotonic
+-        self.next_check=0;self.last_report=None
++        self.next_check=0;self.last_report=None;self.received_alerts=None
+         self.status={'state':'WAITING_FIRST_OBSERVATION','interval':interval,'dispatch_performed':False,'business_mutation':False}
+     def tick(self):
+         now=self.clock()
+@@ -268,8 +275,20 @@ class CorrectionObserver:
+             s=Supervisor.__new__(Supervisor);s.db=db;s.path=self.path;s.clock=time.time
+             report=s.correction_rules(now=time.time(),interval=self.interval,observe_only=True)
+             self.last_report=report
++            # The original agreed alert thresholds are evaluated read-only on
++            # the same existing loop hook; no dispatch and no ledger write.
++            alert_state='HOLD_OBSERVATION_FAILED';alert_count=0
++            try:
++                alert_deadline=time.monotonic()+0.1
++                db.set_progress_handler(lambda:1 if time.monotonic()>alert_deadline else 0,500)
++                alerts=s.received_alerts(now=time.time(),observe_only=True)
++                self.received_alerts=alerts
++                alert_state='OBSERVATION_ONLY';alert_count=len(alerts['alerts'])
++            except Exception:
++                self.received_alerts=None
+             self.status={'state':'OBSERVATION_ONLY','interval':self.interval,'observed_at':time.time(),
+                 'task_count':len(report['observations']),'finding_count':sum(len(x['findings']) for x in report['observations']),
++                'received_alert_state':alert_state,'received_alert_count':alert_count,
+                 'dispatch_performed':False,'business_mutation':False}
+         except Exception:
+             self.last_report=None
+@@ -280,10 +299,11 @@ class CorrectionObserver:
+ 
+     def fault_intake_recovery(self):
+         """Register-only fault-intake consumption on the existing cadence
+-        (delivery wiring, 20261130 runpack-2). Same durable facts and the
++        (delivery wiring, 20261130 runpack3). Same durable facts and the
+         same original routes the mechanical tick uses; this method only
+-        makes the live service loop reach them when no supervision
+-        timer/unit is installed. Returns a report, raises nothing."""
++        makes the LIVE service loop reach them (the installed host runs
++        this observer at interval 300 already). Returns a report, raises
++        nothing; never creates or admits a second ledger."""
+         if not os.path.isfile(self.path):
+             return {'state': 'HOLD_EXISTING_DB_REQUIRED',
+                     'ledger_created': False}
+@@ -302,9 +322,6 @@ class CorrectionObserver:
+                     != SUPERVISOR_APPLICATION_ID
+                     or db.execute('PRAGMA user_version').fetchone()[0]
+                        != SUPERVISOR_SCHEMA_VERSION):
+-                # Wrong or unmigrated database: never touched, never
+-                # created. Identical admission fact the standalone tick
+-                # enforces before any supervision write.
+                 return {'state': 'HOLD_CANONICAL_SCHEMA_MAPPING_REQUIRED'}
+             s = Supervisor.__new__(Supervisor)
+             s.path = self.path
+@@ -332,6 +349,7 @@ def main():
+     parser.add_argument('--release-manifest-sha256', required=True)
+     parser.add_argument('--verify-only', action='store_true')
+     parser.add_argument('--correction-interval', type=int, choices=(180,300), default=300)
++    parser.add_argument('--alerts-only', action='store_true')
+     args = parser.parse_args()
+     if os.geteuid() == 0:
+         raise SystemExit('HOLD_NONROOT_SUPERVISOR_REQUIRED')
+@@ -342,7 +360,9 @@ def main():
+                       'authority_effect': 'NONE'}
+         else:
+             result = tick(args.ledger, args.ledger_identity,
+-                          args.ledger + '.supervisor.json', correction_interval=args.correction_interval)
++                          args.ledger + '.supervisor.json',
++                          correction_interval=args.correction_interval,
++                          alerts_only=args.alerts_only)
+         print(json.dumps(result, sort_keys=True, allow_nan=False))
+     except Exception as error:
+         code = str(error)
+diff --git a/tests/test_received_alert_supervision.py b/tests/test_received_alert_supervision.py
+new file mode 100644
+index 0000000..36c8452
+--- /dev/null
++++ b/tests/test_received_alert_supervision.py
+@@ -0,0 +1,440 @@
++"""Direct tests for the owner-agreed +180s/+300s RECEIVED alert delta.
++
++Only the two supervised modules and their existing events/outbox seams are
++exercised; fixtures are synthetic and never claim a live recovery happened.
++"""
++import hashlib
++import json
++import os
++import sqlite3
++import sys
++import tempfile
++import time
++import unittest
++
++sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
++from task_supervisor import Supervisor, canonical
++
++
++class AlertFixture(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.now = 1000.0
++        self.s = Supervisor(os.path.join(self.tmp.name, 'ledger'),
++                            clock=lambda: self.now)
++        self.s.register(dict(task_id='task', parent_task_id='p',
++            stage='development', owner='developer', entry='WORK',
++            checkpoint_sha256='a'*64, spec_sha256='b'*64,
++            next_action='implement', dependencies=[],
++            completion_conditions=['original-tests'], progress_deadline=100000,
++            receipt_deadline=100000, started_deadline=100000,
++            terminal_deadline=100000, handoff_deadline=100000), now=self.now)
++        self.s.claim('task', 'attempt-1', 'developer', 'WORK', 'run', 'session',
++                     'lease', 1, 1, now=self.now)
++
++    def tearDown(self):
++        self.s.close()
++        self.tmp.cleanup()
++
++    def task_row(self):
++        row = self.s._task('task')
++        return dict(row)
++
++    def kinds(self):
++        return [r['kind'] for r in self.s.db.execute(
++            'SELECT kind FROM events ORDER BY rowid')]
++
++    def outbox_for(self, event_id):
++        return self.s.db.execute('SELECT outbox_id FROM outbox WHERE event_id=?',
++                                 (event_id,)).fetchone()['outbox_id']
++
++
++class ReceivedAlertTests(AlertFixture):
++    def test_179_none_180_reminder_only(self):
++        before = self.task_row()
++        self.assertEqual([], self.s.received_alerts(now=1179.999)['alerts'])
++        value = self.s.received_alerts(now=1180.0)
++        self.assertEqual(1, len(value['alerts']))
++        alert = value['alerts'][0]
++        self.assertEqual('REMIND_EXISTING_RECEIVING_OWNER', alert['action'])
++        self.assertEqual(180, alert['threshold'])
++        self.assertFalse(alert['dispatch_performed'])
++        self.assertEqual(['RECEIVED_ALERT'], self.kinds())
++        self.assertEqual(1, self.s.db.execute(
++            'SELECT count(*) FROM outbox').fetchone()[0])
++        self.assertEqual([], self.s.due_outbox(now=self.now))
++        self.assertEqual(before, self.task_row())
++
++    def test_299_reminder_only_300_adds_intervention(self):
++        self.assertEqual(1, len(self.s.received_alerts(now=1299.999)['alerts']))
++        value = self.s.received_alerts(now=1300.0)
++        self.assertEqual(2, len(value['alerts']))
++        second = value['alerts'][1]
++        self.assertEqual('REQUEST_REGISTERED_OPTIMISER_INTERVENTION',
++                         second['action'])
++        self.assertEqual(300, second['threshold'])
++        self.assertEqual('HOST_REGISTERED_BINDINGS_ONLY',
++                         second['recipient_registration'])
++        self.assertEqual(2, self.s.db.execute(
++            'SELECT count(*) FROM outbox').fetchone()[0])
++
++    def test_restart_replay_is_deduplicated(self):
++        first = self.s.received_alerts(now=1300.0)['alerts']
++        self.assertTrue(all(x['persisted'] for x in first))
++        self.now = 1301.0
++        again = self.s.received_alerts()['alerts']
++        self.assertEqual([x['event_id'] for x in first],
++                         [x['event_id'] for x in again])
++        self.assertTrue(all(x['duplicate'] and not x['persisted']
++                            for x in again))
++        self.assertEqual(2, self.s.db.execute(
++            'SELECT count(*) FROM events').fetchone()[0])
++        self.assertEqual(2, self.s.db.execute(
++            'SELECT count(*) FROM outbox').fetchone()[0])
++
++    def test_long_stuck_received_keeps_state_deadline_and_authority(self):
++        before = self.task_row()
++        # Mirror the live backlog fact pattern honestly: a stored
++        # started_deadline earlier than received_at must be reported, never
++        # rewritten or hidden by the alert pass.
++        self.s.db.execute('UPDATE tasks SET started_deadline=? WHERE'
++                          ' task_id=?', (900.0, 'task'))
++        self.s.db.commit()
++        stale = self.task_row()
++        self.now = 1000.0 + 16*3600 + 41*60
++        value = self.s.received_alerts()
++        self.assertEqual(2, len(value['alerts']))
++        for alert in value['alerts']:
++            self.assertTrue(alert['started_deadline_before_receipt'])
++            self.assertEqual(900.0, alert['started_deadline'])
++            self.assertEqual('RECEIVED', alert['state_observed'])
++            self.assertFalse(alert['canonical_state_mutation'])
++            self.assertFalse(alert['deadline_mutation'])
++            self.assertFalse(alert['takeover_allowed'])
++        after = self.task_row()
++        self.assertEqual(stale, after)
++        self.assertEqual('RECEIVED', after['state'])
++        self.assertEqual(0, after['recovery_level'])
++        self.assertEqual('NONE', after['authority_state'])
++
++    def test_alerts_are_separate_from_the_old_scan_ladder(self):
++        self.s.received_alerts(now=1300.0)
++        self.assertNotIn('SUPERVISION_ACTION', self.kinds())
++        self.assertEqual([], [a for a in self.s.scan(now=1301.0)
++                              if a['action'] == 'VISIBLE_HOLD_OR_CONTROLLED_REASSIGN'])
++        self.s.scan(now=2000.0)  # original >900 ladder keeps its own behavior
++        self.assertEqual('HOLD', self.task_row()['state'])
++        # Alert rows are unaffected by that older, separate decision.
++        self.assertEqual(2, self.s.db.execute(
++            "SELECT count(*) FROM events WHERE kind='RECEIVED_ALERT'"
++        ).fetchone()[0])
++
++    def test_started_task_gets_no_new_received_alerts(self):
++        self.s.record('task', 'attempt-1', 'started', 'STARTED', 1100.0)
++        self.assertEqual([], self.s.received_alerts(now=1600.0)['alerts'])
++
++    def test_reclaim_rebinds_alerts_to_the_current_attempt_only(self):
++        self.s.received_alerts(now=1300.0)
++        old = {x['event_id'] for x in self.s.received_alerts(now=1300.0)['alerts']}
++        self.now = 1400.0
++        self.s.record('task', 'attempt-1', 'ho', 'HANDOFF_REQUESTED', 1400.0)
++        task = self.task_row()
++        self.now = 1401.0
++        self.s.record('task', 'attempt-1', 'ack', 'HANDOFF_ACKNOWLEDGED',
++                      1401.0, evidence_kind='PHASE_EXECUTION',
++                      evidence_ref='host:ack-proof',
++                      payload={'receiver_accepted': True,
++                               'old_writer_stopped': True,
++                               'old_fence_invalidated': True,
++                               'effects_reconciled': True,
++                               'new_owner': 'developer2', 'new_entry': 'WORK',
++                               'lease_id': task['lease_id'],
++                               'fence': task['fence'], 'epoch': task['epoch']})
++        self.now = 2000.0
++        self.s.claim('task', 'attempt-2', 'developer2', 'WORK', 'run2',
++                     'session2', 'lease2', 2, 2, now=self.now)
++        fresh = self.s.received_alerts(now=2300.0)['alerts']
++        self.assertEqual(2, len(fresh))
++        self.assertTrue(all(x['attempt_id'] == 'attempt-2' and
++                            x['event_id'] not in old for x in fresh))
++        self.assertEqual(4, self.s.db.execute(
++            "SELECT count(*) FROM events WHERE kind='RECEIVED_ALERT'"
++        ).fetchone()[0])
++
++
++class Adapter(object):
++    def __init__(self, state='SENT', admit_ok=True, outbox_ok=True):
++        self.state = state
++        self.admit_ok = admit_ok
++        self.outbox_ok = outbox_ok
++        self.packets = []
++        self.admits = 0
++        self.requests = 0
++
++    def admit(self, packet):
++        self.admits += 1
++        self.packets.append(dict(packet))
++        if not self.admit_ok:
++            return {'approved': True, 'packet_sha256': '0'*64,
++                    'source_ref': 'fixture:wrong-admission'}
++        return {'approved': True,
++                'packet_sha256': hashlib.sha256(
++                    canonical(packet).encode('utf-8')).hexdigest(),
++                'source_ref': 'fixture:host-admission'}
++
++    def request_alert(self, packet):
++        self.requests += 1
++        return {'state': self.state,
++                'outbox_id': packet['outbox_id'] if self.outbox_ok
++                else 'other',
++                'source_ref': 'fixture:official-exit'}
++
++
++class ReceivedAlertDeliveryTests(AlertFixture):
++    def prepare(self):
++        self.s.received_alerts(now=1300.0)
++        alerts = self.s.received_alerts(now=1300.0)['alerts']
++        self.remind = alerts[0]
++        self.intervene = alerts[1]
++
++    def test_missing_adapter_publishes_exact_interface(self):
++        self.prepare()
++        oid = self.remind['outbox_id']
++        value = self.s.received_alert_delivery(oid)
++        self.assertEqual('HOLD_PROVIDER_NOT_ADMITTED', value['state'])
++        self.assertFalse(value['dispatch_performed'])
++        self.assertEqual(['admit', 'request_alert'],
++                         value['interface']['methods'])
++        self.assertIn('threshold_seconds', value['interface']['packet_fields'])
++        self.assertEqual(0, self.s.db.execute('SELECT count(*) FROM events '
++            "WHERE kind='RECEIVED_ALERT_INTENT'").fetchone()[0])
++
++    def test_admission_must_bind_the_exact_packet(self):
++        self.prepare()
++        with self.assertRaises(ValueError) as caught:
++            self.s.received_alert_delivery(self.remind['outbox_id'],
++                                           Adapter(admit_ok=False))
++        self.assertEqual('HOLD_HOST_PROVIDER_ADMISSION_REQUIRED',
++                         str(caught.exception))
++        self.assertEqual(0, self.s.db.execute('SELECT count(*) FROM events '
++            "WHERE kind='RECEIVED_ALERT_INTENT'").fetchone()[0])
++        self.assertEqual(0, self.s.db.execute('SELECT attempts FROM outbox '
++            'WHERE outbox_id=?', (self.remind['outbox_id'],)).fetchone()[0])
++
++    def test_packet_binds_sender_receiver_task_and_fence_identity(self):
++        self.prepare()
++        adapter = Adapter()
++        self.s.received_alert_delivery(self.intervene['outbox_id'], adapter)
++        packet = adapter.packets[0]
++        task = self.task_row()
++        self.assertEqual('developer', packet['owner'])
++        self.assertEqual('WORK', packet['entry'])
++        self.assertEqual('task', packet['task_id'])
++        self.assertEqual('attempt-1', packet['attempt_id'])
++        self.assertEqual(1, packet['fence'])
++        self.assertEqual(1, packet['epoch'])
++        self.assertEqual(1000.0, packet['received_at'])
++        self.assertEqual(300, packet['threshold_seconds'])
++        self.assertEqual('REQUEST_REGISTERED_OPTIMISER_INTERVENTION',
++                         packet['action'])
++        self.assertEqual('ledger:events/' + self.intervene['event_id'],
++                         packet['source_ref'])
++        self.assertEqual(task['resource_scope_digest'], packet['scope_digest'])
++
++    def test_generic_provider_cannot_mark_sent_and_due_stays_closed(self):
++        self.prepare()
++        oid = self.remind['outbox_id']
++        self.assertEqual([], self.s.due_outbox(now=1301.0))
++        with self.assertRaises(ValueError) as caught:
++            self.s.outbox_result(oid, True, now=1301.0)
++        self.assertEqual('RECEIVED_ALERT_REQUIRES_TRUSTED_TRANSPORT_RECEIPT',
++                         str(caught.exception))
++
++    def test_sent_is_not_ack_then_owner_progress_receipt_acks(self):
++        self.prepare()
++        oid = self.remind['outbox_id']
++        adapter = Adapter()
++        first = self.s.received_alert_delivery(oid, adapter)
++        self.now = 1300.5
++        self.assertEqual('SENT_ACK_PENDING', first['state'])
++        self.assertTrue(first['dispatch_performed'])
++        self.assertIsNone(first['ack'])
++        # A second tick never replays the durable dispatch intent.
++        again = self.s.received_alert_delivery(oid, adapter)
++        self.assertFalse(again['dispatch_performed'])
++        self.assertEqual(1, adapter.requests)
++        # The producer's own SENT row is not an ACK; only the recipient's own
++        # canonical progress receipt naming this outbox is.
++        self.s.record('task', 'attempt-1', 'started', 'STARTED', 1301.0)
++        self.s.record('task', 'attempt-1', 'owner-progress', 'PROGRESS',
++                      1302.0, evidence_kind='TEST_RUN',
++                      evidence_ref='ci:job/7',
++                      payload={'alert_ack_outbox_id': oid})
++        self.now = 1302.0
++        status = self.s.received_alert_status(oid)
++        self.assertEqual('ACK_OBSERVED', status['state'])
++        self.assertEqual('owner-progress', status['ack']['event_id'])
++        self.assertEqual('ci:job/7', status['ack']['source_ref'])
++
++    def test_failed_or_junk_receipt_is_unknown_and_never_replayed(self):
++        self.prepare()
++        oid = self.intervene['outbox_id']
++        broken = Adapter(state='QUEUED')
++        value = self.s.received_alert_delivery(oid, broken)
++        self.assertEqual('HOLD_DELIVERY_UNKNOWN_NO_RETRY', value['state'])
++        self.assertEqual(1, value['attempts'])
++        self.assertIsNone(self.s.db.execute('SELECT delivered_at FROM outbox '
++            'WHERE outbox_id=?', (oid,)).fetchone()[0])
++        later = self.s.received_alert_delivery(oid, Adapter())
++        self.assertFalse(later['dispatch_performed'])
++        self.assertEqual('HOLD_DELIVERY_UNKNOWN_NO_RETRY', later['state'])
++        self.assertEqual(1, broken.requests)
++
++    def test_wrong_outbox_binding_in_receipt_is_not_sent(self):
++        self.prepare()
++        oid = self.remind['outbox_id']
++        value = self.s.received_alert_delivery(oid, Adapter(outbox_ok=False))
++        self.assertEqual('HOLD_DELIVERY_UNKNOWN_NO_RETRY', value['state'])
++
++    def test_stale_attempt_row_is_obsoleted_without_dispatch(self):
++        self.prepare()
++        oid = self.remind['outbox_id']
++        self.now = 1400.0
++        self.s.record('task', 'attempt-1', 'ho', 'HANDOFF_REQUESTED', 1400.0)
++        task = self.task_row()
++        self.now = 1401.0
++        self.s.record('task', 'attempt-1', 'ack', 'HANDOFF_ACKNOWLEDGED',
++                      1401.0, evidence_kind='PHASE_EXECUTION',
++                      evidence_ref='host:ack-proof',
++                      payload={'receiver_accepted': True,
++                               'old_writer_stopped': True,
++                               'old_fence_invalidated': True,
++                               'effects_reconciled': True,
++                               'new_owner': 'developer2', 'new_entry': 'WORK',
++                               'lease_id': task['lease_id'],
++                               'fence': task['fence'], 'epoch': task['epoch']})
++        before = self.task_row()
++        adapter = Adapter()
++        value = self.s.received_alert_delivery(oid, adapter)
++        self.assertEqual('ALERT_OBSOLETE_CANONICAL_ADVANCED', value['state'])
++        self.assertFalse(value['dispatch_performed'])
++        self.assertEqual(0, adapter.admits)
++        self.assertEqual(0, adapter.requests)
++        self.assertEqual(before, self.task_row())
++        self.assertEqual(0, self.s.db.execute('SELECT attempts FROM outbox '
++            'WHERE outbox_id=?', (oid,)).fetchone()[0])
++        self.assertIsNotNone(self.s.db.execute('SELECT dead_lettered_at '
++            'FROM outbox WHERE outbox_id=?', (oid,)).fetchone()[0])
++
++
++class RuntimeAlertTests(unittest.TestCase):
++    def setUp(self):
++        self.directory = tempfile.TemporaryDirectory()
++        os.chmod(self.directory.name, 0o700)
++        self.path = os.path.join(self.directory.name, 'canonical.sqlite')
++        self.now = time.time()
++        self.s = Supervisor(self.path, clock=lambda: self.now)
++        os.chmod(self.path, 0o600)
++        st = os.stat(self.path)
++        self.identity = '%d:%d' % (st.st_dev, st.st_ino)
++        self.base = time.time() - 301
++        base = self.base
++        self.s.register(dict(task_id='backlog', parent_task_id='p',
++            stage='development', owner='developer', entry='WORK',
++            checkpoint_sha256='a'*64, spec_sha256='b'*64,
++            next_action='implement', dependencies=[],
++            completion_conditions=['original-tests'],
++            progress_deadline=self.now + 100000,
++            receipt_deadline=self.now + 100000,
++            started_deadline=self.now + 100000,
++            terminal_deadline=self.now + 100000,
++            handoff_deadline=self.now + 100000), now=base)
++        self.s.claim('backlog', 'attempt-1', 'developer', 'WORK', 'run',
++                     'session', 'lease', 1, 1, now=base)
++
++    def tearDown(self):
++        self.s.close()
++        self.directory.cleanup()
++
++    def backdate(self, seconds):
++        # Synthetic fixture only: mirrors a backlog row received long ago.
++        self.s.db.execute('UPDATE tasks SET received_at=? WHERE task_id=?',
++                          (time.time() - seconds, 'backlog'))
++        self.s.db.commit()
++
++    def task_state(self):
++        return self.s.db.execute('SELECT state FROM tasks').fetchone()[0]
++
++    def test_alerts_only_tick_evaluates_backlog_without_scan_hold(self):
++        from task_supervisor_runtime import tick
++        self.backdate(60000)
++        report = tick(self.path, self.identity,
++                      self.path + '.supervisor.json', alerts_only=True)
++        self.assertEqual('ALERTS_ONLY_EVALUATED_PROVIDER_NOT_ADMITTED',
++                         report['state'])
++        self.assertEqual([], report['actions'])
++        self.assertEqual(2, len(report['pending_outbox']))
++        self.assertEqual([], self.s.due_outbox())
++        alerts = report['received_alerts']['alerts']
++        self.assertEqual(2, len(alerts))
++        self.assertEqual('ALERTS_QUEUED_PROVIDER_NOT_ADMITTED',
++                         report['received_alerts']['state'])
++        self.assertFalse(report['received_alerts']['dispatch_performed'])
++        self.assertEqual('RECEIVED', self.task_state())
++        self.assertEqual(0, self.s.db.execute("SELECT count(*) FROM events "
++            "WHERE kind='SUPERVISION_ACTION'").fetchone()[0])
++        # Restart keeps the same durable binding.
++        again = tick(self.path, self.identity,
++                     self.path + '.supervisor.json', alerts_only=True)
++        self.assertTrue(all(x['duplicate']
++                            for x in again['received_alerts']['alerts']))
++        self.assertEqual(2, self.s.db.execute("SELECT count(*) FROM events "
++            "WHERE kind='RECEIVED_ALERT'").fetchone()[0])
++
++    def test_default_tick_keeps_alert_and_scan_independent(self):
++        from task_supervisor_runtime import tick
++        report = tick(self.path, self.identity,
++                      self.path + '.supervisor.json')
++        self.assertEqual('SCAN_COMPLETED_PROVIDER_NOT_ADMITTED',
++                         report['state'])
++        self.assertEqual(2, len(report['received_alerts']['alerts']))
++        self.assertEqual(['backlog'], [a['task_id'] for a in report['actions']])
++        self.assertEqual('CHECK_RECEIPT_AND_PROGRESS',
++                         report['actions'][0]['action'])
++
++    def test_alerts_only_rejects_non_bool(self):
++        from task_supervisor_runtime import tick
++        with self.assertRaises(ValueError):
++            tick(self.path, self.identity, self.path + '.supervisor.json',
++                 alerts_only=1)
++
++    def test_observer_reports_due_alerts_without_any_write(self):
++        from task_supervisor_runtime import CorrectionObserver
++        before = self.s.db.execute('SELECT count(*) FROM events').fetchone()[0]
++        observer = CorrectionObserver(self.path, 300)
++        observer.tick()
++        self.assertEqual('OBSERVATION_ONLY', observer.status['state'])
++        self.assertEqual('OBSERVATION_ONLY',
++                         observer.status['received_alert_state'])
++        self.assertEqual(2, observer.status['received_alert_count'])
++        self.assertEqual('OBSERVATION_ONLY', observer.received_alerts['state'])
++        self.assertFalse(observer.status['dispatch_performed'])
++        self.assertFalse(observer.status['business_mutation'])
++        self.assertEqual(before, self.s.db.execute(
++            'SELECT count(*) FROM events').fetchone()[0])
++        self.assertEqual('RECEIVED', self.task_state())
++
++    def test_runtime_source_digests_cover_the_new_bytes(self):
++        from task_supervisor_runtime import tick
++        self.backdate(60000)
++        report = tick(self.path, self.identity,
++                      self.path + '.supervisor.json', alerts_only=True)
++        for name, digest in report['source_sha256'].items():
++            with open(os.path.join(os.path.dirname(os.path.abspath(
++                    __file__)), '..', 'scripts', name), 'rb') as stream:
++                self.assertEqual(digest,
++                                 hashlib.sha256(stream.read()).hexdigest())
++
++
++if __name__ == '__main__':
++    unittest.main()
+-- 
+2.39.5
+
