@@ -273,9 +273,14 @@ def main(argv=None):
             anchor, fp = load_anchor(x.anchor_public_key_file)
             with open(x.binding_file, encoding='utf-8') as stream:
                 value = json.load(stream)
-            out = (require_task_bindings(value, anchor, fp, x.task_id)
-                   if isinstance(value, dict) and set(value) == set(ROLES)
-                   else verify_caller_context(value, anchor, fp, x.task_id))
+            if isinstance(value, dict) and set(value) == set(ROLES):
+                out = require_task_bindings(value, anchor, fp, x.task_id)
+            elif isinstance(value, dict) and value.get('kind') == KIND:
+                # Read-back for this CLI's own single attest-principal output;
+                # same existing verify_principal_binding rules, dispatch only.
+                out = verify_principal_binding(value, anchor, fp, x.task_id)
+            else:
+                out = verify_caller_context(value, anchor, fp, x.task_id)
         else:
             parser.error('a command is required')
         print(canonical(out))
