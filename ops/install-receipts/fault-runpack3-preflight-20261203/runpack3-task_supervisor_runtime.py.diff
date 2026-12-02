@@ -1,0 +1,109 @@
+--- live/task_supervisor_runtime.py
++++ package3/task_supervisor_runtime.py
+@@ -179,6 +179,30 @@
+         supervisor.supervisor_heartbeat(
+             'mechanical-tick', 'pid:%d' % os.getpid(),
+             source_hashes['task_supervisor_runtime.py'], now=now)
++        # Fault self-healing V1 delivery wiring (20261130 runpack3): the
++        # mechanical tick consumes durable FAULT_INTAKE_PENDING markers and
++        # closes the durable-receipt-without-ticket gap through the
++        # UNCHANGED register-only fault_intake routes (never an execute,
++        # re-drive, replay, claim or origin mutation). Contained: an intake
++        # failure can never change this tick's supervision result, and the
++        # module digest is bound into the report so the recovery
++        # provenance names the exact code that ran.
++        intake_recovery = {'state': 'INTAKE_MODULE_UNAVAILABLE',
++                           'reconciled': 0, 'receipt_reconciled': 0,
++                           'source_sha256': None}
++        try:
++            import fault_intake
++            recovered = fault_intake.reconcile_intake_pending(supervisor,
++                                                              now=now)
++            receipts = fault_intake.reconcile_native_receipts(supervisor,
++                                                              now=now)
++            intake_recovery = {'state': 'REGISTER_ONLY_NO_EXECUTION',
++                               'reconciled': len(recovered),
++                               'receipt_reconciled': len(receipts),
++                               'source_sha256':
++                               fault_intake.fault_intake_source_sha256()}
++        except Exception as failure:
++            intake_recovery['error'] = type(failure).__name__
+         # One explicit read transaction gives tasks and outbox one DB snapshot.
+         supervisor.db.execute('BEGIN')
+         try:
+@@ -207,6 +231,7 @@
+                   'actions': actions, 'pending_outbox': pending,
+                   'correction_rules': corrections,
+                   'received_alerts': alerts,
++                  'fault_intake_recovery': intake_recovery,
+                   'provider': 'CAPABILITY_UNAVAILABLE',
+                   'dispatch_performed': False, 'authority_effect': 'NONE',
+                   'liveness': 'TICK_OBSERVED_NOT_CONTINUOUS_SERVICE_PROOF'}
+@@ -221,7 +246,15 @@
+ 
+ 
+ class CorrectionObserver:
+-    """Existing HTTP server loop hook; no extra thread/service and no DB writes."""
++    """Existing HTTP server loop hook; no extra thread/service.
++
++    The correction and received-alert observations stay read-only, exactly
++    as installed. The only new write surface is the additive fault-intake
++    delivery path (fault_intake_recovery below): register-only consumption
++    of durable FAULT_INTAKE_PENDING markers and durable-receipt gaps via
++    the UNCHANGED fault_intake routes, contained so an intake failure
++    never changes the observation result, never dispatch/execute/replay/
++    claim, and opens no second ledger, unit, timer, queue or cron."""
+     def __init__(self,path,interval=300,clock=None):
+         if type(interval) is not int or interval not in (180,300):raise ValueError('CORRECTION_INTERVAL_180_OR_300_REQUIRED')
+         self.path=os.path.realpath(path);self.interval=interval;self.clock=clock or time.monotonic
+@@ -262,6 +295,50 @@
+             self.status={'state':'HOLD_OBSERVATION_SOURCE_UNAVAILABLE','interval':self.interval,'dispatch_performed':False,'business_mutation':False}
+         finally:
+             if db is not None:db.close()
++        self.status=dict(self.status,intake_recovery=self.fault_intake_recovery())
++
++    def fault_intake_recovery(self):
++        """Register-only fault-intake consumption on the existing cadence
++        (delivery wiring, 20261130 runpack3). Same durable facts and the
++        same original routes the mechanical tick uses; this method only
++        makes the LIVE service loop reach them (the installed host runs
++        this observer at interval 300 already). Returns a report, raises
++        nothing; never creates or admits a second ledger."""
++        if not os.path.isfile(self.path):
++            return {'state': 'HOLD_EXISTING_DB_REQUIRED',
++                    'ledger_created': False}
++        try:
++            import fault_intake
++        except Exception as failure:
++            return {'state': 'INTAKE_MODULE_UNAVAILABLE',
++                    'error': type(failure).__name__}
++        db = None
++        try:
++            db = sqlite3.connect(self.path, timeout=5,
++                                 isolation_level='IMMEDIATE')
++            db.row_factory = sqlite3.Row
++            db.execute('PRAGMA foreign_keys=ON')
++            if (db.execute('PRAGMA application_id').fetchone()[0]
++                    != SUPERVISOR_APPLICATION_ID
++                    or db.execute('PRAGMA user_version').fetchone()[0]
++                       != SUPERVISOR_SCHEMA_VERSION):
++                return {'state': 'HOLD_CANONICAL_SCHEMA_MAPPING_REQUIRED'}
++            s = Supervisor.__new__(Supervisor)
++            s.path = self.path
++            s.clock = time.time
++            s.db = db
++            now = time.time()
++            recovered = fault_intake.reconcile_intake_pending(s, now=now)
++            receipts = fault_intake.reconcile_native_receipts(s, now=now)
++            return {'state': 'REGISTER_ONLY_NO_EXECUTION',
++                    'reconciled': len(recovered),
++                    'receipt_reconciled': len(receipts),
++                    'source_sha256': fault_intake.fault_intake_source_sha256()}
++        except Exception as failure:
++            return {'state': 'INTAKE_RECOVERY_FAILED',
++                    'error': type(failure).__name__}
++        finally:
++            if db is not None:db.close()
+ 
+ 
+ def main():

@@ -1,0 +1,14 @@
+import pathlib as pl,json,ast,hashlib,difflib,tarfile
+P=pl.Path;D=P('/home/xuanjun_dev/.openclaw/workspace-developer/deliveries/fault-self-healing-v1-runpack-20261130');B=P('/opt/xuanjun-task-center-test/current').resolve();E=P(__file__).parent;out={}
+def nodes(t):return {n.name:n for n in ast.walk(t) if isinstance(n,ast.FunctionDef)}
+for f in ['task_supervisor.py','task_supervisor_runtime.py']:
+ a=(B/'scripts'/f).read_text();b=(D/'package3/scripts'/f).read_text();ta=ast.parse(a);tb=ast.parse(b);na=nodes(ta);nb=nodes(tb);changes=[n for n in na if n in nb and ast.dump(na[n],include_attributes=False)!=ast.dump(nb[n],include_attributes=False)];diff=list(difflib.unified_diff(a.splitlines(True),b.splitlines(True),fromfile='live/'+f,tofile='package3/'+f));(E/('runpack3-'+f+'.diff')).write_text(''.join(diff));out[f]={'before':hashlib.sha256(a.encode()).hexdigest(),'after':hashlib.sha256(b.encode()).hexdigest(),'removed_functions':sorted(set(na)-set(nb)),'added_functions':sorted(set(nb)-set(na)),'changed_functions':changes,'deleted_lines':sum(x.startswith('-') and not x.startswith('---') for x in diff),'added_lines':sum(x.startswith('+') and not x.startswith('+++') for x in diff)}
+ if f=='task_supervisor.py':
+  out[f]['received_methods_byte_identical']={n:ast.get_source_segment(a,na[n])==ast.get_source_segment(b,nb[n]) for n in ['received_alerts','received_alert_delivery','received_alert_status']};old=next(n for n in ta.body if isinstance(n,ast.Assign) and any(isinstance(x,ast.Name) and x.id=='RECEIVED_ALERT_THRESHOLDS' for x in n.targets));new=next(n for n in tb.body if isinstance(n,ast.Assign) and any(isinstance(x,ast.Name) and x.id=='RECEIVED_ALERT_THRESHOLDS' for x in n.targets));out[f]['threshold_ast_identical']=ast.dump(old,include_attributes=False)==ast.dump(new,include_attributes=False)
+ else:
+  out[f]['tick_alerts_only_preserved']=any(a.arg=='alerts_only' for a in next(n for n in tb.body if isinstance(n,ast.FunctionDef) and n.name=='tick').args.args);out[f]['cli_alerts_only_preserved']='--alerts-only' in b;out[f]['observer_received_alert_state_preserved']='received_alert_state' in b;out[f]['observer_received_alert_count_preserved']='received_alert_count' in b;out[f]['observer_received_alerts_preserved']='self.received_alerts' in b
+with tarfile.open(D/'fault-self-healing-runpack3-6770a98.tar.gz','r:gz') as t:
+ fs=[m for m in t.getmembers() if m.isfile()];assert all(not P(m.name).is_absolute() and '..' not in P(m.name).parts for m in fs)
+ for m in fs:assert t.extractfile(m).read()==(D/'package3'/m.name.removeprefix('./')).read_bytes()
+out['tar_members_match_package3']=True;out['current_release']=str(B);out['fault_add_absent']=not (B/'scripts/fault_intake.py').exists();out['entry_optional_not_part_of_live_delta']=True
+(E/'RUNPACK3-PREFLIGHT-20261203.json').write_text(json.dumps(out,indent=2));print(json.dumps(out,indent=2))

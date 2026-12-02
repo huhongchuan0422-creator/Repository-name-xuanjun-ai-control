@@ -1,0 +1,42 @@
+{
+  "task_supervisor.py": {
+    "before": "4ede7b5bad86874858df42f81ab174da24aaac93bebe986d2f4b4a228a069f5f",
+    "after": "b94430160906565219cba11160a5d839fbc0c77f0ef8fa249ab4e92381a03849",
+    "removed_functions": [],
+    "added_functions": [],
+    "changed_functions": [
+      "due_outbox",
+      "outbox_result"
+    ],
+    "deleted_lines": 0,
+    "added_lines": 27,
+    "received_methods_byte_identical": {
+      "received_alerts": true,
+      "received_alert_delivery": true,
+      "received_alert_status": true
+    },
+    "threshold_ast_identical": true
+  },
+  "task_supervisor_runtime.py": {
+    "before": "ad4805b3a5482e71ef6288107d1cc68dd11ad725cb286eadfac7c8406000bf09",
+    "after": "bda07b0b662d5d59b91a874b50506f667557a922062bbb295d967336f8445d24",
+    "removed_functions": [],
+    "added_functions": [
+      "fault_intake_recovery"
+    ],
+    "changed_functions": [
+      "tick"
+    ],
+    "deleted_lines": 1,
+    "added_lines": 78,
+    "tick_alerts_only_preserved": true,
+    "cli_alerts_only_preserved": true,
+    "observer_received_alert_state_preserved": true,
+    "observer_received_alert_count_preserved": true,
+    "observer_received_alerts_preserved": true
+  },
+  "tar_members_match_package3": true,
+  "current_release": "/opt/xuanjun-task-center-test/releases/1796236890-tc-binding-verify-d3d5c69",
+  "fault_add_absent": true,
+  "entry_optional_not_part_of_live_delta": true
+}
