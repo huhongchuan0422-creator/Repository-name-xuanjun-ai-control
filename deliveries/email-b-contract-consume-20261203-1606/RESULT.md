@@ -39,3 +39,15 @@ Owner19:31授权后，本席在原mail-configuration-continuation目录新增tru
 
 ## 2026-12-03 21:22后追加：aa281本人承接provider配置保管职责
 Owner om_x100b7e22872b20a4cd1abaf95a6a0f3已指定本席原邮箱B aa281接件/保管/注入/轮换，本人签收；旧“找谁保管”断点supersede，不再转82b。官方Control UI Settings→Secrets(kind=secret)及原主机TTY secrets store set无回显接件合同已核；本席无masked-prompt工具、不假称已发起表单。仅落原交付非秘密PROVIDER-INTAKE-CONTRACT.template.json及PROVIDER-CUSTODY-ACCEPTANCE-20261203-2122.md/receipt；未收真实profile/凭据或应用可消费ref/唯一收件scope/实际加载动作，不新建空secret、不读受拒对象或store值。store安全存入与旧file SecretRef可消费映射分列，绝不改env/读SQLite/exporter绕保护。当前最小一次材料已列，由main沿官方保护入口协调，不再索同一真实发送许可或保管人。
+
+## Owner21:41:59续办：21:49本人实际核查（非模板/非fake）
+授权引用om_x100b7e2354b4b4a4b32562b981a0968。首工具为原82b会话history和本地原交付目录metadata，首本地命令2026-12-03T21:49:00+08:00 exit0；原会话保留，本席provider保管职责已签收不变。最新原目录仅有21:29已交合同/签收材料，没有新的provider交付件。本次无在途子agent。
+实际官方metadata核验：首Python因本机3.6不支持capture_output而在subprocess构造前exit1，未dispatch OpenClaw；仅修正该本地兼容调用，随后openclaw secrets store list --json实际exit0。原始metadata仅在本地进程内处理，输出严格限任务拟定项EMAIL_B_TEST_TRANSPORT_SECRET：matched_entries=0。未输出任何其它项名或值，未get、未读数据库、未改env、未绕write-only。这只证明该拟定项名当前未匹配，不证明其他配置不存在；未猜其它秘密名称或读取旧拒对象。
+定点实读原0615第32–36行：保管链provider_protected_ref_available_to_this_custody=false，唯一收件/一次scope效期UNKNOWN；第5行仅给email-bound-fullchain-20261203-0608/isolated/local.json的LOCAL_ONLY技术引用（未读本体）。原0745第28–30行再次明确该ref不是真实provider，未交收件白名单/scope/效期，attempt未建。其关于保管岗未知/需装配的旧结论已由本席21:28签收及19:36/de3装配取代，不能沿旧文重新找人/重写；“实际材料未移交”的证据仍成立于本保管链。
+原main会话定点索引搜索EMAIL_B_TEST_TRANSPORT_SECRET仅命中本席21:29回执；provider SecretRef接收无新命中。索引无命中不是全系统不存在的证明。本次82b最新回执是TC d304加载准备，无新邮件provider/测试收件安全引用，不能套其TC权限代签provider。
+现可核原受控交接入口：已认证Control UI Settings→Secrets(kind=secret)及原主机官方TTY no-echo；文档/CLI已核，不声称已提交表单。已有应用侧消费合同是原de3+trusted_startup的合法protected file SecretRef/resolver；官方store新项不自动等于该resolver已通。
+本次未获可交给B受信caller的真实provider ref及唯一收件scope/效期，所以没有调用构造authenticate或伪造绑定状态读回接口。B合法实时绑定状态=UNKNOWN_NOT_DELIVERED（不是无绑定）；实际同版加载及动作ref仍未收到，不以磁盘current或fake证据替代。没有向任何地址试发。
+逐跳：发送NOT_RUN、实际收件NOT_TESTED、验证NOT_TESTED、状态回读NOT_RUN；本次attempt=NOT_CREATED；真实调用0，没有发送时间/receipt可伪造。旧UNKNOWN外效未重放。无live配置/服务/权限变更，无旧测试重跑。
+唯一未完段：原配置材料尚未交付本席——现有测试provider保护profile/可消费SecretRef与resolver映射、唯一批准收件引用/效期，以及同版受信caller/动作的metadata回执。aa281负责接件保管注入轮换；材料原来源/账号持有人仍UNKNOWN（原0615/0745无具名材料移交），不再问谁保管，也不扩新provider账号。main/Owner沿现有官方保护入口交材料或已有ref即可，不需再索发送许可。材料齐备且先对账未知外效后才一笔发送→实际收件→验证→状态回读。当前不能报实际可用验收，任务OPEN。
+
+本次实读原件SHA256：{"M1-MAIL-CUSTODY-20261203-0615.md": "22d83f5aa62eb81f5040ef07d36c1b7c9fce9a8726198a3a12bd64a129b5627b", "INSTANCE-SUBJECT-AND-MAIL-20261203-0745.md": "7f79e8917151f1d890f1f95d0d1a5ee38d758884ac146345a97fe5ff023b7bf3"}
