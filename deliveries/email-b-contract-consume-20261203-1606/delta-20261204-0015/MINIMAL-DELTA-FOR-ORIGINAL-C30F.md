@@ -1,0 +1,10 @@
+
+## Owner12-04 00:15：准备输出→现场launcher→原账户resolver新差异检查
+首工具2026-12-04T00:15:48+08:00 exit0。固定prepare=775d82c22a23ccc6fd53488138d156df93ac2f64，文件SHA9df4a1547de79ed9e9b828dc13ebc8d459181276c28ed47c88c08dac0943e40a；现场可读launcher SHA26bd2fa6d8cdd76945a61f95acebf127b0562d68fdfa7d20341a6cfd39bfb043，前后不变。当前unit argv→task_center_app.py链承接23:44已证；未核进程内存加载摘要，不冒同版已装。
+实际配置来源：task_center_app.main第1822–1856行argparse，CLI参数显式值覆盖各参数默认值（host127.0.0.1、port8765等）；mail_provider_config/runtime既不是该入口参数，也没有os.getenv/os.environ、runtime.json或mail_provider_config读取分支。1966行直接make_server。不是“准备字段被默认值覆盖”，而是入口从未消费。775的prepare第153–157行只投影已给定mail_provider_config，未产生现场接线。
+本次只跑新差异，不重跑原3+4/4/装配用例。隔离工作目录delta-20261204-0015，固定prepare原文件通过正式write_bundle API生成纯synthetic配置及runtime，runtime确含本席无秘密测试ref（并非真实provider schema，禁止拿它发信）。未用prepare helper替代launcher：第二段runpy.run_path现场实际task_center_app.py为__main__，传入该产物作为--runtime探测输入（源码未宣称支持此flag）。socket connect/create_connection及sqlite3.connect显式禁止，结果调用计数0、无DB产生。
+保留第一原错：初用系统3.11无cryptography，真实launcher导入报ModuleNotFoundError。没有安装依赖/触现场venv，复用19:36已有验证缓存libs后，仅重试本段新launcher差异，真实入口argparse exit2：unrecognized arguments: --runtime <synthetic-prepared-runtime>。不是provider拒绝、不是权限拒绝，也不冒现场服务缺cryptography；比较进程依赖不是production runtime证明。
+三段结果：①固定775准备输出=PASS；②实际现场launcher消费该runtime=FAIL_ARGPARSE_UNRECOGNIZED_RUNTIME；③B原运行账户resolver解析=NOT_REACHED（未换User、未代调用、未认证）。这不是三段贯通，不把离线准备通过当现场可用。没有直接构造业务factory/helper绕入口；没有原账户可读性布尔可报。无真实配置/凭据/环境/旧拒对象读取，无网络、发信、验证码、服务写、全局权限变化。synthetic产物留隔离目录恢复点不入仓。
+需要原c30f由main沿原任务续最小业务delta：明确现用task_center_app启动边界与已交de3 trusted_startup之间唯一受信启动接口，让现有保护mail配置引用在监听/建业务对象前经原合法resolver构造一次并传入既有mail_configuration；如已有支持入口，先交该入口到当前unit的同版适用合同，不重复造第二套实现。不得单加--runtime无对应schema/身份合同、不得复制customer ops为新实现、不得重写已交de3注入；应保留现有HTTP/source/身份合同及无显式mail配置时LOCAL_ONLY语义。安装维护不得静默变更业务main或把准备工具输出塞到不支持的参数，故本轮不改live或业务源。
+原收件scope/有效期继续独立：原0608验收三件只证LOCAL_ONLY，未交可核真实收件ref/效期；未取得新保护交接，当前有效=UNKNOWN_NOT_DELIVERED。收件匹配前不发任何测试信，不取验证码；无需再索同一发送授权。
+唯一未完段：现用launcher的原业务消费接口/同版安装映射（原c30f业务delta，main续原session）及原验收链真实收件scope/效期。原WIP/现场摘要保留不改；任务OPEN。证据SOURCE-PINS.json、DELTA-TRACE.json、LAUNCHER-TRACE.json；仅脱敏结果可备份，prepared/runtime.json等synthetic原材料不入仓。

@@ -1,0 +1,16 @@
+{
+  "prepare_output": "PASS",
+  "runtime_contains_nonsecret_test_ref": true,
+  "prepare_api": "fixed 775 write_bundle; no helper replacing launcher",
+  "launcher": "/opt/xuanjun-task-center-test/current/scripts/task_center_app.py",
+  "launcher_invoked_as_main": true,
+  "runtime_input_probe": "--runtime (not an advertised supported flag)",
+  "db_file_created": false,
+  "running_service_account_phase": "NOT_REACHED_NO_IDENTITY_SWITCH",
+  "real_provider_calls": 0,
+  "network_calls": 0,
+  "launcher_first_error_type": "ModuleNotFoundError",
+  "launcher_first_error": "No module named 'cryptography'",
+  "blocked_effect_calls": 0,
+  "launcher_sha256_after": "26bd2fa6d8cdd76945a61f95acebf127b0562d68fdfa7d20341a6cfd39bfb043"
+}

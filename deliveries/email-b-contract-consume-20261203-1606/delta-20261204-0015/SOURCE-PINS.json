@@ -1,0 +1,7 @@
+{
+  "prepare_commit": "775d82c22a23ccc6fd53488138d156df93ac2f64",
+  "prepare_sha256": "9df4a1547de79ed9e9b828dc13ebc8d459181276c28ed47c88c08dac0943e40a",
+  "actual_launcher_sha256": "26bd2fa6d8cdd76945a61f95acebf127b0562d68fdfa7d20341a6cfd39bfb043",
+  "same_loaded_version_established": false,
+  "real_material_read": false
+}

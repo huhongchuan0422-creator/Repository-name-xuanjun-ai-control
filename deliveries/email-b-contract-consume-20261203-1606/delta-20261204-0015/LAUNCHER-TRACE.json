@@ -1,0 +1,12 @@
+{
+  "phase": "actual_launcher_with_existing_isolated_cached_dependencies",
+  "service_identity_used": false,
+  "startup_environment_changed": false,
+  "cache_is_not_production_runtime_proof": true,
+  "exit": 2,
+  "first_error": "unrecognized arguments: --runtime <synthetic-prepared-runtime>",
+  "db_created": false,
+  "blocked_effect_calls": 0,
+  "launcher_sha256_after": "26bd2fa6d8cdd76945a61f95acebf127b0562d68fdfa7d20341a6cfd39bfb043",
+  "account_resolver_phase": "NOT_REACHED_PARSER_REJECTED"
+}
