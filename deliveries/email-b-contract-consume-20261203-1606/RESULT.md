@@ -51,3 +51,13 @@ Owner om_x100b7e22872b20a4cd1abaf95a6a0f3已指定本席原邮箱B aa281接件/�
 唯一未完段：原配置材料尚未交付本席——现有测试provider保护profile/可消费SecretRef与resolver映射、唯一批准收件引用/效期，以及同版受信caller/动作的metadata回执。aa281负责接件保管注入轮换；材料原来源/账号持有人仍UNKNOWN（原0615/0745无具名材料移交），不再问谁保管，也不扩新provider账号。main/Owner沿现有官方保护入口交材料或已有ref即可，不需再索发送许可。材料齐备且先对账未知外效后才一笔发送→实际收件→验证→状态回读。当前不能报实际可用验收，任务OPEN。
 
 本次实读原件SHA256：{"M1-MAIL-CUSTODY-20261203-0615.md": "22d83f5aa62eb81f5040ef07d36c1b7c9fce9a8726198a3a12bd64a129b5627b", "INSTANCE-SUBJECT-AND-MAIL-20261203-0745.md": "7f79e8917151f1d890f1f95d0d1a5ee38d758884ac146345a97fe5ff023b7bf3"}
+
+## Owner22:35精确只读检查：775d82c / mail_provider_config
+授权om_x100b7e23aa2714a0b4c3ba8b5c2cd53；首本地工具2026-12-03T22:36:38+08:00 exit0，后续定点只读工具全部exit0，无后台。未执行LOGIN_ONLY/准备工具/ops主程序、未认证、未解析真实秘密、未发送、未修改runtime或服务。未枚举secret store、未读旧拒对象、未切身份。
+固定源码已实际核：原repo对象775d82c22a23ccc6fd53488138d156df93ac2f64；scripts/pr122_customer_package.py第28行将tools/pr122_login_config_prepare.py纳包。工具源码第153–157行确会把已提供mail_provider_config投影runtime；这是源码功能证明，不是现场runtime绑定证明。
+关键目标对应尚未证：775源码实际消费点scripts/pr122_customer_ops.py第234–240行，调用load_protected后optional_mail_configuration；后者可能真实authenticate，故本次未调用。该源码属customer ops，不能无现场启动/加载映射认定它正在原B服务运行，更不能把另一customer/社区服务runtime当B。
+本次原B已知unit只读元数据：xuanjun-task-center-test.service active，User/Group=xuanjun-task-center-test，MainPID4058663，ExecMainStartTimestamp=2026-11-30 21:18:22 CST，FragmentPath=/etc/systemd/system/xuanjun-task-center-test.service。只读current链接=/opt/xuanjun-task-center-test/releases/1796236890-tc-binding-verify-d3d5c69；磁盘current不代表内存已加载775/de3。
+未取得原B实例实际runtime.json的安全定位/归属及该775源码与运行入口的同版映射；旧运行路径已拒的调用保持停止，未猜runtime路径重试，未用其他服务或仓库模板代验。原运行账户现有合法只读resolver动作入口亦未交；不sudo/su/nsenter/假caller，所以解析未执行，不冒真实不可读或不存在。本次没有收到新EACCES，不造拒绝错误。
+结果（三态，不将UNKNOWN写false）：mail_provider_config字段绑定存在=UNKNOWN_NOT_OBSERVED；原运行账户合法resolver可解析=UNKNOWN_NOT_EXECUTED；唯一测试收件授权当前有效=UNKNOWN_NOT_DELIVERED。原0615第32–36行及0745第29–30行本次定点实读，只有LOCAL_ONLY副本引用，未交收件保护ref/起止效期；旧岗位未知结论由aa281已签收取代，但材料缺件不由职责签收补齐。原件SHA：0615=22d83f5aa62eb81f5040ef07d36c1b7c9fce9a8726198a3a12bd64a129b5627b；0745=7f79e8917151f1d890f1f95d0d1a5ee38d758884ac146345a97fe5ff023b7bf3。
+安全交接入口：原B安装维护82b→main原链提供现有unit/启动入口→实际runtime所属及同版映射的脱敏投影，和既有运行账户支持的只读resolver检查动作ref（只布尔状态，不传秘密值/正文，不新增通道）；provider接件/保管仍aa281。已有官方Control UI Settings→Secrets仅是保护存入入口，不等B resolver已通；已有可消费protected config安全引用可沿原合同交。不要给其它项目runtime或假造新scope。
+唯一未完段：取得原B当前runtime归属/同版映射及原账户合法只读resolver检查回执，并附原验收收件ref/效期metadata，才能将以上UNKNOWN变为现场布尔。本次只读授权不包含实际发送，后续不得沿此消息发信。原材料未入Git，本段只含脱敏状态/公开源码位置，任务OPEN。
