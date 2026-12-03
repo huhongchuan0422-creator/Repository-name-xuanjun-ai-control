@@ -1,0 +1,18 @@
+{
+  "checked_at": "2026-12-03T23:44:58.723555",
+  "unit": "xuanjun-task-center-test.service",
+  "unit_metadata_exit": 0,
+  "unit_entry": "scripts/task_center_app.py",
+  "disk_entry_sha256": "26bd2fa6d8cdd76945a61f95acebf127b0562d68fdfa7d20341a6cfd39bfb043",
+  "startup_argv_has_runtime_json": false,
+  "startup_argv_has_pr122_customer_ops": false,
+  "disk_entry_has_mail_provider_config": false,
+  "disk_entry_has_runtime_json": false,
+  "disk_entry_has_pr122_login_prepare": false,
+  "disk_entry_has_make_b_server": false,
+  "loaded_memory_version_verified": false,
+  "read_environment": false,
+  "read_protected_runtime": false,
+  "resolver_authenticated": false,
+  "send_attempts": 0
+}
