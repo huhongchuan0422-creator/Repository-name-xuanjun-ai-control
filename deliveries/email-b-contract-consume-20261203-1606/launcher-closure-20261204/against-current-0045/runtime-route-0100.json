@@ -1,0 +1,53 @@
+{
+  "at": "2026-12-04T01:01:10.391723",
+  "unit": "xuanjun-task-center-test",
+  "declared_interpreter": "/opt/tc-authority-venv/bin/python",
+  "metadata_only": true,
+  "actual_process_environment_read": false,
+  "env_files_read": false,
+  "unit_dependency_path_declarations": [
+    {
+      "unit_file": "xuanjun-task-center-test.service",
+      "explicit_release_deps_pythonpath": false,
+      "explicit_any_pythonpath": false,
+      "uses_environment_file": false,
+      "private_venv_exec_declared": false
+    },
+    {
+      "unit_file": "60-mcp-model-outbound.conf",
+      "explicit_release_deps_pythonpath": false,
+      "explicit_any_pythonpath": false,
+      "uses_environment_file": false,
+      "private_venv_exec_declared": false
+    },
+    {
+      "unit_file": "80-mcp-observer-r2.conf",
+      "state": "EACCES_STOP"
+    },
+    {
+      "unit_file": "81-mcp-dispatch-existing.conf",
+      "state": "EACCES_STOP"
+    },
+    {
+      "unit_file": "82-formal-bootstrap.conf",
+      "state": "EACCES_STOP"
+    },
+    {
+      "unit_file": "83-native-sandbox-entry.conf",
+      "state": "EACCES_STOP"
+    },
+    {
+      "unit_file": "84-oauth-self-scope.conf",
+      "explicit_release_deps_pythonpath": false,
+      "explicit_any_pythonpath": false,
+      "uses_environment_file": false,
+      "private_venv_exec_declared": true
+    }
+  ],
+  "current_dependency_version": "NOT_CURRENTLY_VERIFIED",
+  "current_dependency_origin": "NOT_CURRENTLY_VERIFIED",
+  "comparison_glibc_error_is_live_error": "UNKNOWN_NOT_ATTRIBUTED",
+  "private_interpreter_probe": "NOT_RETRIED_PRIOR_EXIT126",
+  "private_runtime_modified": false,
+  "service_activated": false
+}
