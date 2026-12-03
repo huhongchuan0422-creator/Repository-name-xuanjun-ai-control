@@ -1,0 +1,11 @@
+from pathlib import Path
+import json,hashlib,subprocess,datetime,os
+E=Path(__file__).resolve().parent;sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest();m=json.loads((E/'INSTALL-MANIFEST-AGAINST-CURRENT.json').read_text());i=json.loads((E/'install-eight.json').read_text());a=json.loads((E/'account-probe-state.json').read_text());t=json.loads((E/'account-probe-trace.json').read_text());root=Path('/opt/xuanjun-task-center-test/current').resolve();assert str(root)==i['release'];mods={v['path']:v['sha256'] for v in t['modules'].values()};eight={}
+for x in m['files']:
+ h=sha(root/x['path']);assert h==x['sha256'];assert mods.get(x['path'])==h,'NOT_LOADED_IN_ACCOUNT_PROBE:'+x['path'];eight[x['path']]=h
+for x in m['protected_existing_six']:assert sha(root/x['path'])==x['sha256']
+for path,h in i['unit_hashes'].items():assert sha(path)==h
+for mod in t['modules'].values():assert sha(root/mod['path'])==mod['sha256']
+prop=lambda k:subprocess.check_output(['systemctl','show','xuanjun-task-center-test','-p',k,'--value']).decode().strip();assert prop('MainPID')==i['pid'] and prop('ExecMainStartTimestamp')==i['start'] and prop('ActiveState')=='active'
+r={'at':datetime.datetime.now().astimezone().isoformat(),'installed_release':str(root),'runtime_commit':m['source_runtime_commit'],'eight_disk_and_original_account_loaded_hashes':eight,'modules_real_loaded_and_hash_verified':len(t['modules']),'original_service_uid':a['service_uid'],'three_stage':a['three_stage'],'reader_calls':a['counters']['reader'],'type_stubs':False,'provider_io_fake':True,'real_network':0,'real_authentication':False,'real_send':0,'real_listener':False,'business_rows':a['business_rows'],'comparison_interpreter':'/usr/bin/python3.11','compatible_cached_dependencies':True,'original_private_service_runtime_verified':False,'live_service_new_code_loaded':False,'old_service_pid_unchanged':True,'unit_dropins_hashes_unchanged':True,'protected_six_hashes_unchanged':True,'install_manifest_sha256':sha(root/'INSTALL_MANIFEST.json'),'real_recipient_ref_and_expiry':'UNKNOWN_NOT_DELIVERED','first_original_dependency_error':'GLIBC_2.33 required by release producer-test-assets/deps cryptography _rust.abi3.so; not fixed in live dependency tree'}
+f=E/'INDEPENDENT-READBACK.json';f.write_text(json.dumps(r,indent=2));os.chmod(f,0o644);print(json.dumps(r,indent=2))

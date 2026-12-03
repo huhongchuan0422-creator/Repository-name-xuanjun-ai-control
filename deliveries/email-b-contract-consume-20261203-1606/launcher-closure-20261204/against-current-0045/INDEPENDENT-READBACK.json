@@ -1,0 +1,41 @@
+{
+  "at": "2026-12-04T00:58:05.826119+08:00",
+  "installed_release": "/opt/xuanjun-task-center-test/releases/1796316825-tc-email-d1a7a434",
+  "runtime_commit": "d1a7a43422864b1c73277bf6c0ff17bbc8e85151",
+  "eight_disk_and_original_account_loaded_hashes": {
+    "scripts/community_mail_delivery.py": "68de17577c540dc5072df4e58708badfc9f7173c5f06b60cf8b8c920e9005de1",
+    "scripts/community_mini_host_config.py": "6cc2653410792e6dce314b97f6e0903529aa16f38ae25914e245256ba629019a",
+    "scripts/pr122_customer_mail_adapter.py": "5ba914d35bbc18800d738c6758401a2b8d7dce89378e62750e9b8eb7220a1014",
+    "scripts/pr122_customer_ops.py": "aa1bd4cf4720879207f040af1d73043588149c9d4abc3c8e4209459e6bac9349",
+    "scripts/task_center_app.py": "4de5054ade971c17950668050e32edeb28d1e4c80fd335ae998e23e925b4e2b0",
+    "scripts/task_center_pr122_mail_boundary.py": "c6e8ebeae06468be859c26430f1854551783ec1b87e34ee51d6222b53c90f312",
+    "scripts/task_center_pr122_mail_startup.py": "fcb16705ffed694a0ef39bd32e44429a26c71d85cca39c6b254524e4733677d6",
+    "scripts/trusted_startup_assembly.py": "3f22aa86ec507f270f859bc56a8a516815fd32a820cbf0bdc1a4fba75a7e917b"
+  },
+  "modules_real_loaded_and_hash_verified": 56,
+  "original_service_uid": 995,
+  "three_stage": "PASS_SYNTHETIC_ACCOUNT_DELTA",
+  "reader_calls": 3,
+  "type_stubs": false,
+  "provider_io_fake": true,
+  "real_network": 0,
+  "real_authentication": false,
+  "real_send": 0,
+  "real_listener": false,
+  "business_rows": {
+    "accounts": 0,
+    "sessions": 0,
+    "outbox": 0,
+    "mail_provider_attempts": 0
+  },
+  "comparison_interpreter": "/usr/bin/python3.11",
+  "compatible_cached_dependencies": true,
+  "original_private_service_runtime_verified": false,
+  "live_service_new_code_loaded": false,
+  "old_service_pid_unchanged": true,
+  "unit_dropins_hashes_unchanged": true,
+  "protected_six_hashes_unchanged": true,
+  "install_manifest_sha256": "9bbd8aab8267e4656e49013902701418c35e67613eb4bb5b8fbbe64bf2f31fb6",
+  "real_recipient_ref_and_expiry": "UNKNOWN_NOT_DELIVERED",
+  "first_original_dependency_error": "GLIBC_2.33 required by release producer-test-assets/deps cryptography _rust.abi3.so; not fixed in live dependency tree"
+}
