@@ -1,0 +1,35 @@
+# Owner16点后唯一新delta：消费de3f906独立mail_configuration合同
+
+## 本人签收与首实工具
+先process list→sessions=[]，原c30f完整session c30f07e1-8640-462b-8b5f-d2d2e666e654 metadata done、未归档，原source writer不变，未发现本席在途/同scope写冲突；未new/reset/换人/调起其它项目。
+首本地命令date -Iseconds及原交付目录ls：2026-12-03T16:06:39+08:00，exit0；新合同静态核验2026-12-03T16:07:17+08:00 exit0。所有exec终态。没有因OAuth额度回升启动Codex或任何付费API/模型切换。
+
+## 新交付已本人实读、版本与hash
+原交件ref：workspace-developer/deliveries/tc-b-mail-wiring-20261203/mail-configuration-continuation/。
+已读HANDOFF.md、RECEIPT.json、MANIFEST.json，及组合包内docs/development/B_MAIL_CONFIGURATION_STARTUP.md；原result-tests.log仅提取既有结果行，4/4 OK，未重测。
+源码result=de3f90649cbb2db8e29dfbb76e0c3a8b5f653525，tree=3ec37d4537fc23fef765d9a4c32cb87bcd64c6ef，base=50872a4d4c920733556f1b5a87e407fe20daa677，邮件donor=1983a8a2fe3cc227aa6541128bb69debc2142226。
+MANIFEST实际SHA=37942a871d5aa0fcb2ebafb14f28c41a5ff137f3eeceb640bd927fad7268d97c，与receipt匹配。
+B-MAIL-CONFIGURATION-FROZEN-RUNTIME.tar.gz实际784682bytes，SHA=5d664a5d43e4a4d44c325da58ed12550c719079d3d7375377d6145f760a48f20，与receipt匹配。为d3+1983+B新配置注入组合的210成员可读snapshot，不是纯TC git tree、已加载f5或现场DB/配置/完整安装快照。
+
+## 纠正旧代码缺口结论（保留旧报告，按本新证据supersede）
+已直接解析组合包scripts/task_center_pr122_mail_boundary.py:53，SHA c6e8ebeae06468be859c26430f1854551783ec1b87e34ee51d6222b53c90f312。
+make_b_server的keyword-only参数现有protected_config、assets、source_identity、mail_configuration。None保留原local_center；显式值走configured_center→原ops.factory/install_mail。显式空配置不fallback到LOCAL，原TC/PR122身份/source/profile合同不变。
+因此11:02/08:58“make_b_server独立配置缺参数”的**代码事实已被新候选补齐**，本席不再按该旧结论派重写。
+启动合同文档SHA d5529381c992c2c361b99e58955a6da4b229453cf70171aa9c9d3f4ccae1ba4d：原可信启动caller在监听前一次构建(bindings,transports)，显式传mail_configuration；不从HTTP body取配置、不把TC/PR122会话互映射。make_b_server本身不authenticate/解析SecretRef。
+现成build_mail_configuration本体仍会真实authenticate，故本轮不调用，不将fake构造4测冒provider就绪。旧3+4、新4测及调度冻结证据均只复用。
+
+## 余项：不是代码缺参，而是未交的真实受控执行证据
+1. **测试transport**：原批准隔离目标适用的protected_mail_config ref、已存在的授权resolver ref、provider/account/endpoint/额度scope绑定与可用性布尔、实际构造/使用动作的原受控ref。本席无新合法非秘密交付可消费，状态UNKNOWN_NOT_DELIVERED；不能用本地sink/fake成功填真。提供/保管沿原82b实例维护链，若provider另有具名原保管人由其原记录给指针，本席不猜。
+2. **批准收件scope/有效期**：原测试收件身份保护ref、VERIFY一次测试用途、有效期/候选de3组合与实例适用性、原授权引用及安全metadata读回合同。未交本席，状态UNKNOWN_NOT_DELIVERED，不自造收件身份/邮箱、不输出真值。
+3. **可信source_identity**：原受信启动caller实际使用的既有peer/source adapter ref、受信代理/origin/host同实例合同，以及构造中确实传入该adapter的非秘密读回。代码默认reject_untrusted不放宽；没有现场caller读回，不拿fixture或测试source替代。原c30f交源码合同，82b保管现场caller/配置映射。
+4. **同版实际加载**：目标隔离unit/实例→实际启动入口→已加载source/artifact/manifest与de3组合对应的合法投影回执。0521的f5运行/d3磁盘仅历史定位，不证明当前已加载de3。main已说明原82b最新运行路径EACCES后停止；本席继承“未核/该调用已停”，没有代读、重新stat该目标、绕namespace/换实现或按拒绝推不存在。需82b能从原支持交付面提供已有非秘密投影，若没有则继续UNKNOWN，不空探。
+5. **安装/启动动作入口**：原维护carrier/既有控制器支持的具体安装或受信caller配置动作ref、适用caller/target/scope及已有许可引用、原备份/回退记录绑定。源码启动文档不是已授予现场动作的入口。未交可用受控ref，本轮没有新增binding/包装、改unit/config或请求重开相同scope许可。原82b/本席邮箱维护链责任保留，原installation660接收不替换。
+
+## 交main的精确下一步及当前终态
+代码交件已消费，**不再派原开发修缺参**。main沿已在办82b原链只归并以上非秘密现成ref/布尔；若当前拒读后没有新的合法交付，就以这份准确缺项停止，不重复旧入口探测。
+transport与获批收件scope两项未齐前，不安排原小验重跑/发码；其余source/caller/同版加载/受控入口按原合同回证，不以清单代安装或真实收达。任务仍OPEN。
+本轮test_reruns=0、package_rebuilds=0、authenticate_calls=0、secretref_resolutions=0、network_calls=0、registration_or_mail_calls=0、installation_or_configuration_changes=0、denied_82b_path_accesses=0。
+未重新备份07:04未变制品，亦未因新候选联网上传（本轮明确禁止联网）；本次仅本地合同消费/证据保存。原模型runtime声明openai/gpt-6.1-sol，未独立session_status核证。详CONSUMPTION-TRACE.json。
+
+## 2026-12-03 19:36:27+08追加：原任务启动装配delta（不覆盖上文历史）
+Owner19:31授权后，本席在原mail-configuration-continuation目录新增trusted_startup_assembly.py、非秘密ref模板、单条新增验证与trace/manifest；原make_b_server→真实make_server/App/Center/install_mail执行，只有socket监听器测试替身，HTTP/SMTP均fake IO。配置实际消费、对象identity保持；真实provider鉴权/网络/发送0，accounts/sessions/outbox/attempts0，无身份系统或业务源码修改。原3+4及小验4测未重跑；原validation/冻结包保持一致。技术结果STARTUP_ASSEMBLY_TECHNICAL_PASS_NOT_DEPLOYED。实际部署与收件scope仍待原身份/保护ref；详原交件TRUSTED-STARTUP-ASSEMBLY.md及STARTUP-ASSEMBLY-TRACE.json。

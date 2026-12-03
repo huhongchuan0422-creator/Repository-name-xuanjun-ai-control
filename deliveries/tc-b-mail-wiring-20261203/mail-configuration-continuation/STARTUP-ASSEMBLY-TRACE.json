@@ -1,0 +1,49 @@
+{
+  "started_at": "2026-12-03T19:36:27.411956+08:00",
+  "source_commit": "de3f90649cbb2db8e29dfbb76e0c3a8b5f653525",
+  "source_tree": "3ec37d4537fc23fef765d9a4c32cb87bcd64c6ef",
+  "runtime_entry_sha256": "c6e8ebeae06468be859c26430f1854551783ec1b87e34ee51d6222b53c90f312",
+  "stage": "complete",
+  "case_count": 1,
+  "old_tests_rerun": 0,
+  "runtime_versions": {
+    "cryptography": "46.0.3",
+    "cffi": "2.0.0",
+    "pycparser": "2.23"
+  },
+  "original_make_b_server_executed": true,
+  "original_make_server_executed": true,
+  "original_App_and_factory_executed": true,
+  "explicit_transport_object_identity_preserved": true,
+  "configuration_consumed": true,
+  "consumed_transport_kinds": [
+    "HTTP",
+    "SMTP"
+  ],
+  "source_identity_forwarded_unchanged": true,
+  "source_identity_test_uses_original_reject_untrusted": true,
+  "source_identity_authorization_granted": false,
+  "TC_PR122_identity_mapping_created": false,
+  "business_row_counts": {
+    "accounts": 0,
+    "sessions": 0,
+    "outbox": 0,
+    "mail_provider_attempts": 0
+  },
+  "local_sink_fallback": false,
+  "listener_substituted_only": true,
+  "listener_started": false,
+  "real_provider_authentication": false,
+  "real_secretref_file_reads": 0,
+  "result": "STARTUP_ASSEMBLY_TECHNICAL_PASS_NOT_DEPLOYED",
+  "counters": {
+    "real_network_attempts": 0,
+    "fake_http_auth_shapes": 1,
+    "fake_smtp_login_shapes": 1,
+    "fake_secret_resolver_calls": 2,
+    "fake_address_resolver_calls": 1,
+    "send_attempts": 0,
+    "no_listener_constructions": 1
+  },
+  "completed_at": "2026-12-03T19:36:27.805349+08:00"
+}

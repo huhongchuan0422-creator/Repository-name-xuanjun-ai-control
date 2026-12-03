@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "state": "REFERENCE_TEMPLATE_NOT_LIVE_CONFIG",
+  "source_commit": "de3f90649cbb2db8e29dfbb76e0c3a8b5f653525",
+  "runtime_artifact_sha256": "5d664a5d43e4a4d44c325da58ed12550c719079d3d7375377d6145f760a48f20",
+  "entry": "trusted_startup_assembly.assemble_b_server",
+  "existing_trusted_caller_inputs": {
+    "tc_args_ref": "<existing approved TC startup arguments reference>",
+    "tc_options_ref": "<existing TC startup options reference>",
+    "protected_config_ref": "<existing approved private PR122 configuration reference>",
+    "assets_ref": "<existing customer assets reference>",
+    "source_identity_ref": "<existing trusted peer/source adapter reference; do not replace with fixture>"
+  },
+  "mail_construction_before_listener": {
+    "constructor": "scripts.community_mail_delivery.build_mail_configuration",
+    "protected_mail_config_ref": "<existing approved test-transport configuration reference>",
+    "authorized_secret_resolver_ref": "<existing authorized SecretRef resolver reference>",
+    "result_type": "(bindings, transports)",
+    "real_constructor_authenticates": true
+  },
+  "injection": {
+    "keyword": "mail_configuration",
+    "value": "(bindings, transports)",
+    "default_local_fallback_requested": false
+  },
+  "authority_evidence_references_not_application_config": {
+    "test_transport_scope_ref": "<existing approved isolated transport scope>",
+    "approved_recipient_scope_ref": "<existing approved test recipient reference; no address here>",
+    "validity_ref": "<existing scope validity record>",
+    "same_instance_and_candidate_ref": "<existing instance and candidate applicability record>"
+  },
+  "live_enabled": false,
+  "contains_credential_values": false,
+  "notes": [
+    "Reference metadata only; not a new schema for the original protected JSON.",
+    "Resolve no references from HTTP body.",
+    "This template grants no deployment, new binding, transport authentication or mail send.",
+    "Actual external use remains pending original instance identity, scope and protected references."
+  ]
+}

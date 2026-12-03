@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "scope": "additive maintenance startup wiring candidate, not business source modification or live configuration",
+  "source_commit": "de3f90649cbb2db8e29dfbb76e0c3a8b5f653525",
+  "source_tree": "3ec37d4537fc23fef765d9a4c32cb87bcd64c6ef",
+  "base_runtime_sha256": "5d664a5d43e4a4d44c325da58ed12550c719079d3d7375377d6145f760a48f20",
+  "existing_runtime_source_readback": [
+    {
+      "source_ref": "/home/xuanjun_dev/.openclaw/workspace-developer/deliveries/tc-b-mail-wiring-20261203/validation/scripts/task_center_pr122_mail_boundary.py",
+      "sha256": "c6e8ebeae06468be859c26430f1854551783ec1b87e34ee51d6222b53c90f312",
+      "matches_original_frozen_runtime": true
+    },
+    {
+      "source_ref": "/home/xuanjun_dev/.openclaw/workspace-developer/deliveries/tc-b-mail-wiring-20261203/validation/scripts/task_center_app.py",
+      "sha256": "26bd2fa6d8cdd76945a61f95acebf127b0562d68fdfa7d20341a6cfd39bfb043",
+      "matches_original_frozen_runtime": true
+    },
+    {
+      "source_ref": "/home/xuanjun_dev/.openclaw/workspace-developer/deliveries/tc-b-mail-wiring-20261203/validation/scripts/pr122_customer_ops.py",
+      "sha256": "aa1bd4cf4720879207f040af1d73043588149c9d4abc3c8e4209459e6bac9349",
+      "matches_original_frozen_runtime": true
+    },
+    {
+      "source_ref": "/home/xuanjun_dev/.openclaw/workspace-developer/deliveries/tc-b-mail-wiring-20261203/validation/scripts/community_mail_delivery.py",
+      "sha256": "68de17577c540dc5072df4e58708badfc9f7173c5f06b60cf8b8c920e9005de1",
+      "matches_original_frozen_runtime": true
+    },
+    {
+      "source_ref": "/home/xuanjun_dev/.openclaw/workspace-developer/deliveries/tc-b-mail-wiring-20261203/validation/scripts/pr122_customer_core.py",
+      "sha256": "c27354f5c288a58f275411653ee7295937c256745f5d036f141f6dd87f764c39",
+      "matches_original_frozen_runtime": true
+    },
+    {
+      "source_ref": "/home/xuanjun_dev/.openclaw/workspace-developer/deliveries/tc-b-mail-wiring-20261203/validation/scripts/pr122_customer_http.py",
+      "sha256": "72822ce89b3b6c818a9a17155eb53c94d702ddd6d8e4b2a4b33088abe4f5be9a",
+      "matches_original_frozen_runtime": true
+    }
+  ],
+  "files": [
+    {
+      "path": "trusted_startup_assembly.py",
+      "size": 989,
+      "sha256": "3f22aa86ec507f270f859bc56a8a516815fd32a820cbf0bdc1a4fba75a7e917b"
+    },
+    {
+      "path": "trusted-startup.reference-template.json",
+      "size": 2066,
+      "sha256": "11cd370637d4d3c28e0f5ebaed0b612f1c50abb9945eac998228a6dcc4127279"
+    },
+    {
+      "path": "validate_trusted_startup_assembly.py",
+      "size": 8927,
+      "sha256": "8b7ef42a8aa176a57cabbe92296384b8ab68d94e6a3e922f278b1db3e5dd960c"
+    },
+    {
+      "path": "STARTUP-ASSEMBLY-TRACE.json",
+      "size": 1585,
+      "sha256": "607bc3ca0b3b5c0ef898107b5933ac8e75fd21afc0f9a3dc8d19338255c48744"
+    },
+    {
+      "path": "TRUSTED-STARTUP-ASSEMBLY.md",
+      "size": 5504,
+      "sha256": "faeac22405d146de2fa80483154b61a3a0e34f43a18ea8bf209bc7e272333aec"
+    }
+  ],
+  "excluded": [
+    "startup-assembly-validation-20261203-1931/ technical DB",
+    "real configuration/credentials/SecretRef values"
+  ],
+  "result": "STARTUP_ASSEMBLY_TECHNICAL_PASS_NOT_DEPLOYED",
+  "completed_at": "2026-12-03T19:36:27.805349+08:00"
+}
