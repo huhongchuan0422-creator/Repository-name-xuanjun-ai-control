@@ -33,3 +33,9 @@ transport与获批收件scope两项未齐前，不安排原小验重跑/发码�
 
 ## 2026-12-03 19:36:27+08追加：原任务启动装配delta（不覆盖上文历史）
 Owner19:31授权后，本席在原mail-configuration-continuation目录新增trusted_startup_assembly.py、非秘密ref模板、单条新增验证与trace/manifest；原make_b_server→真实make_server/App/Center/install_mail执行，只有socket监听器测试替身，HTTP/SMTP均fake IO。配置实际消费、对象identity保持；真实provider鉴权/网络/发送0，accounts/sessions/outbox/attempts0，无身份系统或业务源码修改。原3+4及小验4测未重跑；原validation/冻结包保持一致。技术结果STARTUP_ASSEMBLY_TECHNICAL_PASS_NOT_DEPLOYED。实际部署与收件scope仍待原身份/保护ref；详原交件TRUSTED-STARTUP-ASSEMBLY.md及STARTUP-ASSEMBLY-TRACE.json。
+
+## 2026-12-03 21:12:39+08追加：真实验证码单次发送授权已理解，尚缺身份/scope原件
+本人定向读原82b保管签收回执：该岗仅持TC实例安装/信任引用，明确未接收provider/测试收件scope，不能凭称谓认其有邮件写权。未试发/未重跑fake。只给一原目标agent:repair-installer:subagent:82b604dc-b843-4447-9f6b-905547839b70及原移交链单份安全交接请求；真实保管人完整会话/本人签收＋保护transport/唯一测试收件scope效期＋同实例source/load/受信动作ref齐后，才向唯一测试邮箱真实发送一笔并读回到达metadata，绝不聊天输出码。详细请求见原mail-configuration-continuation/TEST-MAIL-CUSTODY-REQUEST-20261203-2113.md。
+
+## 2026-12-03 21:22后追加：aa281本人承接provider配置保管职责
+Owner om_x100b7e22872b20a4cd1abaf95a6a0f3已指定本席原邮箱B aa281接件/保管/注入/轮换，本人签收；旧“找谁保管”断点supersede，不再转82b。官方Control UI Settings→Secrets(kind=secret)及原主机TTY secrets store set无回显接件合同已核；本席无masked-prompt工具、不假称已发起表单。仅落原交付非秘密PROVIDER-INTAKE-CONTRACT.template.json及PROVIDER-CUSTODY-ACCEPTANCE-20261203-2122.md/receipt；未收真实profile/凭据或应用可消费ref/唯一收件scope/实际加载动作，不新建空secret、不读受拒对象或store值。store安全存入与旧file SecretRef可消费映射分列，绝不改env/读SQLite/exporter绕保护。当前最小一次材料已列，由main沿官方保护入口协调，不再索同一真实发送许可或保管人。

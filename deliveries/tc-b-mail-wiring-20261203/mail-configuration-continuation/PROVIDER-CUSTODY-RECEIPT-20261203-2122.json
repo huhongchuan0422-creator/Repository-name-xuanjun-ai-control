@@ -1,0 +1,19 @@
+{
+  "accepted_at": "2026-12-03T21:28:40.506260+08:00",
+  "custodian_session": "agent:repair-installer:subagent:aa281589-1000-4dd1-9566-516a474b58c4",
+  "custody_assignment_accepted": true,
+  "owner_authorization_ref": "om_x100b7e22872b20a4cd1abaf95a6a0f3",
+  "official_masked_intake": "Control UI Settings -> Secrets or official TTY no-echo secrets store set; supported docs and CLI help verified",
+  "masked_prompt_tool_available_to_this_session": false,
+  "real_credentials_received": false,
+  "real_store_write_performed": false,
+  "credential_plaintext_read": false,
+  "provider_authenticate_calls": 0,
+  "real_mail_send_attempts": 0,
+  "live_configuration_changed": false,
+  "historical_denied_object_accesses": 0,
+  "files": {
+    "PROVIDER-INTAKE-CONTRACT.template.json": "c1258a92877f0d5b6ad59722ea99451eb482854b5d6a28abec9b8db9a4b827ac",
+    "PROVIDER-CUSTODY-ACCEPTANCE-20261203-2122.md": "58c3c6a783b92f6bfa29f9a6274147344d2aaf3bd5fdc57ec462c582b21a80a6"
+  }
+}

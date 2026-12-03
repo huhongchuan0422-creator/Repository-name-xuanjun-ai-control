@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "state": "NONSECRET_INTAKE_CONTRACT_TEMPLATE_NO_CREDENTIALS_RECEIVED",
+  "task": "original-email-B",
+  "custodian": {
+    "role": "repair-installer original email-B aa281",
+    "session": "agent:repair-installer:subagent:aa281589-1000-4dd1-9566-516a474b58c4",
+    "authorization_ref": "om_x100b7e22872b20a4cd1abaf95a6a0f3",
+    "responsibilities": [
+      "receive_via_existing_official_protected_channel",
+      "custody_of_task_scoped_references",
+      "inject_via_existing_trusted_startup_contract",
+      "rotate_via_existing_provider_authorized_operation"
+    ],
+    "identity_does_not_imply_credentials_or_extra_os_access": true
+  },
+  "official_intake_options": {
+    "control_ui": "Existing authenticated Control UI: Settings -> Secrets; kind=secret; exact approved provider host restriction",
+    "tty_no_echo": "openclaw secrets store set EMAIL_B_TEST_TRANSPORT_SECRET --kind secret",
+    "entry_name_is_proposed_not_created": "EMAIL_B_TEST_TRANSPORT_SECRET",
+    "credential_must_not_be_in_chat_argv_logs_git": true,
+    "no_plaintext_env_entry": true,
+    "no_new_global_proxy_or_mount_permission": true
+  },
+  "minimum_safe_handoff": {
+    "existing_provider_profile_ref": "<existing provider/account/transport/endpoint/sender ownership/quota-scope metadata reference>",
+    "protected_credential_ref_or_masked_intake_receipt": "<existing authorized protected ref, or official secret-kind intake receipt; never value>",
+    "approved_test_recipient_ref": "<one existing authorized test mailbox protected reference>",
+    "scope_validity_ref": "<VERIFY one send plus arrival/verification metadata readback; validity and candidate/instance applicability>",
+    "trusted_target_and_loading_ref": "<existing B isolated instance and source_identity/loading/controller operation reference>",
+    "unknown_effect_reconciliation_ref": "<prior receipt/status reconciliation reference if relevant>"
+  },
+  "original_application_contract": {
+    "mail_document_keys": [
+      "version",
+      "endpoint_allowlist",
+      "bindings"
+    ],
+    "binding_keys": [
+      "provider",
+      "account_id",
+      "transport",
+      "endpoint",
+      "quota_scope",
+      "from_address",
+      "secret_ref"
+    ],
+    "original_file_secretref_type": "secretref:///existing-protected-absolute-path",
+    "protected_document_keys": [
+      "provider",
+      "account_id",
+      "readback"
+    ],
+    "runtime_value_type": "(bindings, transports)",
+    "startup_consumer": "trusted_startup_assembly.assemble_b_server -> make_b_server(mail_configuration=(bindings, transports))",
+    "source_commit": "de3f90649cbb2db8e29dfbb76e0c3a8b5f653525",
+    "official_store_name_not_claimed_compatible_with_legacy_file_resolver": true,
+    "authorized_runtime_resolver_mapping_ref": "<existing official supported resolver/mapping ref; not a store get/DB read workaround>"
+  },
+  "receipt_projection_fields": [
+    "entry_name_or_opaque_ref",
+    "kind_secret",
+    "received_boolean",
+    "bound_provider_ref",
+    "exact_allowed_host_ref",
+    "scope_ref",
+    "validity_ref",
+    "candidate_ref",
+    "runtime_resolver_mapping_verified_boolean",
+    "rotation_revision_ref"
+  ],
+  "current_received": {
+    "custody_assignment": true,
+    "source_and_startup_candidate": true,
+    "official_intake_cli_and_docs_confirmed": true,
+    "real_provider_profile": false,
+    "real_credential_or_runtime_secretref": false,
+    "approved_test_recipient_scope": false,
+    "actual_same_version_loading_and_operation_ref": false
+  },
+  "readiness": {
+    "real_send": false,
+    "local_only_preserved": true,
+    "store_entry_created": false,
+    "live_binding_changed": false
+  },
+  "rotation_boundaries": [
+    "Use existing provider/store authorized operation, never create new identity or broaden scope.",
+    "Record only nonsecret revision/effective/revocation references, not values.",
+    "Do not delete old evidence or replay an UNKNOWN send."
+  ]
+}
