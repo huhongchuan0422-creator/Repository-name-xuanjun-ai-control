@@ -1,0 +1,28 @@
+{
+  "at": "2026-12-04T00:33:57.594773",
+  "package_sha_verified": true,
+  "all_manifest_payload_hashes_verified": true,
+  "live_launcher_before_verified": true,
+  "disk_release": "/opt/xuanjun-task-center-test/releases/1796312768-tc-startup-d30407b",
+  "files": {
+    "scripts/community_mini_host_config.py": {
+      "state": "ABSENT_AT_EXACT_RELEASE_PATH"
+    },
+    "scripts/community_mail_delivery.py": {
+      "state": "ABSENT_AT_EXACT_RELEASE_PATH"
+    },
+    "scripts/task_center_pr122_mail_boundary.py": {
+      "state": "ABSENT_AT_EXACT_RELEASE_PATH"
+    },
+    "scripts/pr122_customer_ops.py": {
+      "state": "READABLE_SOURCE",
+      "sha256": "d469510959b5dbe1b00a3a3ef166cdd357ac768da065e486fc76efe239f5e753"
+    },
+    "scripts/trusted_startup_assembly.py": {
+      "state": "ABSENT_AT_EXACT_RELEASE_PATH"
+    },
+    "scripts/task_center_pr122_mail_startup.py": {
+      "state": "ABSENT_AT_EXACT_RELEASE_PATH"
+    }
+  }
+}

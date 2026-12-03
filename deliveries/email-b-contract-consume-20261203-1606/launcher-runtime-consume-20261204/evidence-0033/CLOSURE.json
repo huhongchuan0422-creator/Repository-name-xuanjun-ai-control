@@ -1,0 +1,40 @@
+{
+  "at": "2026-12-04T00:34:28.254681",
+  "release": "/opt/xuanjun-task-center-test/releases/1796312768-tc-startup-d30407b",
+  "scope": "exact_paths_only_no_import_stubs_no_secret_reads",
+  "modules": {
+    "pr122_customer_source": {
+      "state": "SOURCE_PRESENT",
+      "sha256": "3e8d531ede69577b72b6ee9089fdc8f481b2f91578f19e0e44d1841c168f3471"
+    },
+    "task_center_pr122_mail_boundary": {
+      "state": "ABSENT_EXACT_RELEASE_PATH"
+    },
+    "community_mini_host_config": {
+      "state": "ABSENT_EXACT_RELEASE_PATH"
+    },
+    "community_mail_delivery": {
+      "state": "ABSENT_EXACT_RELEASE_PATH"
+    },
+    "pr122_customer_core": {
+      "state": "SOURCE_PRESENT",
+      "sha256": "c27354f5c288a58f275411653ee7295937c256745f5d036f141f6dd87f764c39"
+    },
+    "community_stage_runtime": {
+      "state": "ABSENT_EXACT_RELEASE_PATH"
+    },
+    "community_saas_phase2": {
+      "state": "ABSENT_EXACT_RELEASE_PATH"
+    },
+    "community_mini_login": {
+      "state": "ABSENT_EXACT_RELEASE_PATH"
+    },
+    "metric_report": {
+      "state": "ABSENT_EXACT_RELEASE_PATH"
+    }
+  },
+  "first_hard_block": "scripts.community_mini_host_config absent at live release; original775 reader cannot load from this deployment",
+  "overlay_alone_complete": false,
+  "installation_attempted": false,
+  "service_account_resolver_executed": false
+}

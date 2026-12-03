@@ -1,0 +1,16 @@
+{
+  "checked_at": "2026-12-04T00:35:28.763895",
+  "fixed775_prepare_pin_matches_manifest": true,
+  "prior_synthetic_runtime_contains_ref": true,
+  "prepare_not_rerun": true,
+  "new2tests_not_rerun": true,
+  "full_service_account_dependency_closure": "NOT_ESTABLISHED_EXACT_RELEASE_MODULES_MISSING",
+  "stage1": "PRIOR_PINNED_SYNTHETIC_OUTPUT_VERIFIED_REUSED",
+  "stage2": "NOT_EXECUTED_CLOSURE_PREFLIGHT_BLOCK",
+  "stage3": "NOT_EXECUTED_NO_IDENTITY_SWITCH",
+  "installed": false,
+  "real_send": false,
+  "source_identity_relaxed": false,
+  "recipient_scope_expiry": "UNKNOWN_NOT_DELIVERED",
+  "precise_error": "ENOENT at exact current release scripts/community_mini_host_config.py; not a whole-host absence claim"
+}
