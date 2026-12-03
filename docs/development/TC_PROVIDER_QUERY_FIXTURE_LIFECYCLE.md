@@ -1,0 +1,30 @@
+# 原调度a520 fixture内查询闭环（测试接线，不改产品认证）
+
+原task tc-real-development-20261123-4d99c26f2b07，base a520c12baddfa78bfb5a0a5b7b33e63a03ccc922。原master由ModelOrchestrationTests._prepare_state生成并只在fixture内持有；原provider_receipt调用活control.query_provider_reconciliation，原reconcile_request须同一master/认证context及frozen request/provider/connection代次。
+
+## 采用最简单原合同路径
+不导出或重建活context，不给旧case配新master，不从DB反推master，不做新凭据系统。本次在原test_worker_result_lease_delta.probe的finally close之前，为两种新增query mode调用原ModelOrchestrationTests.provider_receipt和原control.reconcile_request。original_control/master对象从当次生成保持，测试断言仍同一对象。产品scripts/和a520运行候选无修改。
+
+UNKNOWN由本次fresh合成provider执行一次后抛原TIMEOUT_UNKNOWN异常，经原worker自然写入，绝非把SUCCEEDED/旧DB/HOLD改为UNKNOWN。
+- query_known：原合成provider已完成本request结果，因客户端合成transport timeout返回UNKNOWN；结果只保存在本fixture闭包，以request_id索引。原ProviderQuery adapter返回这份真实合成结果，经原query合同签receipt；同一活master验证并由原reconcile_request恢复RESULT_RECOVERED。记录状态观察QUEUED→UNKNOWN→SUCCEEDED，attempt1，执行器总次数1，查询阶段新增执行0、query_request1。原审计含PROVIDER_RECONCILIATION_QUERY、REQUEST_RECONCILE及reconciliation行attempt1/RESULT_RECOVERED。
+- query_unknown：provider调用结果未确认，闭包没有结果。原helper查询返回None，产品原合同报RESULT_QUERY_RESULT_REQUIRED；receipt签发0、reconcile0、状态UNKNOWN保留。不能用该错误伪造receipt、availability证明或成功结果。
+
+原verify_provider_reconciliation_receipt会再调用issue函数重算canonical签名用于验证，因此known案例观测为query签发1+canonical验证1，不是两次query或执行；初版观察器计数误把验证计为签发，query-first.log/first-observer保留，修正仅计数分阶段，产品未改。
+
+## 原82b只跑本轮新增路径
+在原获准隔离固定runtime副本，保原test谱系和目录布局，使用本件更新test_worker_result_lease_delta.py与原49e5的prepare_only helper；fixed-source/三原文件pin及a520结果修复按原回执保持。新test复用原ResultLeaseDelta.run_mode生成fresh DB，原4个方法体不变且不执行。
+
+    PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tests <原解释器> -B -m unittest \
+      test_worker_result_lease_delta.ProviderQueryLifecycleDelta -v
+
+不要直接跑整个模块（会包含旧4项）。不启动现场服务/worker循环/监听/模型网络，不连旧HOLD/DB/历史case，不调用resume。每case在新隔离目录中保原上下文/同request证据完成query之后才close；ProviderQuery只做合成状态查询，不再次invoke。原查询函数按合法master读取该fixture自己的加密binding是原合同消费，不是从DB重建/替换秘密。
+
+## 材料与阶段回证
+query-lifecycle-0642目录0700、合成临时DB/脱敏JSON/日志0600。采用生命周期内完成查询方案，master/私钥/credential/receipt正文不导出；它们随活fixture结束，不给历史case新建替代key。交付日志只有known/unknown布尔、同对象确认、request/证据与receipt摘要、query count、executor追加数、原审计action/outcome。脱敏receipt摘要不是可在关闭后调用的query句柄，不能凭摘要重开旧query。
+
+回证分列：worker初始UNKNOWN→原query是否获得确定result→原receipt是否签发/验证→原reconcile状态/审计→执行器新增次数0。未知时如实保留UNKNOWN，无新receipt。当前master本体、provider结果正文、活认证context不进交付包/日志/GitHub。合成DB只在本次私有临时fixture内，不查询或修改任何既有case。
+
+本轮复用系统Python3.11+原已有vendor46.0.3比较依赖，无安装/新venv，不冒42.0.8锁验收。缺维护原证据QUERY-HANDLE-CHECK-0641.json安全副本不阻原代码闭环；本席未冒实读该维护件，只按桥交定位与亲核原实现修测试接线。
+
+## 回退与未完
+仅还原test_worker_result_lease_delta.py至a520、撤本说明；保a520产品修复/49e5准备逻辑/原4项与6测历史、旧HOLD/DB/回执/WIP。没有产品/权限/现服务变化需要回滚。原82b独立复核与其真实运行环境查询仍未在本席执行；此处只证明新授权纯离线合成query，不冒现场query接口或真实provider可用。
