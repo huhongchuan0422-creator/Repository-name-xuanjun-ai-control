@@ -11,6 +11,8 @@ from pathlib import Path
 import threading
 import time
 import sqlite3
+import os
+import stat
 import sys
 import cryptography
 import unittest
@@ -29,6 +31,9 @@ class IdentityEntryDispatchStartup(unittest.TestCase):
         self.f=fixtures.RegisteredDispatchTests();self.f.setUp();self.addCleanup(self.f.tearDown)
         self.m=self.f.fixture;self.root=Path(self.m.root)
         self.m.server.shutdown();self.m.server.server_close();self.m.thread.join(2)
+        self._prepare_inputs()
+
+    def _prepare_inputs(self,lifecycle_root=None,ledger_root=None):
         self.cfg=dict(schema_version=1,enabled=True,bindings=[dict(
             tenant_id='tenant-a',principal_id='developer-1',project_id='demo-project',task_id='demo-b',
             spec_sha256=self.m.supervisor._task('demo-b')['spec_sha256'],checkpoint_sha256='b'*64,
@@ -43,8 +48,10 @@ class IdentityEntryDispatchStartup(unittest.TestCase):
             serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
         self.source=self.root/'synthetic-source.json';self.write_source()
         self.dev=self.write('development.json',self.cfg)
-        lifecycle=self.root/'lifecycle';(lifecycle/'artifacts').mkdir(parents=True)
-        ledger=self.root/'ledger';ledger.mkdir()
+        lifecycle=self.root/'lifecycle' if lifecycle_root is None else Path(lifecycle_root)
+        (lifecycle/'artifacts').mkdir(parents=True)
+        ledger=self.root/'ledger' if ledger_root is None else Path(ledger_root)
+        ledger.mkdir(mode=0o700)
         self.host_config=dict(schema_version=1,enabled=True,tenant_id='tenant-a',issuer='fixture-source',
             lifecycle_root=str(lifecycle),ledger_root=str(ledger),namespace='fixture-ledger',writer='fixture-writer',
             contracts=list(self.f.role_contract.contracts),intake_plans=[])
@@ -169,5 +176,66 @@ class IdentityEntryDispatchStartup(unittest.TestCase):
             status,_,value=self.json_request(server,'/api/session/login',dict(username='synthetic-dev',password='synthetic-password'))
             self.assertEqual(status,200);self.assertEqual(value['roles'],['TASK_EXECUTOR'])
         self.assertEqual(self.invoke(serve,args),0)
+
+def prepare_only(output_root, *, entry_script=None):
+    """Export the existing synthetic fixture inputs; do not start any server/task.
+
+    output_root is a NEW private child below the caller's approved preparation
+    directory. Existing outputs are never overwritten. No production source,
+    binding, credential, DB or identity is requested or created by this fixture.
+    """
+    output=Path(output_root).resolve()
+    output.mkdir(mode=0o700)
+    inputs=output/'input';inputs.mkdir(mode=0o700)
+    fixture=IdentityEntryDispatchStartup()
+    fixture.f=fixtures.RegisteredDispatchTests()
+    fixture.f.prepare_only(output/'data')
+    fixture.m=fixture.f.fixture;fixture.root=inputs
+    try:
+        fixture._prepare_inputs(lifecycle_root=output,ledger_root=output/'ledger')
+        task_state=fixture.m.supervisor._task('demo-b')['state']
+        args=list(fixture.args)
+        source_root=Path(__file__).resolve().parents[1]
+        entry_path=str(entry_script or source_root/'scripts/task_center_development_identity_entry.py')
+        argv=[sys.executable,'-B',entry_path]+args
+        def export(name,value):
+            path=output/name;path.write_text(json.dumps(value,indent=2));path.chmod(0o600)
+            return str(path)
+        argv_file=export('startup-argv.json',argv)
+        host_map=export('host-map.json',dict(kind='SYNTHETIC_FIXTURE_NOT_FORMAL_AUTHORIZATION',
+            source=str(fixture.source),anchor=str(fixture.anchor),development=str(fixture.dev),
+            host=str(fixture.host),dispatch=str(fixture.dispatch),db=fixture.m.db,
+            task_id='demo-b',attempt_id='attempt-b',tenant_id='tenant-a',principal_id='developer-1',
+            entry_script=entry_path,host_bind='127.0.0.1',port=0))
+    finally:
+        fixture.f.close_prepared()
+    for path in output.rglob('*'):
+        path.chmod(0o700 if path.is_dir() else 0o600)
+    files=[dict(path=str(p.relative_to(output)),sha256=hashlib.sha256(p.read_bytes()).hexdigest(),
+                bytes=p.stat().st_size,mode=format(stat.S_IMODE(p.stat().st_mode),'04o'))
+           for p in sorted(output.rglob('*')) if p.is_file()]
+    dependencies={};fixed_release_dependencies={}
+    runtime_root=Path(entry_path).resolve().parents[1]
+    for module in list(sys.modules.values()):
+        path=getattr(module,'__file__',None)
+        if path and Path(path).resolve().is_relative_to(source_root) and Path(path).suffix=='.py':
+            path=Path(path).resolve()
+            dependencies[str(path.relative_to(source_root))]=hashlib.sha256(path.read_bytes()).hexdigest()
+        elif path and Path(path).resolve().is_relative_to(runtime_root) and Path(path).suffix=='.py':
+            path=Path(path).resolve()
+            fixed_release_dependencies[str(path)]=hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest=dict(kind='TC_D304_SYNTHETIC_PREPARE_ONLY_V1',formal_identity=False,
+        production_authorization=False,synthetic_signature_fixture=True,
+        servers_created=0,workers_started=0,model_network_calls=0,business_network_calls=0,
+        task_start_performed=False,prepared_task_state=task_state,
+        task_activation_deferred_to_authorized_phase=True,
+        synthetic_qualification='Original in-process QualifiedAdapter fixture only; no real model/provider',
+        argv_file=argv_file,host_map_file=host_map,output_root=str(output),files=files,
+        dependency_source_files=dependencies,fixed_release_loaded_files=fixed_release_dependencies,
+        python=sys.executable,cryptography=cryptography.__version__,
+        existing_test_setUp_not_called=True)
+    export('PREPARATION-MANIFEST.json',manifest)
+    return manifest
+
 
 if __name__=='__main__':unittest.main()

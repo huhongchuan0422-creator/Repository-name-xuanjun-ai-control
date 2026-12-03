@@ -61,7 +61,21 @@ class ProviderHandler(BaseHTTPRequestHandler):
 
 class ModelOrchestrationTests(unittest.TestCase):
     def setUp(self):
-        self.root=tempfile.mkdtemp();self.db=os.path.join(self.root,'state.sqlite3')
+        self._prepare_state(tempfile.mkdtemp())
+        self.server=ThreadServer(('127.0.0.1',0),ProviderHandler)
+        self.thread=threading.Thread(target=self.server.serve_forever);self.thread.daemon=True;self.thread.start()
+        self.url='http://127.0.0.1:%d' % self.server.server_port
+
+    def prepare_only(self,output_root):
+        os.mkdir(output_root,0o700)
+        self._prepare_state(os.fspath(output_root),start_task=False)
+        return self
+
+    def close_prepared(self):
+        self.fence.close();self.supervisor.close()
+
+    def _prepare_state(self,root,start_task=True):
+        self.root=root;self.db=os.path.join(self.root,'state.sqlite3')
         self.supervisor=Supervisor(self.db);self.authority=TestTenantAuthority(KEY)
         self.gateway=GatewayKernel(self.supervisor,self.authority)
         self.context=self.authority.issue('tenant-a','admin:owner')
@@ -69,12 +83,11 @@ class ModelOrchestrationTests(unittest.TestCase):
         self.gateway.register_graph(self.context,demo_graph('tenant-a'))
         self.fence=Fence(self.supervisor,os.path.join(self.root,'locks'))
         self.executor=TestOnlyExecutor(self.gateway,self.fence,self.context)
-        self.executor.start('demo-b','attempt-b',['fake:demo-b'],time.time()+600)
+        if start_task:
+            self.executor.start('demo-b','attempt-b',['fake:demo-b'],time.time()+600)
         self.master=Fernet.generate_key();self.control=ModelControl(self.gateway,self.context,self.master)
         self.control.record_task_spec('demo-b','test goal',['artifact'],['tests pass'])
-        self.server=ThreadServer(('127.0.0.1',0),ProviderHandler)
-        self.thread=threading.Thread(target=self.server.serve_forever);self.thread.daemon=True;self.thread.start()
-        self.url='http://127.0.0.1:%d' % self.server.server_port
+        self.url='http://127.0.0.1:0'  # unbound synthetic endpoint, never probed by preparation
 
     def tearDown(self):
         self.server.shutdown();self.server.server_close();self.thread.join(2)

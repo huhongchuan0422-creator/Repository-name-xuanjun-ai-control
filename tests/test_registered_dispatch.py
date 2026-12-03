@@ -27,6 +27,18 @@ class RegisteredDispatchTests(unittest.TestCase):
     def setUp(self):
         self.fixture=fixtures.ModelOrchestrationTests()
         self.fixture.setUp()
+        self._prepare_dispatch()
+
+    def prepare_only(self,output_root):
+        self.fixture=fixtures.ModelOrchestrationTests()
+        self.fixture.prepare_only(output_root)
+        self._prepare_dispatch()
+        return self
+
+    def close_prepared(self):
+        self.fixture.close_prepared()
+
+    def _prepare_dispatch(self):
         f=self.fixture
         f.provider();f.model();f.role();f.qualify()
         f.control.set_quota_status('free','AVAILABLE','ISOLATED_TEST_ONLY',
