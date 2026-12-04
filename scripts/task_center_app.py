@@ -41,7 +41,7 @@ from task_center_mcp_dispatch_host import (WRITE_TOOLS, dispatch_rpc,
     check_existing_bindings)
 from task_center_mcp_auth import MCPAuthorizationStore
 from task_center_mcp_service import (MCPModelWorkerLoop,MCPServiceLease,
-                                     MCPTaskService,
+                                     MCPTaskNotVisible,MCPTaskService,
                                      ensure_schema as ensure_mcp_task_schema,
                                      recover_incomplete_mcp_starts)
 from digital_twin_projection import build_projection as build_twin_projection
@@ -1616,6 +1616,13 @@ def build_handler(db_path, authority_key, tenant_id, principal_id,
                     self._send(202,b'','application/json; charset=utf-8');return
                 self._send(200,_json_bytes(result),
                   'application/json; charset=utf-8')
+            except MCPTaskNotVisible:
+                self.close_connection=True
+                sys.stderr.write('task-center-app: reject stage=MCP_TOOL_CALL '
+                  'code=MCP_TASK_NOT_VISIBLE\n')
+                self._send(404,_json_bytes({'error':'not_found',
+                  'error_description':'MCP_TASK_NOT_VISIBLE'}),
+                  'application/json; charset=utf-8',[('Connection','close')])
             except (ValueError,TypeError,UnicodeDecodeError,
                     json.JSONDecodeError) as exc:
                 self._mcp_post_rejection(path,exc,rejection_stage)
