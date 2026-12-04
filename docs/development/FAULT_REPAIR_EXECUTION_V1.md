@@ -32,9 +32,9 @@ report = execute_fault_repairs(
 
 输入：`tests/fixtures/fault_repair_owner_cases_20261204.json`。仅来自本次Owner转交的元数据，未独立请求现场/读取秘密。用相同组件、空handlers投影：不产生HTTP、安装、claim、授权或现场回退。
 
-- 你呼我为：330cef代码级health200复用；网络请求拒绝作为已知FAILED，不重调用。生效VHOST/upstream仍待原发布岗核，NOT_RUN，不跨Writer修改。与MCP不同resource，无相互依赖、无互等。回退由原330cef/发布岗已核代码或配置前像执行，具体配置摘要未交则UNKNOWN，不猜版本。
-- MCP：原82b a520 10:57已加载且health/ready200，引用结果不重装；11:01官方probe OAuth错误作为FAILED。后续ClaimHost/绑定依据实际OAuth响应串行，静态存在不等已绑定；tools/list依赖前序未成功则NOT_RUN。实际定位修复仍在原82b/OAuth/ClaimHost原岗位；完整会话由原表核，不凭昵称编造。
-- 两单整链均NOT_RUN/NOT_ACCEPTED：前者网络与生效VHOST/upstream未闭环，后者OAuth/ClaimHost/绑定/tools-list未闭环。即使TC加载完成也不重新安装。全部角色动作由原岗留现场回执，本开发只交组件及回放。
+- 12:13更新：你呼我为11:40宿主真实HTTP200及同ID接收停止已证；egress原网络仍未修。宿主接收链成功不等egress修复，不再把两条网络范围混为一谈。生效VHOST/upstream具体配置若未核仍记UNKNOWN，不撤销已取得的宿主实证、不追加其为开发完成前置。现场由原330cef/发布岗负责，本组件不新请求。
+- MCP原82b a520 10:57加载及health/ready200继续复用，不重装；最新原probe证据是30秒超时、无内部阶段，不能再将其归因OAuth、401或过期。ClaimHost/绑定/tools-list仍未证，后续依据实际阶段响应串行定位，不从静态类名或历史项ID猜根因。fixture保留mcp-oauth-probe旧ID仅为历史兼容，不表示已定位OAuth。
+- 两单互不依赖。开发交付COMPLETED；现场部署与真实来源验收仍未完成，两单整链不报PASS。原REPAIR-OWNER-CASES-OUTPUT-20261204.json仅是11:21旧输入回放的不可改历史，不作为12:13最新现场结论；本次只更新元数据/文档，未重新回放或重跑12/旧8测试。
 
 ## 复测/恢复
 

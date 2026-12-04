@@ -25,7 +25,7 @@
       "observed_result": {
         "status": "FAILED",
         "evidence_ref": "330cef:reported-network-rejected",
-        "reason": "原网络请求已拒绝，不重调用"
+        "reason": "原egress网络仍未修；不混同11:40宿主真实HTTP200及同ID接收停止已证"
       }
     },
     {
@@ -53,7 +53,7 @@
     },
     {
       "id": "mcp-oauth-probe",
-      "executor_role": "原82b/原OAuth接件岗",
+      "executor_role": "原82b/官方probe原接件岗",
       "resources": [
         "mcp-auth-state"
       ],
@@ -63,8 +63,9 @@
       "read_only": true,
       "observed_result": {
         "status": "FAILED",
-        "evidence_ref": "82b:11:01-official-probe-oauth-error",
-        "reason": "实际OAuth错误；tools/list未成功"
+        "evidence_ref": "82b:reported-official-probe-30s-timeout",
+        "reason": "30秒超时，无内部阶段；不是已定位OAuth/401/过期",
+        "legacy_id_note": "保留原项ID，不以ID推断失败阶段"
       }
     },
     {
@@ -77,7 +78,7 @@
         "mcp-oauth-probe"
       ],
       "authorized": false,
-      "not_run_reason": "先核原OAuth实际响应；静态ClaimHost/绑定未证，不猜根因",
+      "not_run_reason": "原probe30秒超时无内部阶段；后续按实际阶段证据定位，静态ClaimHost/绑定未证，不预判OAuth根因",
       "rollback_ref": "原ClaimHost/绑定前像，具体保护ref未交UNKNOWN"
     },
     {
@@ -91,7 +92,27 @@
       ],
       "read_only": true,
       "authorized": false,
-      "not_run_reason": "前序OAuth/ClaimHost未通过；禁止把health200当tools/list成功"
+      "not_run_reason": "原probe未成功且无内部阶段；tools/list未证，不以health200冒成功"
     }
-  ]
+  ],
+  "latest_update_source": "main 2026-12-04 12:13 GMT+8 original task update",
+  "latest_results": {
+    "uk_host_1140": {
+      "status": "PASSED",
+      "evidence": "宿主真实HTTP200+同ID接收停止已证",
+      "scope": "原330cef现场证据转交；本组件未调用现场"
+    },
+    "uk_egress": {
+      "status": "FAILED",
+      "reason": "原egress网络仍未修"
+    },
+    "mcp_probe": {
+      "status": "FAILED",
+      "reason": "原30秒超时，无内部阶段；不归因401、过期或已定位OAuth",
+      "tools_list": "NOT_PROVEN"
+    },
+    "development": "COMPLETED",
+    "site_deployment": "NOT_COMPLETED",
+    "real_source_acceptance": "NOT_COMPLETED"
+  }
 }

@@ -27,3 +27,7 @@ SOURCE-DELTA-RECEIPT.json证明原组件全部原字节为新文件不变前缀�
 已尝试沿已知原仓读取私有交接#3：gh issue view 3 --repo huhongchuan0422-creator/Repository-name-xuanjun-ai-control --json title,body,comments，exit127，gh: not found；当前目录可用工具无GitHub issue读取工具。未装CLI、未索新权限、未读凭据，未声称已读#3。本轮按Owner已完整转交规则实施，不以此阻开发。远端增量备份结果另附BACKUP-RECEIPT，未成功不得冒称GitHub同步。
 
 开发回退：对本次完整提交git revert，保其他Writer/WIP和原功能；不覆盖DB/故障历史。现场本轮无改动，无需/未执行服务回退。原sample缺失不阻本组件开发，也未因此新造sample/claim/授权。
+
+## 12:13来源更正（覆盖上文旧现场描述，不改11:21历史回放/测试原证）
+main已核收开发交付，状态COMPLETED。你呼我为11:40宿主真实HTTP200+同ID接收停止已证，egress原网络仍未修；不是所有网络都未成功。MCP最新证据为原30秒超时、无内部阶段；上文11:01 OAuth错误是旧转交说法，现撤销其根因归属，不称401/过期。ClaimHost/绑定/tools-list仍未证，现场部署/真实来源验收仍未完成；不重装、不跨Writer、不冒整链通过。
+本次仅更新fixture证据元数据与文档；原12/旧8不重跑、原输出和测试日志保留历史时点，不拿旧回放冒最新现场。代码提交1ff495a033121c03f5c73b7bbc2bdf537a2b18bc保持；后续metadata提交不改组件代码。备份仍交main沿原网络入口续接，无换源强推。
