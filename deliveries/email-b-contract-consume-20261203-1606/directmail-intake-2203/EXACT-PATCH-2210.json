@@ -1,0 +1,11 @@
+{
+  "at": "2026-12-04T22:10:59.231384+08:00",
+  "source_exact": "/var/tmp/mail-b-aliyun-handoff-rpfc2huo/candidate.patch",
+  "expected_sha256": "63a88b97dcad40f0c4a9d348e3d4486e80f45c3c2b7919da22bc6ac6f1bf3a18",
+  "host_ref": "current original UK TC host session",
+  "identity_changed": false,
+  "protected_examples_opened": false,
+  "error_type": "FileNotFoundError",
+  "errno": 2,
+  "stage": "read exact nonsecret candidate.patch"
+}
