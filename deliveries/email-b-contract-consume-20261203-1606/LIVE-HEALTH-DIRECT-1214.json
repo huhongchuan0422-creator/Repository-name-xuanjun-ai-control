@@ -1,0 +1,24 @@
+{
+  "at": "2026-12-04T12:14:12.286656",
+  "surface": "original_direct_loopback_healthz",
+  "proxy_env_used": false,
+  "mail_runtime_flag_in_effective_unit": false,
+  "interpreter_matches_original": true,
+  "initial_default_client_http": 502,
+  "http_status": 200,
+  "safe_health": {
+    "state": "UP",
+    "mode": "TEST_ONLY",
+    "outbound": "DISABLED",
+    "provider_connection_test": "ENABLED",
+    "mcp_model_worker": "RUNNING"
+  },
+  "projected_fields": {
+    "cryptography": false,
+    "cryptography_version": false,
+    "mail_ready": false,
+    "mail_provider_config": false,
+    "provider_resolver": false,
+    "mail_runtime_loaded": false
+  }
+}

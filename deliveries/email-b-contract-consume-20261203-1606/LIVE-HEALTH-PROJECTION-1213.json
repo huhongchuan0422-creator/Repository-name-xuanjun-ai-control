@@ -1,0 +1,9 @@
+{
+  "at": "2026-12-04T12:13:51.872883",
+  "surface": "original_service_loopback_healthz",
+  "authenticated": false,
+  "service_config_body_read": false,
+  "mail_flag_in_effective_unit_argv": false,
+  "original_private_interpreter_declared": true,
+  "http_status": 502
+}
