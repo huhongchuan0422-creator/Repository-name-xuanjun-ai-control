@@ -1,0 +1,20 @@
+{
+  "at": "2026-12-04T22:59:14.254969+08:00",
+  "original_B_source_head": "8d21e822e75fde913a95cadb7d731b522c19f240",
+  "original_B_branch": "candidate/tc-b-mail-wiring-20261203",
+  "source_clean_independently_checked": true,
+  "visible_exec_sessions_active": false,
+  "sole_source_writer_assignment": "original c30f, retained; no new writer claimed",
+  "OS_global_writer_lock_checked": false,
+  "TC_current_metadata": "/opt/xuanjun-task-center-test/releases/1796388584-tc-repeat-renewal-b112b7e",
+  "TC_not_new_customer_deployment": true,
+  "email_send_receive": "ACCEPTED_BY_OWNER_2255_2256",
+  "entire_CRM": "NOT_ACCEPTED",
+  "existing_feature_evidence": "original c30f current source review: registration/verify/login/logout/recovery/reset/revoke sessions and CRM original flows present",
+  "original_developer_code_gap": "authenticated standalone change-password entry not yet found by original c30f; recovery/reset not equivalent",
+  "next_installation_operation": "original customer/B Unix frozen artifact handoff, then version-pinned maintenance staging with route/runtime/assets/service-UID binding; no install attempted now",
+  "exact_artifact_gap": "DirectMail candidate.patch with pinned SHA remains unreadable here per22:10 errno2; need nonsecret persistent artifact, not repeated mail test",
+  "existing_mapping_bridge": "original 82b newly accepted b772d7ca via main, no new agent or generic approval",
+  "0400_source_boundary_preserved": true,
+  "live_service_or_configuration_changed": false
+}

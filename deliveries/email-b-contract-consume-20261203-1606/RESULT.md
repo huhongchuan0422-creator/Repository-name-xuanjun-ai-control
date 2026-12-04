@@ -194,3 +194,12 @@ DirectMail同时保留22:03:01精确ENOENT回执：指定/var/tmp目录在本英
 
 ## 22:09准确文件补件／22:10:59亲查
 以当前原英国TC会话原身份只读准确/var/tmp/mail-b-aliyun-handoff-rpfc2huo/candidate.patch，仍FileNotFoundError errno2；无读取/列出同目录示例、无换身份/主机/猜路径。SHA尚不能亲核、candidate.patch未冻存、未能交c30f副本。EXACT-PATCH-2210.json保本次原错。请父桥直接将预期63a88b97dcad40f0c4a9d348e3d4486e80f45c3c2b7919da22bc6ac6f1bf3a18的非秘密patch作为可读持久附件交本目录，并附实际产生主机ref；不要再只给本会话不存在的相同绝对路径。服务映射承接Owner新受理b772d7ca，不占TC，不再反复索旧客户unit；该短ref不自行补全未知session。真实DirectMail材料received=false/runtime_resolvable=false，无认证/网络发送/新账号/AccessKey请求，不重跑旧网络/mock。
+
+## Owner22:55/22:56邮件收口决定（22:57原单记录）
+邮件发送/收件任务已验收。Owner本人确认收到DirectMail测试验证码，来源om_x100b7e19084948a4ce70a62a2380fb5；其后明确邮箱测试通即任务验收、转注册登录改密及CRM，来源om_x100b7e19046cf4a0df8bb86e51b5f26。以上来源由原消息桥交，本席不冒新SMTP发送/独立收件测量，未取验证码/AccessKey/重发。此前尚未实际送达验收的历史状态由此Owner验收决定取代，但不能倒填本席received/runtime_resolvable已真核。
+后续仍原B工单与原c30f开发/aa281部署，覆盖注册→邮件验证→登录→修改密码→找回密码及既有CRM，不从零建CRM/恢复暂停项目。邮件子项ACCEPTED，整体CRM/B正式runtime与业务验收仍待原路径逐项读回；原route/source/候选和0400边界保持。落盘OWNER-MAIL-ACCEPTANCE-2257/OWNER-ACCEPTANCE.json。
+
+### 22:58原实现/责任/接装续办核实
+原B source目录独立git只读核：candidate/tc-b-mail-wiring-20261203，HEAD8d21e822e75fde913a95cadb7d731b522c19f240，clean/0 changed paths；本席process sessions=[]，未持全局writer锁，不将本席无进程冒所有岗位无writer。原c30f唯一源码责任保留，未新派/切模型/从零CRM。本人实读其新回执：注册邮件验证登录退出、邮件找回/重置密码和旧会话撤销及原CRM主流程已有源码；独立登录态修改密码入口为其首个明确代码缺口，不能拿找回重置冒该功能。
+本席新读current仅路径metadata已为1796388584-tc-repeat-renewal-b112b7e，不再拿22:06旧a520作为当前现场base；不读取native/.git/HEAD/0400拒目标，不改TC或覆盖其他任务新成果。客户/B Unix候选仍只候选，不从TC current推客户服务已部署。
+下一接装精确材料：DirectMail同SHA非秘密补丁/同版冻结制品在本席尚未取得（22:10准确patch errno2原证据沿用，不再重试路径）；由main原桥交真实可读持久代码及before/after合同。原服务运行映射沿原82b新受理b772d7ca内部补runtime/assets/socket/UID及原route引用，不泛索Owner重复审批/第三JSON，不占TC；两项具备才出原维护stage/恢复点/加载操作，不以mail Owner验收替代代码交件或新造服务身份。CRM部署范围/profile沿原业务合同核，不私把LOGIN_ONLY合成候选切FULL冒正式CRM通过。代码新增修改密码归原c30f，不越0400写拒。当前未实际安装或重复发信，邮件子项已验收保持，不再索验证码/AccessKey。

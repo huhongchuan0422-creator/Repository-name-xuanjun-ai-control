@@ -1,0 +1,29 @@
+{
+  "recorded_at": "2026-12-04T22:58:08.528336+08:00",
+  "owner_confirmed_received_at": "2026-12-04 22:55 Asia/Shanghai, as relayed",
+  "owner_acceptance_decision_at": "2026-12-04 22:56 Asia/Shanghai, as relayed",
+  "owner_sources": [
+    "om_x100b7e19084948a4ce70a62a2380fb5",
+    "om_x100b7e19046cf4a0df8bb86e51b5f26"
+  ],
+  "status": "ACCEPTED_BY_OWNER",
+  "accepted_scope": "\u90ae\u4ef6\u53d1\u9001/\u6536\u4ef6\u4efb\u52a1\u5df2\u9a8c\u6536",
+  "evidence_type": "Owner\u672c\u4eba\u786e\u8ba4\u6536\u4ef6\u4e0e\u9a8c\u6536\u51b3\u5b9a\uff1b\u672c\u5e2d\u672a\u91cd\u65b0\u53d1\u9001\u6216\u8bfb\u53d6\u9a8c\u8bc1\u7801",
+  "not_claimed": [
+    "entire CRM accepted",
+    "B formal runtime or Unix route independently verified from this confirmation",
+    "local possession of SMTP password or original send receipt"
+  ],
+  "no_further_test_send_or_code_request": true,
+  "follow_on_original_scope": [
+    "registration",
+    "email verification",
+    "login",
+    "change password",
+    "password recovery",
+    "existing CRM main chain"
+  ],
+  "development_owner": "original c30f",
+  "maintenance_owner": "original aa281",
+  "source0400_boundary_preserved": true
+}
