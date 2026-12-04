@@ -1,0 +1,63 @@
+{
+  "at": "2026-12-04T20:04:02.465751+08:00",
+  "candidate_commit": "624f7c475d465162f866890c27e3ef594a0e1a07",
+  "candidate_sha256": "edc75e5d26b7d02efdc3885b964112f34b0c774b7fa06392cbcc2170a438c40f",
+  "candidate_installed": false,
+  "source_release_used_for_imports": "/opt/xuanjun-task-center-test/releases/1796344924-tc-worker-lease-a520c12",
+  "interpreter": "system Python3.11 with existing compatible comparison cache",
+  "private_service_runtime_tested": false,
+  "real_type_modules_no_stubs": true,
+  "real_unix_socketpair_peer_checks": {
+    "matching_actual_socketpair_uid": "PASS",
+    "wrong_uid": "NGINX_PEER_REQUIRED",
+    "duplicate_header": "SINGLE_PROXY_ORIGIN_REQUIRED",
+    "tcp": "TRUSTED_UNIX_PROXY_REQUIRED",
+    "uninjected_default": "TRUSTED_PROXY_NOT_CONFIGURED"
+  },
+  "socketpair_uid_is_test_process_not_claimed_nginx": true,
+  "candidate_consumption": {
+    "original_factory_reference": true,
+    "mail_binding_passed_to_factory": true,
+    "original_profile_consumed": true
+  },
+  "counts": {
+    "real_network": 0,
+    "send": 0,
+    "fake_auth_shape": 1,
+    "serve_observation": 1,
+    "reader": 3
+  },
+  "serve_listener_substituted_only": true,
+  "actual_listener_started": false,
+  "business_db_opened": false,
+  "actual_provider_material_read": false,
+  "original_public_source_pins": {
+    "scripts.pr122_customer_source": {
+      "relative_path": "scripts/pr122_customer_source.py",
+      "sha256": "3e8d531ede69577b72b6ee9089fdc8f481b2f91578f19e0e44d1841c168f3471"
+    },
+    "scripts.pr122_customer_http": {
+      "relative_path": "scripts/pr122_customer_http.py",
+      "sha256": "72822ce89b3b6c818a9a17155eb53c94d702ddd6d8e4b2a4b33088abe4f5be9a"
+    },
+    "scripts.community_mini_host_config": {
+      "relative_path": "scripts/community_mini_host_config.py",
+      "sha256": "6cc2653410792e6dce314b97f6e0903529aa16f38ae25914e245256ba629019a"
+    },
+    "scripts.community_mail_delivery": {
+      "relative_path": "scripts/community_mail_delivery.py",
+      "sha256": "68de17577c540dc5072df4e58708badfc9f7173c5f06b60cf8b8c920e9005de1"
+    },
+    "scripts.pr122_customer_ops": {
+      "relative_path": "scripts/pr122_customer_ops.py",
+      "sha256": "aa1bd4cf4720879207f040af1d73043588149c9d4abc3c8e4209459e6bac9349"
+    },
+    "scripts.pr122_customer_profile": {
+      "relative_path": "scripts/pr122_customer_profile.py",
+      "sha256": "b23d8bb8c9d355d4a557ec38bd624d0f768430638398dccc3463a463c7042042"
+    }
+  },
+  "deployment_route_approval": "NOT_ESTABLISHED_FROM_THIS_DELIVERY",
+  "fixed_customer_socket_contract": "/run/xuanjun-customer-api/http.sock",
+  "TC_TCP_launcher_changed": false
+}

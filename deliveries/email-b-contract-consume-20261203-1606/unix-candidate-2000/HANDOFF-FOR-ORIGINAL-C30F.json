@@ -1,0 +1,32 @@
+{
+  "candidate_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/unix-candidate-2000/task_center_pr122_mail_unix.py",
+  "candidate_commit": "624f7c475d465162f866890c27e3ef594a0e1a07",
+  "candidate_sha256": "edc75e5d26b7d02efdc3885b964112f34b0c774b7fa06392cbcc2170a438c40f",
+  "validation_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/unix-candidate-2000/DELTA-RESULT.json",
+  "source_field_contract": {
+    "entry": "task_center_pr122_mail_unix.main -> serve_configured_customer -> original pr122_customer_http.serve",
+    "cli": [
+      "--customer-runtime-config-file",
+      "--customer-assets-directory"
+    ],
+    "required_explicit_profile": "OFFICIAL_LOGIN_ONLY_V1 or existing approved FULL; candidate refuses absent profile",
+    "provider_reference": "runtime.mail_provider_config -> original load_protected -> original optional_mail_configuration -> original configured_center partial",
+    "no_provider_path": "original local_center only; not real transport readiness",
+    "source_identity": "original serve constructs TrustedNginxSource using existing nginx passwd identity, real AF_UNIX connection + SO_PEERCRED + single overwritten source header",
+    "socket_fixed_in_original_serve": "/run/xuanjun-customer-api/http.sock",
+    "socket_group_and_mode": "original nginx group, 0660; no mode/owner change executed",
+    "assets_ref": "existing approved static assets location required, not allocated here"
+  },
+  "candidate_vs_live": {
+    "candidate_installed": false,
+    "actual_source_imports_from": "/opt/xuanjun-task-center-test/releases/1796344924-tc-worker-lease-a520c12",
+    "TC_TCP_launcher_modified": false,
+    "original_service_private_interpreter_verified_in_this_test": false,
+    "actual_socket_started": false
+  },
+  "next_development_target": "agent:developer:subagent:c30f07e1-8640-462b-8b5f-d2d2e666e654 via original main",
+  "first_installation_input_not_established": "existing approved B/customer route -> fixed Unix socket -> actual service identity/pinned nginx UID -> owned protected runtime and assets mapping; original serve constants are not approval",
+  "do_not_create_new_service_or_route_or_modify0400_source": true,
+  "provider_intake_independent": true,
+  "external_delivery_sent": false
+}

@@ -1,0 +1,9 @@
+{
+  "at": "2026-12-04T20:02:06.096583",
+  "source_commit": "624f7c475d465162f866890c27e3ef594a0e1a07",
+  "source_path": "evidence/mail-b-unix-wiring-20261204/task_center_pr122_mail_unix.py",
+  "candidate_sha256": "edc75e5d26b7d02efdc3885b964112f34b0c774b7fa06392cbcc2170a438c40f",
+  "source_is_archived_candidate_not_installed": true,
+  "existing_TC_launcher_not_changed": true,
+  "runtime_provider_profile_not_read": true
+}
