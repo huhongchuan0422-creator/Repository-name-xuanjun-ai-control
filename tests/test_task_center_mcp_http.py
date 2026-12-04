@@ -187,6 +187,22 @@ class MCPHTTPTests(unittest.TestCase):
           'https://'+HOST+'/task-center-test',
           'https://'+HOST+'/task-center-test/mcp')
 
+    def test_missing_mcp_task_returns_not_found(self):
+        from unittest.mock import patch
+        identity={'tenant_id':'tenant-mcp','principal_id':'owner-1',
+                  'project_id':'project-mcp','scopes':['task:read']}
+        headers={'Content-Type':'application/json','Authorization':'Bearer fixture'}
+        with patch.object(MCPAuthorizationStore,'authenticate',return_value=identity):
+            for name in ('task_get','task_query_result'):
+                with self.subTest(tool=name):
+                    rpc={'jsonrpc':'2.0','id':'absent','method':'tools/call',
+                      'params':{'name':name,'arguments':{'task_id':'fixture-missing'}}}
+                    with self.assertRaises(HTTPError) as invisible:
+                        self.request('/mcp','POST',json.dumps(rpc).encode(),headers)
+                    self.assertEqual(invisible.exception.code,404)
+                    self.assertEqual(json.loads(invisible.exception.read()),{
+                      'error':'not_found','error_description':'MCP_TASK_NOT_VISIBLE'})
+
     def test_health_reports_actual_worker_thread_state(self):
         value=json.loads(self.request('/healthz').read().decode())
         self.assertEqual(value['mcp_model_worker'],'RUNNING')
