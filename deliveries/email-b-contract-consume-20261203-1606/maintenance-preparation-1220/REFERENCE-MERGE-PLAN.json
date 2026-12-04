@@ -1,0 +1,60 @@
+{
+  "state": "OFFLINE_UNBOUND_MAINTENANCE_PREPARATION_NOT_DEPLOYABLE",
+  "owner_does_not_supply_runtime_json_or_path": true,
+  "runtime_base_source": "reuse existing approved protected LOGIN_ONLY base; never ask Owner for a third JSON",
+  "provider_selection": {
+    "real_scheme_previously_approved": "NOT_ESTABLISHED",
+    "prior_SMTP2GO_HTTP_evidence": "synthetic only, not an actual account approval",
+    "preferred_option": "existing supported HTTP provider, one API credential or existing protected SecretRef",
+    "alternative_only_if_no_existing_HTTP": "existing SMTP account; obtain only its required fields after selection, never both sets"
+  },
+  "runtime_fields_reused_without_disclosure": [
+    "deployment_profile",
+    "keys",
+    "active_key",
+    "providers"
+  ],
+  "one_field_merge": "mail_provider_config",
+  "runtime_absolute_ref": null,
+  "provider_config_absolute_ref": null,
+  "secretref": null,
+  "reference_chain": [
+    "--customer-runtime-config-file -> protected runtime JSON",
+    "runtime.mail_provider_config -> protected provider JSON",
+    "bindings[].secret_ref -> existing account-bound protected_secretref_resolver"
+  ],
+  "official_store_not_automatically_file_secretref": true,
+  "no_secret_get_or_export": true,
+  "secret_received": false,
+  "test_recipient_scope_received": false,
+  "caller": {
+    "existing_contract": "TrustedNginxSource(AF_UNIX peer SO_PEERCRED + pinned uid + single overwritten source header)",
+    "peer_socket_deployment_ref": null,
+    "approved_pinned_peer_uid_ref": null,
+    "actual_main_customer_source_identity_injection_ref": null,
+    "configuration_bridge_session": "agent:repair-installer:subagent:82b604dc-b843-4447-9f6b-905547839b70",
+    "source_business_delta_owner": "original c30f via main if no existing mapping",
+    "not_MCP_OAuth": true,
+    "no_new_identity_or_uid_guess": true
+  },
+  "owner_minimum_intake": [
+    "selected existing provider identity and its necessary credential through an actually available masked channel, OR existing protected SecretRef",
+    "one approved test recipient protected ref and scope validity; no duplicate sending permission"
+  ],
+  "official_ui": {
+    "documented_page": "authenticated Control UI Settings -> Secrets",
+    "kind": "secret",
+    "current_login_restored": false,
+    "page_observed_available": false,
+    "masked_form_submitted": false,
+    "no_claim_of_current_readiness": true
+  },
+  "runtime_path_allocation_responsibility": "aa281 via original approved service protection storage/82b maintenance boundary; no path is claimed allocated",
+  "effects": {
+    "live_runtime_written": false,
+    "unit_changed": false,
+    "resolver_called": false,
+    "authenticate": false,
+    "send": false
+  }
+}

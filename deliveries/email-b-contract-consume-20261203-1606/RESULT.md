@@ -147,3 +147,10 @@ caller独立分界新实证：实际源码pr122_customer_source.py:11–21 Trust
 
 ### 12:18参数准备已核收
 已本人实读MAIL-RUNTIME-MERGE-PREPARE-20261204-1218.md；原解释器及全部argv保留，只加真实runtime flag，不用基础unit系统python覆盖最终私有解释器。82b的80dropin errno13已停，本席不代读。准备件不是已改unit/已认证/新测试；loader可能authenticate，不能真ref预检。未受控接件前无合法ref可交，不送占位。source映射仅核原受信caller现状，不新增action/身份门禁、不等MCP OAuth。中断backup工具未dispatch，process无新执行、BACKUP-INTAKE1216不存在，故本次正常补该增量。
+
+## 2026-12-04 12:20责任纠正并继续无外效维护准备
+首本地工具12:20:22+08 exit0。Owner明确：用户只需所选provider必要凭据/已有SecretRef及唯一测试收件scope期限，runtime JSON/绝对ref/resolver关联由aa281维护准备。本次supersede12:16将runtime文件列入Owner三份必交项，不再要求Owner编JSON/路径或追加审批。已继续实际产出runtime.template.json、单HTTP provider.template、REFERENCE-MERGE-PLAN.json和PREPARATION-CHECK.json；对固定775 AST提取字段核，runtime模板字段恰为4原投影字段+mail_provider_config，JSON roundtrip通过。所有真实值/路径为空，显式NOT_DEPLOYABLE，不冒已有保护ref，不会交82b当可应用配置。
+原真实transport并未选定；既存SMTP2GO HTTP仅合成证据不等真实账号。维护先备优先复用现有支持HTTP的一份模板，Owner只需确认其现成HTTP provider并通过届时实际可用的masked入口交必要API凭据/已有ref及sender归属引用；若只有现成SMTP，确认选该方案后才收其必需材料，不现在同时索两套，不新开provider。原runtime内keys/active_key/providers等既有基础配置由本岗沿原保护配置桥复用，不让Owner再交一套SMTP或data keys，只改mail_provider_config关联。runtime路径分配和原account-bound resolver映射归本岗接件后原受控维护入口，不get秘密或把Gateway store项名当file SecretRef。当前尚未受控收到provider/收件材料，但未因此停模板/字段映射准备。
+12:21:22 caller静态对应实证：current task_center_app.main(customer_source_identity=None)，唯一2032行main()没有传source；原TrustedNginxSource需AF_UNIX/SO_PEERCRED/pinned UID。原1218桥件没有给已有socket/peer_uid/启动注入映射，不能以“可保留”当已存在；精确内部缺三字段=原Unix socket/peer部署ref、原pinned uid登记ref、原caller注入customer_source_identity的入口引用。原TC配置桥82b按已有部署交接核这三字段；若确无既有注入则main续原c30f最小业务接线，不造新身份/新uid/第二实现，不向Owner索secret替代source，也不混MCP OAuth。未读任何受拒dropin/秘密/环境/DB，未import业务、authenticate、网络/发信、改unit/restart。
+官方Settings→Secrets只是已核文档功能，必须已有认证Control UI；当前登录恢复另线，本席未实见页面/未提交，明确**入口当前可用性NOT_OBSERVED，不称已就绪**。无需再索同一发送授权。原单保留，收到合法材料后本席负责生成实际可消费runtime/引用交原参数merge，而非把模板当批准或让Owner自造第三文件。
+证据maintenance-preparation-1220/{runtime.template.json,http-provider.template.json,REFERENCE-MERGE-PLAN.json,PREPARATION-CHECK.json,CALLER-MAPPING-CHECK.json}。这些是无秘密、未绑定维护产物，不是新合成测试/现场加载或真实收发验收；原d1a+a520/回退/任务历史保留。

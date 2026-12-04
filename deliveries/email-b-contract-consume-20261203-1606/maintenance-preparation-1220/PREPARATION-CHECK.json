@@ -1,0 +1,9 @@
+{
+  "at": "2026-12-04T12:20:59.032376",
+  "fixed_prepare_sha256": "9df4a1547de79ed9e9b828dc13ebc8d459181276c28ed47c88c08dac0943e40a",
+  "runtime_field_set_matches_fixed775_projection": true,
+  "json_roundtrip": true,
+  "credentials_in_templates": false,
+  "ready_for_live_load": false,
+  "authentication_network_send": 0
+}

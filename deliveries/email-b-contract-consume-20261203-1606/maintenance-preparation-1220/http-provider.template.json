@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "endpoint_allowlist": [],
+  "bindings": [
+    {
+      "provider": null,
+      "account_id": null,
+      "transport": "HTTP",
+      "endpoint": null,
+      "quota_scope": null,
+      "from_address": null,
+      "secret_ref": null
+    }
+  ]
+}

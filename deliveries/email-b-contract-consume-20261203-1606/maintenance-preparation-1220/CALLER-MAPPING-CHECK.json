@@ -1,0 +1,19 @@
+{
+  "at": "2026-12-04T12:21:22.706479",
+  "source": "current/scripts/task_center_app.py static AST, no import",
+  "customer_source_identity_default_none": true,
+  "file_main_invocations_supply_customer_source_identity": false,
+  "main_direct_call_lines": [
+    2032
+  ],
+  "existing_direct_entry_source_injection_established": false,
+  "missing_existing_deployment_fields": [
+    "approved Unix peer/socket mapping ref",
+    "original pinned Nginx uid mapping ref",
+    "existing caller injection into main(customer_source_identity=...)"
+  ],
+  "bridge_record": "tc-successor-intake-20261128/MAIL-RUNTIME-MERGE-PREPARE-20261204-1218.md",
+  "bridge_session": "agent:repair-installer:subagent:82b604dc-b843-4447-9f6b-905547839b70",
+  "no_MCP_or_provider_secret_needed_for_source_mapping": true,
+  "no_changes_made": true
+}
