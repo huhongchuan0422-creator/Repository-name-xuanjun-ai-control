@@ -183,7 +183,7 @@ class MCPAuthorizationStore(object):
             raise ValueError('OAUTH_SCOPE_REJECTED')
         self._assert_formal(session)
         principal=session['principal_id'];project='project-mcp'
-        if 'TASK_EXECUTOR' in session.get('roles',[]):
+        if {'TASK_EXECUTOR','TASK_REVIEWER','TASK_ACCEPTOR'}.intersection(session.get('roles',[])):
             if self._authorization_identity is None:
                 raise ValueError('OAUTH_SELF_SCOPE_NOT_CONNECTED')
             identity=self._authorization_identity(session,requested)
@@ -193,6 +193,8 @@ class MCPAuthorizationStore(object):
                 not isinstance(identity.get('project_id'),str) or not identity['project_id']):
                 raise ValueError('OAUTH_SELF_IDENTITY_BINDING_REQUIRED')
             project=identity['project_id']
+        elif 'TASK_CENTER_ADMIN' not in session.get('roles',[]):
+            raise ValueError('OAUTH_SELF_DEVELOPMENT_SCOPE_REQUIRED')
         db=self.connect()
         try:
             row=db.execute('''SELECT redirect_uris_json FROM mcp_oauth_clients

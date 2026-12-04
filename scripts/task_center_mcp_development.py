@@ -118,7 +118,10 @@ class DevelopmentHost:
 
     def oauth_identity(self,session,requested_scopes):
         """Resolve the authenticated caller's own protected host scope only."""
-        rows=[b for b in self.bindings if b['phase']=='EXECUTOR' and
+        phases={phase for role,phase in (('TASK_EXECUTOR','EXECUTOR'),
+          ('TASK_REVIEWER','REVIEWER'),('TASK_ACCEPTOR','ACCEPTOR'))
+          if role in session.get('roles',[])}
+        rows=[b for b in self.bindings if b['phase'] in phases and
           b['tenant_id']==session.get('tenant_id') and b['principal_id']==session.get('principal_id')]
         projects={b['project_id'] for b in rows}
         if len(projects)!=1:raise ValueError('OAUTH_SELF_DEVELOPMENT_SCOPE_REQUIRED')

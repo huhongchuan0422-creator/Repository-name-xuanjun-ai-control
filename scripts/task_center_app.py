@@ -785,7 +785,7 @@ def build_handler(db_path, authority_key, tenant_id, principal_id,
                       self._external_path('/login.html')+'?next='+
                       __import__('urllib.parse').parse.quote(target,safe=''))
                     self.send_header('Cache-Control','no-store');self.end_headers();return
-                if not {'TASK_CENTER_ADMIN','TASK_EXECUTOR'}.intersection(session['roles']):
+                if not {'TASK_CENTER_ADMIN','TASK_EXECUTOR','TASK_REVIEWER','TASK_ACCEPTOR'}.intersection(session['roles']):
                     self._send(403,_json_bytes({'error':'MCP_OWNER_REQUIRED'}),
                       'application/json; charset=utf-8');return
                 try:
