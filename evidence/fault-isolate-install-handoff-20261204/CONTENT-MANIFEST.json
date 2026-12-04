@@ -1,0 +1,36 @@
+{
+  "operation_ref": "NOT_ISSUED_BY_DEVELOPER_MAINTENANCE_TO_RETURN",
+  "maintenance_acceptance_refs": [
+    "18936b0",
+    "dd36a927"
+  ],
+  "maintenance_session": "UNKNOWN_FULL_SESSION_MAIN_ROUTES_ORIGINAL_CHAIN",
+  "scope": "original approved noncustomer isolate only",
+  "files": [
+    {
+      "path": "scripts/fault_intake.py",
+      "source_commit": "1b28dd081e10c50d69e0f67a30bb8df935d20bff",
+      "sha256": "5cceb648f30fafd7b6efee01c7c3fcf8ff8ef0ff20cbdc917126e895dbf97798",
+      "size": 50120
+    },
+    {
+      "path": "scripts/task_supervisor.py",
+      "source_commit": "6770a98e6c85f83dc19640e3c712349b3e48c890",
+      "sha256": "b94430160906565219cba11160a5d839fbc0c77f0ef8fa249ab4e92381a03849",
+      "size": 180851
+    },
+    {
+      "path": "scripts/task_supervisor_runtime.py",
+      "source_commit": "6770a98e6c85f83dc19640e3c712349b3e48c890",
+      "sha256": "bda07b0b662d5d59b91a874b50506f667557a922062bbb295d967336f8445d24",
+      "size": 17629
+    }
+  ],
+  "tests_12_rerun": false,
+  "fixture_execution": "NOT_RUN_DEVELOPER_STATIC_ONLY",
+  "fixture": {
+    "path": "isolated-observer-acceptance-20261204.py",
+    "sha256": "11d4f9de65b472285c78547c4a20eb1b035457f74d138f12699f8b683b24781a",
+    "validation": "AST parse only, not execution"
+  }
+}
