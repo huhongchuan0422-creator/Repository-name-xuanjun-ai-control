@@ -1,0 +1,69 @@
+{
+  "at": "2026-12-04T22:08:25.172341+08:00",
+  "operation_id": "AA281-UNIX-MAP-20261204-2206",
+  "operation_kind": "readonly_mapping_preparation_not_install",
+  "first_action": "2026-12-04T22:06:05+08:00",
+  "developer_receipt": "/home/xuanjun_dev/.openclaw/workspace-developer/deliveries/tc-b-mail-wiring-20261203/bridge-intake-20261204/C30F-CONSUMPTION-RECEIPT.md",
+  "developer_receipt_sha256": "986e03a6a5bc993a2aa80334d3c4c11fce4a9c24a33a2cbbba5fb9e8020a1987",
+  "developer_received": true,
+  "candidate_sha256": "edc75e5d26b7d02efdc3885b964112f34b0c774b7fa06392cbcc2170a438c40f",
+  "candidate_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/unix-candidate-2000/task_center_pr122_mail_unix.py",
+  "candidate_real_Unix_consumption_accepted": true,
+  "code_reimplementation_required": false,
+  "verified_local_identity": {
+    "nginx": {
+      "uid": 1008,
+      "gid": 1008
+    },
+    "original_TC_service": {
+      "account": "xuanjun-task-center-test",
+      "uid": 995,
+      "gid": 991
+    },
+    "canonical_customer_service_account": {
+      "account": "xuanjun-customer",
+      "exists": false
+    }
+  },
+  "original_customer_contract": {
+    "source_commit": "775d82c22a23ccc6fd53488138d156df93ac2f64",
+    "source_file": "scripts/pr122_customer_release.py",
+    "unit": "xuanjun-customer-center.service",
+    "local_unit_LoadState": "not-found",
+    "local_unit_MainPID": 0,
+    "interpreter_contract": "/usr/local/lib/xuanjun-customer-runtime/venv/bin/python",
+    "code_contract": "/usr/local/lib/xuanjun-customer-center",
+    "route_snippet_contract": "/etc/nginx/pr122-customer-center/locations.conf",
+    "socket_contract": "/run/xuanjun-customer-api/http.sock",
+    "actual_approved_customer_route_mapping_received": false,
+    "installer_present_in_current_TC_release": false
+  },
+  "internal_runtime_and_assets_refs": {
+    "runtime": null,
+    "assets": null,
+    "generated_by_maintenance_not_Owner": true
+  },
+  "precise_Unix_first_gap": "which already-approved customer runtime entry/service on this UK host owns the route/socket; canonical customer unit/account absent here; do not silently repurpose existing TC TCP service or create identity",
+  "existing_receiving_bridge": {
+    "session": "agent:repair-installer:subagent:82b604dc-b843-4447-9f6b-905547839b70",
+    "record": "deliveries/project-maintenance-custody-20261127/MIGRATION.md sections5-6; original customer contract above; via main original session",
+    "not_arbitrary_root_exec_grant": true
+  },
+  "DirectMail_parallel": {
+    "same_original_handoff": "/var/tmp/mail-b-aliyun-handoff-rpfc2huo",
+    "last_exact_error": "22:03:01 FileNotFoundError errno2 on this UK session host, not retried",
+    "expected_patch_sha256": "63a88b97dcad40f0c4a9d348e3d4486e80f45c3c2b7919da22bc6ac6f1bf3a18",
+    "patch_received": false,
+    "missing": "source host reference plus exact nonsecret patch filename, or pinned frozen nonsecret code/manifest copied to original readable workspace",
+    "real_materials_received": false,
+    "runtime_resolvable": false
+  },
+  "effects": {
+    "installed": false,
+    "real_listener": false,
+    "TC_TCP_changed": false,
+    "0400_retried": false,
+    "new_account": false,
+    "authentication_send": false
+  }
+}
