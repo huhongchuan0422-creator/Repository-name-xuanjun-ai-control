@@ -44,10 +44,12 @@
   "official_ui": {
     "documented_page": "authenticated Control UI Settings -> Secrets",
     "kind": "secret",
-    "current_login_restored": false,
+    "current_login_restored": true,
     "page_observed_available": false,
     "masked_form_submitted": false,
-    "no_claim_of_current_readiness": true
+    "no_claim_of_current_readiness": false,
+    "login_state_source": "Owner17:05/operator authenticated, accepted without claiming agent browser observation",
+    "actual_masked_receipt_not_received": true
   },
   "runtime_path_allocation_responsibility": "aa281 via original approved service protection storage/82b maintenance boundary; no path is claimed allocated",
   "effects": {
