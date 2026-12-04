@@ -1,0 +1,29 @@
+[
+  {
+    "ref": "ops/install-receipts/acceptance-handoff-20261203-0657/actual-d3-tests-acceptance.tar.gz",
+    "sha256": "336bc80400a9cd4391508992e1d568d92ccd44baf78b5fa1caf681c93d222850",
+    "size": 691477,
+    "app_entry": [
+      "release/scripts/task_center_app.py"
+    ],
+    "dependency_files": []
+  },
+  {
+    "ref": "ops/install-receipts/acceptance-offline-deps-20261203-0716/offline-crypto42-cp311-x86_64.tar.gz",
+    "sha256": "dbbe531013902da778b924c0070761235dbe3e9c9be38113264d4b7d0f7de316",
+    "size": 4149286,
+    "app_entry": [],
+    "dependency_files": [
+      "install-offline.py",
+      "offline-requirements.txt",
+      "wheels/cffi-2.0.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "wheels/cryptography-42.0.8-cp39-abi3-manylinux_2_28_x86_64.whl",
+      "wheels/pycparser-2.23-py3-none-any.whl"
+    ]
+  },
+  {
+    "ref": "prepared-synthetic-repair-callbacks-20261205.py",
+    "sha256": "92fe247e457dcdf087fa4aac6b28a82dd9e1e3570293012da2d36d5be6ad7562",
+    "validation": "AST only; NOT_RUN"
+  }
+]
