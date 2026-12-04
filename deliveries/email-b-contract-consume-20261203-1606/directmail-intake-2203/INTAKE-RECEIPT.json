@@ -1,0 +1,45 @@
+{
+  "at": "2026-12-04T22:03:48.152860+08:00",
+  "owner_ref": "om_x100b7e183567c4b8cd16961185fd3e6",
+  "operation_id": "AA281-DIRECTMAIL-INTAKE-20261204-2202",
+  "operation_kind": "intake_readonly_not_install_transaction",
+  "first_action": "2026-12-04T22:03:01.481353+08:00",
+  "selected_provider": "Aliyun DirectMail SMTP",
+  "handoff_path": "/var/tmp/mail-b-aliyun-handoff-rpfc2huo",
+  "host_ref": "current original UK TC host attached to aa281 session",
+  "first_error": {
+    "type": "FileNotFoundError",
+    "errno": 2,
+    "stage": "stat exact supplied directory"
+  },
+  "expected_patch_sha256": "63a88b97dcad40f0c4a9d348e3d4486e80f45c3c2b7919da22bc6ac6f1bf3a18",
+  "patch_sha_verified": false,
+  "patch_before_image_verified": false,
+  "candidate_installed": false,
+  "real_materials_received": false,
+  "runtime_resolvable": false,
+  "both_booleans_scope": "this custody; no live DirectMail intake receipt attached or received",
+  "protected_examples_opened": false,
+  "regions_decided": false,
+  "region_choice_owner_only": true,
+  "net465_tests_rerun": false,
+  "prior_mock_tests_rerun": false,
+  "authentication_or_send": false,
+  "0400_target_touched": false,
+  "old_provider_search_stopped": true,
+  "Dots_retrace_stopped": true,
+  "missing_delivery": [
+    "source host/environment reference for the supplied directory",
+    "exact nonsecret patch filename or frozen code attachment readable in this UK workspace",
+    "same-version manifest with target before/after SHA and protected field names only, no example values"
+  ],
+  "protection_input": [
+    "chosen region",
+    "approved sender reference",
+    "DirectMail SMTP-specific password or original protected reference",
+    "one approved test recipient protected ref with current scope and expiry"
+  ],
+  "protection_entry": "existing authenticated Control UI Settings -> Secrets kind=secret for SMTP password; all sender/recipient/region and scope data via original protected intake, never chat",
+  "access_key_requested": false,
+  "runtime_and_assets_socket_uid_mapping_owner": "aa281 maintenance + original c30f source wiring; not Owner third JSON"
+}
