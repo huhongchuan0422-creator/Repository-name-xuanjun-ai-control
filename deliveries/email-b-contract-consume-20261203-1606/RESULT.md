@@ -109,3 +109,10 @@ mail_provider_config：本次所读磁盘入口不支持该字段（源码存在
 因此当前可证结论：GLIBC_2.33原错来自/usr/bin/python3.11比较进程按显式producer-test-assets/deps导入发行cryptography；live解释器是另一私有venv。该.so是否实际被live服务消费=UNKNOWN_NOT_ATTRIBUTED，不能把比较错误直接归live。当前cryptography版本/导入来源/导入错误仍未取得；历史42.0.8仅为来源线索。本次没有证据认定目标依赖需要更换，故最小修复候选/私有环境替换/系统glibc或全局Python升级均未做。
 唯一未完核证动作：原官方支持执行面返回同原服务身份/确切私有解释器的一次无外效metadata回执（版本、cryptography可导入布尔及安全包来源类别或第一导入原错；无env、无应用/DB、无发送）。因本席该对象原拒未有支持恢复回执，本次不透过安装root重跑；可由main沿已有官方支持动作协调这一metadata结果，不新Agent/通道/额外全局权限，不重复索业务发送许可。若原官方支持调用仍拒，只回其原错即可，不需要旧缓存对比再跑。
 保持已装d1a7磁盘和原配置/依赖/进程不变；不以重启服务或Gateway验证依赖，不把缓存PASS当激活许可。收件ref/效期仍独立UNKNOWN_NOT_DELIVERED，本次不发信不取码。证据runtime-route-0100.json；原任务OPEN，aa281继续承担保管/维护职责。
+
+## 2026-12-04 09:29:39定点纠正：action_ref登记不是已证平台前置
+本轮实际首步：读取原0819支持件、安装guardrails技能及工具catalog，再于09:29:39定点核规则出处。SUPPORT-CLOSEOUT-20261204-0819.md第23/26行的action_ref→caller→service-account→interpreter→import-only→receipt是我方维护交接字段；没有发现平台规则要求先新建该登记。原MAINTENANCE-UNBLOCK第20行已明确未有工具policy拒绝原文/配置差异，不得包装Gateway策略故障。catalog未提供可读有效exec策略的专门工具；这仅限本会话工具面，不推平台没有管理入口。
+因此supersede此前“登记import-only动作是唯一必须前置”的表述：**不再要求82b/Owner新建action_ref、补一次相同签收或重复8SHA/合成链。** 缺登记只说明交接证据不足，不证明平台禁止；原安装controller成功也不自动给任意exec权限。原普通exit126没有原stderr/errno不能必然定为EACCES/平台policy；dropin配置读EACCES是独立OS拒绝，不与解释器退出码混同。
+目前真正有效的边界来源：Owner09:28本次及原07:01等明确“已拒解释器/dropin不重试、不换root/身份绕”；install-guardrails-and-closeout Privileged channel §1–3要求核身份/对象/scope、不得把安装root通道扩到受拒只读对象，工具policy拒绝绑定目标。该规则不是“每个import必须有action_ref”。本轮无新增合法受控加载动作可立即执行的实证，也没有新增导入拒绝；实际服务导入仍NOT_VERIFIED。未重试/换路径/重读环境、secret、DB，不改权限/依赖/服务，不发信不取码。
+准确协助一条（不是再索旧动作登记）：请main沿原Gateway控制/执行维护入口，核本会话对“既有服务账户+确切私有解释器+纯依赖metadata”的**当前有效调用上下文和已有支持能力**，回支持的现成调用及允许结果，或实际策略/接口明确不支持的原文；不要求新增action registry或放宽全局权限，不让82b反复交其已证未登记的同字段。原可证配置桥82b负责原TC服务配置；平台执行/策略维护的实际操作者或专用会话在本保管链仍UNKNOWN，唯一有据协调入口是main原完整会话agent:main:feishu:default:direct:ou_351e94c84d74fd47cf3a7cbbbfdd4c46，不能编独立支持Agent。此协助是确认既有合法面，不授权任何人绕受拒目标试执行。
+能由本岗直接做的规则归因和重复前置纠正已完成；当前没证平台policy导致拒绝，不能向Owner称“平台卡住”。原已装磁盘与原账户system3.11+缓存比较成果保留，不冒现服务。provider保管/单信真实验收责任继续，不等TC/MCP，不恢复其他单；实际加载、真实provider/唯一收件scope效期未齐，禁止靠发信探针验证。原任务OPEN。
