@@ -375,7 +375,7 @@ class WorkflowReceiptRuntimeTests(unittest.TestCase):
                 with mock.patch.object(
                         intake, 'syntax_receipt', return_value=None), mock.patch.object(
                         intake.urllib.request, 'urlopen', side_effect=fake_open):
-                    main(intake._host_destination())
+                    main()
         finally:
             os.unlink(event_path)
         raw = captured['body'].split('\n', 1)[0]
@@ -384,8 +384,6 @@ class WorkflowReceiptRuntimeTests(unittest.TestCase):
             raw[len('<!-- XJ_DEV_ENTRY_RECEIPT '):-len(' -->')])
 
     def test_workflow_binding_posts_valid_pr17_receipt_quoting_writer_binding(self):
-        with mock.patch.dict(os.environ, {'XJ_ENTRY_TASK_ID': BOUND_TASK}):
-            self.assertEqual(intake._host_destination(), dict(BOUND_DESTINATION))
         captured, payload = self.post_receipt(BOUND_TASK, True)
         self.assertEqual(captured['url'],
             'https://api.github.com/repos/owner/control/issues/17/comments')
@@ -398,9 +396,6 @@ class WorkflowReceiptRuntimeTests(unittest.TestCase):
         self.assertIn('::SKIP_COMPLETION::', captured['body'])
 
     def test_legacy_unbound_invocation_still_receipts_the_original_task(self):
-        with mock.patch.dict(os.environ, {}, clear=False):
-            os.environ.pop('XJ_ENTRY_TASK_ID', None)
-            self.assertIsNone(intake._host_destination())
         captured, payload = self.post_receipt(TASK, False)
         self.assertEqual(payload['status'], 'RECEIPT_VALIDATED_NOT_ADMITTED')
         self.assertEqual(payload['task_id'], TASK)
