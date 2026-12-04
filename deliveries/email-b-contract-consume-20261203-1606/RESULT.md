@@ -116,3 +116,10 @@ mail_provider_config：本次所读磁盘入口不支持该字段（源码存在
 目前真正有效的边界来源：Owner09:28本次及原07:01等明确“已拒解释器/dropin不重试、不换root/身份绕”；install-guardrails-and-closeout Privileged channel §1–3要求核身份/对象/scope、不得把安装root通道扩到受拒只读对象，工具policy拒绝绑定目标。该规则不是“每个import必须有action_ref”。本轮无新增合法受控加载动作可立即执行的实证，也没有新增导入拒绝；实际服务导入仍NOT_VERIFIED。未重试/换路径/重读环境、secret、DB，不改权限/依赖/服务，不发信不取码。
 准确协助一条（不是再索旧动作登记）：请main沿原Gateway控制/执行维护入口，核本会话对“既有服务账户+确切私有解释器+纯依赖metadata”的**当前有效调用上下文和已有支持能力**，回支持的现成调用及允许结果，或实际策略/接口明确不支持的原文；不要求新增action registry或放宽全局权限，不让82b反复交其已证未登记的同字段。原可证配置桥82b负责原TC服务配置；平台执行/策略维护的实际操作者或专用会话在本保管链仍UNKNOWN，唯一有据协调入口是main原完整会话agent:main:feishu:default:direct:ou_351e94c84d74fd47cf3a7cbbbfdd4c46，不能编独立支持Agent。此协助是确认既有合法面，不授权任何人绕受拒目标试执行。
 能由本岗直接做的规则归因和重复前置纠正已完成；当前没证平台policy导致拒绝，不能向Owner称“平台卡住”。原已装磁盘与原账户system3.11+缓存比较成果保留，不冒现服务。provider保管/单信真实验收责任继续，不等TC/MCP，不恢复其他单；实际加载、真实provider/唯一收件scope效期未齐，禁止靠发信探针验证。原任务OPEN。
+
+## 2026-12-04 09:31精确metadata命令交付main
+09:31:53实际首步实读原recovery-interpreter-probe.py，确认其会读/proc/cmdline、配置、SQLite，不能用作本次仅依赖metadata动作，未执行。未猜新的root通道或借安装脚本获得任意exec。
+已实际向本岗现行exec提交无切身份条件命令：系统3.11仅先核euid是否等于原已知服务账户，若不同即返回、不启动私有解释器。本次工具exit0，真实输出NOT_IN_SERVICE_ACCOUNT，identity_changed=false，interpreter_executed=false。此是命令的安全退出，不是平台policy拒绝，不证明私有解释器当前导入失败。无受拒对象/配置/dropin/env/DB/LOGIN_ONLY访问，没有新身份/发信认证网络。命令生成编码中有一次本地校验脚本SyntaxError和一次JS未dispatch，后续固定父/子payload均AST校验成功；不冒这些是依赖错误。
+准确交付SERVICE-IMPORT-METADATA-COMMAND-0931.json的command字段，可由main现行exec原样提交。它只在执行上下文本来就是xuanjun-task-center-test时才运行固定/opt/tc-authority-venv/bin/python -I -B -c，输出版本、crypto导入布尔/包路径版本，捕获错误类型/errno或非JSON退出stderr hash；无sudo/runuser/setuid。不是要求额外action_ref登记，也不会自行变成服务账户。当前普通exec或root执行都不会触私有解释器。
+历史原维护入口只可证sudo -n /usr/bin/python3.11 carrier安装事务；不能据此给main编“同原账户执行import”的既有root-wrapper原文。原exit126精确argv/stderr未恢复，不能证明新payload与旧失败是同命令，也没有已证工具policy拒绝原文。若main现行exec同样不是原服务身份，准确缺的是现行工具已有服务身份执行上下文，不是源码/服务账户名称/解释器路径/重复登记；不能使用此命令为换root绕拒的理由。本席没有再次执行原拒目标。
+实际服务依赖仍未核，单信验收责任保留，真实provider/授权收件scope及有效期必须齐全才可发送。此次未发。原报告/材料保留，任务OPEN。

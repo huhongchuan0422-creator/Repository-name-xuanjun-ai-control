@@ -1,0 +1,24 @@
+{
+  "command": "/usr/bin/python3.11 -I -B - <<'PY'\nimport os,pwd,subprocess,json,hashlib\nu=pwd.getpwnam('xuanjun-task-center-test')\nif os.geteuid()!=u.pw_uid:\n print(json.dumps({'state':'NOT_IN_SERVICE_ACCOUNT','identity_changed':False,'interpreter_executed':False}));raise SystemExit(0)\ntry:\n r=subprocess.run([\"/opt/tc-authority-venv/bin/python\",\"-I\",\"-B\",\"-c\",\"import sys,json,importlib\\nr={'python':'.'.join(map(str,sys.version_info[:3]))}\\ntry:\\n m=importlib.import_module('cryptography');r.update(import_success=True,module_version=getattr(m,'__version__',None),module_path=m.__file__)\\nexcept Exception as e:r.update(import_success=False,error_type=type(e).__name__,errno=getattr(e,'errno',None))\\nprint(json.dumps(r))\"],stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=10,env={'PATH':'/usr/bin:/bin','LANG':'C.UTF-8'})\n try:out=json.loads(r.stdout)\n except Exception:out={'state':'NO_METADATA_JSON','exit':r.returncode,'stderr_sha256':hashlib.sha256(r.stderr).hexdigest()}\n print(json.dumps(out))\nexcept OSError as e:print(json.dumps({'state':'EXEC_FAILED','error_type':type(e).__name__,'errno':e.errno}))\nexcept subprocess.TimeoutExpired:print(json.dumps({'state':'TIMEOUT'}))\nPY",
+  "required_existing_execution_account": "xuanjun-task-center-test",
+  "interpreter_argv": [
+    "/opt/tc-authority-venv/bin/python",
+    "-I",
+    "-B",
+    "-c",
+    "import sys,json,importlib\nr={'python':'.'.join(map(str,sys.version_info[:3]))}\ntry:\n m=importlib.import_module('cryptography');r.update(import_success=True,module_version=getattr(m,'__version__',None),module_path=m.__file__)\nexcept Exception as e:r.update(import_success=False,error_type=type(e).__name__,errno=getattr(e,'errno',None))\nprint(json.dumps(r))"
+  ],
+  "does_not_create_or_switch_identity": true,
+  "not_same_as_unrecovered_exit126_command": "Exact prior argv/stderr unavailable; cannot assert equivalence or policy denial.",
+  "existing_maintenance_ingress": "Historical sudo -n /usr/bin/python3.11 carrier; installation scope only, not an asserted service-account metadata executor.",
+  "current_tool_submission": {
+    "state": "NOT_IN_SERVICE_ACCOUNT",
+    "interpreter_executed": false,
+    "identity_changed": false
+  },
+  "not_a_platform_refusal": true,
+  "no_action_registry_required": true,
+  "no_environment_or_config_or_database_read": true,
+  "no_network_auth_or_send": true,
+  "parent_and_child_syntax_verified_without_private_interpreter_execution": true
+}
