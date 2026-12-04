@@ -1,0 +1,13 @@
+{
+  "at": "2026-12-03T06:09:01.473539+08:00",
+  "observer_interval": 300,
+  "observer_flag_present": true,
+  "current_service_pid": "4058663",
+  "argv_mailer_option_present": false,
+  "d3_app_registration_route_literal_present": false,
+  "transporter_bound": null,
+  "isolation_scope_applicable": null,
+  "test_recipient_permitted": null,
+  "unknown_reason": "No same-version registration-to-mailer protected config reference identified; no secret/config scan; flag/static absence not treated as transport absence",
+  "loaded_observer_version": "NOT_INTROSPECTED; PID/start unchanged; do not infer from disk current"
+}

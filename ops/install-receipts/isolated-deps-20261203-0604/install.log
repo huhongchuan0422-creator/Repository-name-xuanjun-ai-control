@@ -1,0 +1,11 @@
+Collecting cryptography==42.0.8
+  Using cached cryptography-42.0.8-cp39-abi3-manylinux_2_28_x86_64.whl (3.9 MB)
+Collecting cffi==2.0.0
+  Downloading cffi-2.0.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (215 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 215.6/215.6 kB 15.7 MB/s eta 0:00:00
+Collecting pycparser==2.23
+  Downloading pycparser-2.23-py3-none-any.whl (118 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 118.1/118.1 kB 30.9 MB/s eta 0:00:00
+WARNING: --report is currently an experimental option. The output format may change in a future release without prior warning.
+Installing collected packages: pycparser, cffi, cryptography
+Successfully installed cffi-2.0.0 cryptography-42.0.8 pycparser-2.23

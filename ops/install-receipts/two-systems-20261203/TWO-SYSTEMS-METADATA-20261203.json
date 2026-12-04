@@ -1,0 +1,70 @@
+{
+  "at": "2026-12-03T04:59:30.468347+08:00",
+  "current_release_ref": "/opt/xuanjun-task-center-test/releases/1796236890-tc-binding-verify-d3d5c69",
+  "installed_manifest_ref": "/opt/xuanjun-task-center-test/releases/1796236890-tc-binding-verify-d3d5c69/INSTALL_MANIFEST.json",
+  "manifest_sha256": "bc7b15f10e9a38fce6872a22a9383d737d0d4ab6b55346d8085dbdcdea120a94",
+  "release_metadata": {
+    "schema": 2,
+    "kind": "TC-A-FIXED-IMPORT-1MOD",
+    "base_commit": "2c901e2ce7d8efd3d39f24c7ff3baf303cdfe87b",
+    "parent_commit": "3df3fc40d4cadaa51276dd9d5e6f59372bd2ddaa"
+  },
+  "installed_overlays": {
+    "claim_targets_overlay": {
+      "before_manifest_sha256": "cbf8e52c2cee06859cb8980e271a921e6087c6276bc89aa4d6ceeceafe00854e",
+      "commit": "f5a42844e816ef28dea17dbbcd0f8f176e93e789",
+      "parent": "6f0ac281b64f274de7a6684d5042a7788dcbc1c1",
+      "paths": [
+        "scripts/task_center_mcp_claim.py",
+        "scripts/task_center_mcp_dispatch_host.py"
+      ]
+    },
+    "launch_dbpath_overlay": {
+      "before_manifest_sha256": "2b0ca59c3dca971930eaf8a116e7a2bc456723448d68091a28d8286ece13a0f0",
+      "commit": "e21afef3d05eac8a3f3534dc1823793a4a337785",
+      "parent": "f5a42844e816ef28dea17dbbcd0f8f176e93e789",
+      "path": "scripts/task_center_handoff_launch.py"
+    },
+    "formal_identity_port_overlay": {
+      "adds": [
+        "scripts/task_center_development_identity_entry.py"
+      ],
+      "before_manifest_sha256": "cb435332b2786746cebe635c3e45ad9a962614b3646bf0eb640f917a3c1ba366",
+      "merge_commit": "9b0be4a526fcdf2ebeba34a6c4ad353735193fdf",
+      "mods": [
+        "scripts/task_center_provenance_source.py"
+      ],
+      "parent": "3a7f6d5ff788185d139c96ecae1451e4ff5cb1f7",
+      "result": "4d9eba535c5267ab54c4981203b198888992e7a2"
+    },
+    "binding_verify_overlay": {
+      "before_manifest_sha256": "c4881ad75f3e51295f192e105c44614091ef89098ed1462853a1c6f4a0f37c63",
+      "commit": "d3d5c690f7b4466e4061b7da05597a40b6cedeb9",
+      "parent": "4d9eba535c5267ab54c4981203b198888992e7a2",
+      "path": "scripts/host_principal_bindings.py"
+    }
+  },
+  "admin_asset_refs": [
+    {
+      "ref": "/opt/xuanjun-task-center-test/releases/1796236890-tc-binding-verify-d3d5c69/demos/owner-workbench-v2/admin-owner/index.html",
+      "exists": false,
+      "sha256": null
+    },
+    {
+      "ref": "/opt/xuanjun-task-center-test/releases/1796236890-tc-binding-verify-d3d5c69/demos/owner-workbench-v2/admin-owner/task-read-adapter.js",
+      "exists": false,
+      "sha256": null
+    },
+    {
+      "ref": "/opt/xuanjun-task-center-test/releases/1796236890-tc-binding-verify-d3d5c69/scripts/task_center_app.py",
+      "exists": true,
+      "sha256": "26bd2fa6d8cdd76945a61f95acebf127b0562d68fdfa7d20341a6cfd39bfb043"
+    },
+    {
+      "ref": "/opt/xuanjun-task-center-test/releases/1796236890-tc-binding-verify-d3d5c69/scripts/task_center_mcp_dispatch_host.py",
+      "exists": true,
+      "sha256": "a2d662490d1fb21c3a76f09489dc539c02f29c76790abe2129e9cd795ea90f35"
+    }
+  ],
+  "bound_endpoint_values_printed": false
+}

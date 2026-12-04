@@ -1,0 +1,54 @@
+{
+  "at": "2026-12-03T04:34:31.474028+08:00",
+  "isolated_live_copy_applycheck_rc": 1,
+  "applycheck_evidence": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/tc-successor-intake-20261128/evidence-runpack3-apply-9pf760dk",
+  "patch_base": "09fd5874da91a870a669b5b2fdcbef8976adc7fe",
+  "live_direct_apply_supported": false,
+  "payload_three_files_equal_6770a98": true,
+  "remote_tip": "8725562663bbcfdc64dd94e5be22f159470da305",
+  "delivery_commit_is_ancestor_of_remote": false,
+  "delivery_path_coverage": [
+    {
+      "path": "ops/install-receipts/fault-runpack3-20261130/A-SHA256SUMS-RUNPACK3.txt",
+      "same_blob_at_checked_remote_tip": false
+    },
+    {
+      "path": "ops/install-receipts/fault-runpack3-20261130/RECEIPT-0003-GIT-APPLY-CHECK-20261201.md",
+      "same_blob_at_checked_remote_tip": false
+    },
+    {
+      "path": "ops/install-receipts/fault-runpack3-20261130/REPORT-RUNPACK3.md",
+      "same_blob_at_checked_remote_tip": false
+    },
+    {
+      "path": "ops/install-receipts/fault-runpack3-20261130/artifacts/0003-Preserve-the-installed-received-alert-capabilities-on.patch",
+      "same_blob_at_checked_remote_tip": false
+    },
+    {
+      "path": "ops/install-receipts/fault-runpack3-20261130/artifacts/fault-intake-runpack3-6770a98.bundle",
+      "same_blob_at_checked_remote_tip": false
+    },
+    {
+      "path": "ops/install-receipts/fault-runpack3-20261130/artifacts/fault-self-healing-runpack3-6770a98.tar.gz",
+      "same_blob_at_checked_remote_tip": false
+    },
+    {
+      "path": "ops/install-receipts/fault-runpack3-20261130/package3/PACKAGE-MANIFEST.json",
+      "same_blob_at_checked_remote_tip": false
+    },
+    {
+      "path": "ops/install-receipts/fault-runpack3-20261130/package3/README-SOURCE-ROLLBACK-DEPS.md",
+      "same_blob_at_checked_remote_tip": false
+    },
+    {
+      "path": "ops/install-receipts/fault-runpack3-20261130/package3/SERVICE-WIRING.md",
+      "same_blob_at_checked_remote_tip": false
+    },
+    {
+      "path": "ops/install-receipts/fault-runpack3-20261130/result-runpack3-merge-85.log",
+      "same_blob_at_checked_remote_tip": false
+    }
+  ],
+  "site_written": false,
+  "recovery_activated": false
+}

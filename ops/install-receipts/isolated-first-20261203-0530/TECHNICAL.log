@@ -1,0 +1,54 @@
+test_registered_dispatch (unittest.loader._FailedTest.test_registered_dispatch) ... ERROR
+test_result_recovery (unittest.loader._FailedTest.test_result_recovery) ... ERROR
+test_result_recovery (unittest.loader._FailedTest.test_result_recovery) ... ERROR
+
+======================================================================
+ERROR: test_registered_dispatch (unittest.loader._FailedTest.test_registered_dispatch)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_registered_dispatch
+Traceback (most recent call last):
+  File "/usr/lib64/python3.11/unittest/loader.py", line 162, in loadTestsFromName
+    module = __import__(module_name)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/tc-successor-intake-20261128/isolated-first-20261203-0530/release/tests/test_registered_dispatch.py", line 11, in <module>
+    core=importlib.util.module_from_spec(spec);sys.modules['model_orchestration']=core;spec.loader.exec_module(core)
+                                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/tc-successor-intake-20261128/isolated-first-20261203-0530/release/scripts/model_orchestration.py", line 25, in <module>
+    from cryptography.fernet import Fernet, InvalidToken
+ModuleNotFoundError: No module named 'cryptography'
+
+
+======================================================================
+ERROR: test_result_recovery (unittest.loader._FailedTest.test_result_recovery)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_result_recovery
+Traceback (most recent call last):
+  File "/usr/lib64/python3.11/unittest/loader.py", line 162, in loadTestsFromName
+    module = __import__(module_name)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/tc-successor-intake-20261128/isolated-first-20261203-0530/release/tests/test_result_recovery.py", line 2, in <module>
+    import test_model_orchestration as fixtures
+  File "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/tc-successor-intake-20261128/isolated-first-20261203-0530/release/tests/test_model_orchestration.py", line 16, in <module>
+    from cryptography.fernet import Fernet
+ModuleNotFoundError: No module named 'cryptography'
+
+
+======================================================================
+ERROR: test_result_recovery (unittest.loader._FailedTest.test_result_recovery)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_result_recovery
+Traceback (most recent call last):
+  File "/usr/lib64/python3.11/unittest/loader.py", line 162, in loadTestsFromName
+    module = __import__(module_name)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/tc-successor-intake-20261128/isolated-first-20261203-0530/release/tests/test_result_recovery.py", line 2, in <module>
+    import test_model_orchestration as fixtures
+  File "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/tc-successor-intake-20261128/isolated-first-20261203-0530/release/tests/test_model_orchestration.py", line 16, in <module>
+    from cryptography.fernet import Fernet
+ModuleNotFoundError: No module named 'cryptography'
+
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+FAILED (errors=3)

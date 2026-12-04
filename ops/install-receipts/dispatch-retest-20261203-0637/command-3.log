@@ -1,0 +1,30 @@
+test_http_dispatch_same_request_terminal_recovery_and_readback (test_registered_dispatch_same_task.SameTaskTrace.test_http_dispatch_same_request_terminal_recovery_and_readback) ... task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+task-center-app: POST /mcp
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 2.057s
+
+OK
+SAME_TASK_TRACE {"artifact_sha256": "d373fdab7cdced52f1a9424335294ab4d0a94da7bd8a1d53aa579f1ea2de180f", "candidate": {"artifact_sha256": "d373fdab7cdced52f1a9424335294ab4d0a94da7bd8a1d53aa579f1ea2de180f", "attempt_id": "attempt-b", "candidate_id": "bfbba6594bdd694afacda70055e028a3d61feb295ca787ba8fb6f3207e1c8159", "state": "ACCEPTED", "task_id": "demo-b"}, "contract_field_matches": {"attempt": true, "principal": true, "project": true, "provider": true, "role": true, "role_scope": true, "role_version": true, "spec_sha256": true, "task": true, "tenant": true}, "formal_acceptance": false, "formal_identity": false, "intake_plans": "NOT_APPLICABLE_EXISTING_REGISTERED_TASK", "isolated_task": {"attempt_id": "attempt-b", "authority_state": "REVOKED", "state": "SUCCESS", "task_id": "demo-b"}, "original_task_reference": "tc-real-development-20261123-4d99c26f2b07", "provider_calls": 1, "real_agent": false, "releases": 1, "request": {"attempt_id": "attempt-b", "attempts": 1, "request_id": "4241d7be832ceb147bc0147a4f9e5e3a533b94b10523be0ebd88bcf3a7b8e4b9", "state": "SUCCEEDED", "task_id": "demo-b"}, "terminal_events": 1, "trace": ["HTTP_ROLE_ASSIGNED", "HTTP_QUEUE_ADMITTED", "ISOLATED_PROVIDER_RECEIVED_ORIGINAL_REFERENCE", "HTTP_RESULT_READBACK_SUCCEEDED", "SAME_TASK_TERMINAL_CHECKPOINT_INTERRUPTION", "SAME_CANDIDATE_CONTROLLED_RECOVERY_NO_REEXECUTION", "INDEPENDENT_SQLITE_READBACK"]}

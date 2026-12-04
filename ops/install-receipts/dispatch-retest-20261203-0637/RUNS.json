@@ -1,0 +1,36 @@
+{
+  "at": "2026-12-03T06:39:16.191998+08:00",
+  "commands": [
+    {
+      "command": [
+        "/usr/bin/python3.11",
+        "-m",
+        "unittest",
+        "test_registered_dispatch.RegisteredDispatchTests.test_real_ledger_assignment_queue_worker_result_and_exactly_once",
+        "-v"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/usr/bin/python3.11",
+        "-m",
+        "unittest",
+        "test_registered_dispatch",
+        "-v"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "/usr/bin/python3.11",
+        "-m",
+        "unittest",
+        "test_registered_dispatch_same_task.SameTaskTrace.test_http_dispatch_same_request_terminal_recovery_and_readback",
+        "-v"
+      ],
+      "exit": 0
+    }
+  ],
+  "all_exit_zero": true
+}

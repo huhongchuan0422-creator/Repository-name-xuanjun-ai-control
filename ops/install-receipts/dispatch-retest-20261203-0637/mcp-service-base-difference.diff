@@ -1,0 +1,79 @@
+--- actual_composite_d3
++++ author_base31c8bbc
+@@ -146,7 +146,7 @@
+     """Authenticated, project-scoped adapter for the minimal MCP journey."""
+     def __init__(self, db_path, authority_key, tenant_id, master_key,
+                  principal_id, project_id, clock=None,phase_hook=None,
+-                 execution_enabled=True,gateway_runtime=None,*,write_admission=None):
++                 execution_enabled=True,gateway_runtime=None,*,write_admission=None,finance_metadata_authority=None):
+         self.db_path=db_path;self.authority_key=authority_key
+         self.tenant_id=tenant_id;self.master_key=master_key
+         self.principal_id=principal_id;self.project_id=project_id
+@@ -155,6 +155,7 @@
+         self.execution_enabled=bool(execution_enabled)
+         self.intake_guard=None
+         self.gateway_runtime=gateway_runtime
++        self.finance_metadata_authority=finance_metadata_authority
+         self.write_admission=write_admission
+ 
+     def _open(self):
+@@ -162,7 +163,7 @@
+         authority=TestTenantAuthority(self.authority_key)
+         gateway=GatewayKernel(supervisor,authority)
+         context=authority.issue(self.tenant_id,'admin:mcp:'+self.principal_id)
+-        control=ModelControl(gateway,context,self.master_key,gateway_runtime=self.gateway_runtime)
++        control=ModelControl(gateway,context,self.master_key,gateway_runtime=self.gateway_runtime,finance_metadata_authority=self.finance_metadata_authority)
+         return supervisor,gateway,control,context
+ 
+     def capabilities(self):
+@@ -538,7 +539,7 @@
+               error_kind,lease_owner,lease_until,last_heartbeat,created_at,
+               updated_at FROM model_requests WHERE tenant_id=? AND request_id=?''',(
+               self.tenant_id,binding['request_id'])).fetchone()
+-            return {'task_id':task_id,'canonical_task_state':(
++            return {'task_id':task_id,'idempotency_key':binding['idempotency_key'],'canonical_task_state':(
+               task['state'] if task is not None else 'PREPARING'),
+               'submit_state':binding['submit_state'],
+               'request':dict(request) if request is not None else None,
+@@ -553,14 +554,14 @@
+               error_kind,attempts FROM model_requests WHERE tenant_id=? AND
+               request_id=?''',(self.tenant_id,binding['request_id'])).fetchone()
+             if request is None:
+-                return {'task_id':task_id,'request_id':binding['request_id'],
++                return {'task_id':task_id,'idempotency_key':binding['idempotency_key'],'request_id':binding['request_id'],
+                   'state':'PREPARING','submit_state':binding['submit_state'],
+                   'result':None,'error_kind':None,'attempts':0,'usage':None}
+             usage=supervisor.db.execute('''SELECT input_tokens,output_tokens,
+               cost_state,cost_value,outcome,observed_at FROM model_usage_events
+               WHERE tenant_id=? AND request_id=?''',(self.tenant_id,
+               binding['request_id'])).fetchone()
+-            return {'task_id':task_id,'request_id':request['request_id'],
++            return {'task_id':task_id,'idempotency_key':binding['idempotency_key'],'request_id':request['request_id'],
+               'state':request['state'],'submit_state':binding['submit_state'],
+               'result':(json.loads(request['result_json'])
+               if request['result_json'] else None),'error_kind':request['error_kind'],
+@@ -670,13 +671,14 @@
+ class MCPModelWorkerLoop(object):
+     """Persistent loop over the existing model_requests queue."""
+     def __init__(self,db_path,authority_key,tenant_id,master_key,interval=1.0,
+-                 adapters=None,role_contract=None,dispatch_config=None,gateway_runtime=None):
++                 adapters=None,role_contract=None,dispatch_config=None,gateway_runtime=None,finance_metadata_authority=None):
+         import threading
+         self.admission=MCPWorkerAdmission(role_contract,dispatch_config or {'enabled':False,'bindings':[]})
+         self.db_path=db_path;self.authority_key=authority_key
+         self.tenant_id=tenant_id;self.master_key=master_key
+         self.interval=interval;self.adapters=adapters
+         self.gateway_runtime=gateway_runtime
++        self.finance_metadata_authority=finance_metadata_authority
+         self.stop_event=threading.Event()
+         self.thread=threading.Thread(target=self._run,name='mcp-model-worker')
+         self.thread.daemon=True
+@@ -687,7 +689,7 @@
+         try:
+             authority=TestTenantAuthority(self.authority_key)
+             control=ModelControl(GatewayKernel(supervisor,authority),
+-              authority.issue(self.tenant_id,'admin:mcp-worker'),self.master_key,gateway_runtime=self.gateway_runtime)
++              authority.issue(self.tenant_id,'admin:mcp-worker'),self.master_key,gateway_runtime=self.gateway_runtime,finance_metadata_authority=self.finance_metadata_authority)
+             scheduler=ModelScheduler(control,adapters=self.adapters,
+               worker_id='mcp-worker',admission=self.admission)
+             while not self.stop_event.is_set():
