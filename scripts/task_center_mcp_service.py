@@ -142,6 +142,10 @@ def recover_incomplete_mcp_starts(db_path,authority_key,tenant_id):
     finally:fence.close();supervisor.close()
 
 
+class MCPTaskNotVisible(KeyError):
+    """The task is absent from the authenticated caller's binding scope."""
+
+
 class MCPTaskService(object):
     """Authenticated, project-scoped adapter for the minimal MCP journey."""
     def __init__(self, db_path, authority_key, tenant_id, master_key,
@@ -527,7 +531,7 @@ class MCPTaskService(object):
         row=supervisor.db.execute('''SELECT * FROM mcp_task_bindings WHERE
           tenant_id=? AND principal_id=? AND project_id=? AND task_id=?''',(
           self.tenant_id,self.principal_id,self.project_id,task_id)).fetchone()
-        if row is None:supervisor.close();raise KeyError('MCP_TASK_NOT_VISIBLE')
+        if row is None:supervisor.close();raise MCPTaskNotVisible('MCP_TASK_NOT_VISIBLE')
         return supervisor,dict(row)
 
     def status(self,task_id):
