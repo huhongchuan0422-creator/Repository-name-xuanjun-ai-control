@@ -1,0 +1,59 @@
+{
+  "at": "2026-12-04T23:20:47.482195+08:00",
+  "operation_id": "AA281-PASSWORD-DELTA-INTAKE-20261204-2318",
+  "operation_kind": "artifact source baseline and JS parser only",
+  "package_sha_verified": true,
+  "base": "8d21e822e75fde913a95cadb7d731b522c19f240",
+  "result": "293e9bf7263080d6e750425cb47c01ccbf529851",
+  "original_B_source_head": "293e9bf7263080d6e750425cb47c01ccbf529851",
+  "source_head_matches_result": true,
+  "source_clean": true,
+  "source_writer": "original c30f retained",
+  "global_writer_lock_not_claimed": true,
+  "files": [
+    {
+      "path": "scripts/pr122_customer_core.py",
+      "source_before_verified": true,
+      "payload_after_verified": true,
+      "shanghai_live_before_verified": false,
+      "before_sha256": "c27354f5c288a58f275411653ee7295937c256745f5d036f141f6dd87f764c39",
+      "after_sha256": "3f86fb3b71d3f900a644f7cfb5b2d909459ace1a6c59e077b940e68c12fe32a2"
+    },
+    {
+      "path": "scripts/pr122_customer_http.py",
+      "source_before_verified": true,
+      "payload_after_verified": true,
+      "shanghai_live_before_verified": false,
+      "before_sha256": "72822ce89b3b6c818a9a17155eb53c94d702ddd6d8e4b2a4b33088abe4f5be9a",
+      "after_sha256": "85d91323d2818e8025e7962928df2a4e93d31d0d89af2ebc9b6c1fa6c3a5ead6"
+    },
+    {
+      "path": "deploy/pr122-customer-center/ui/app.js",
+      "source_before_verified": true,
+      "payload_after_verified": true,
+      "shanghai_live_before_verified": false,
+      "before_sha256": "f5cde851fb263015d3e426b292f04704e0e36ede0ec9534dc83470fc374ca024",
+      "after_sha256": "7e009ccb01523b75daba7c43650ffa5f2a5b8c99cd32a4bf06aa52d34a349db6"
+    },
+    {
+      "path": "deploy/pr122-customer-center/ui/index.html",
+      "source_before_verified": true,
+      "payload_after_verified": true,
+      "shanghai_live_before_verified": false,
+      "before_sha256": "df0b0296c6b9957c1e6f4c8f0c1dac1b5973db5b7b0d4c3ab2c0acd1e9288412",
+      "after_sha256": "f1062f875f162bd7235512b74177d89cf5e00444d63067b7eb7159b6a16b565c"
+    }
+  ],
+  "node_path": "/home/xuanjun_dev/.openclaw/tools/node-v24.21.0/bin/node",
+  "node_version": "v24.21.0",
+  "js_syntax_exit": 0,
+  "js_executed": false,
+  "new_environment_installed": false,
+  "original_7_tests_rerun": false,
+  "test_evidence_reused": "archive result.log and c30f7PASS",
+  "deployment_target": "original Shanghai customer5f57d1ec; this package8d21 source is NOT the Shanghai baseline",
+  "TC_release_used_as_target": false,
+  "installed": false,
+  "identity_or_password_read": false,
+  "real_password_change_or_mail_sent": false
+}

@@ -1,0 +1,53 @@
+{
+  "at": "2026-12-04T23:21:28.267615+08:00",
+  "original_connector_ref": "/home/xuanjun_dev/.openclaw/workspace-platform-engineer/deliveries/crm-authoritative-connector-handoff-20261123/ssh-readonly-check.py",
+  "remote_action": "only original Shanghai public code/manifest exact patch/socket/unit metadata",
+  "network_scope": "existing original SSH maintenance transport only; no mail or provider auth",
+  "target": "Shanghai customer5f57d1ec, not UK/TC",
+  "mutations": false,
+  "connector_exit": 0,
+  "stderr_sha256": null,
+  "ssh_exit": "SSH_EXIT 0",
+  "safe_projection": {
+    "original_host_matches": true,
+    "identity_changed": false,
+    "configuration_secret_or_db_read": false,
+    "code_ref": "/usr/local/lib/xuanjun-customer-center",
+    "public_files": {
+      "scripts/pr122_customer_core.py": {
+        "error_type": "FileNotFoundError",
+        "errno": 2
+      },
+      "scripts/pr122_customer_http.py": {
+        "error_type": "FileNotFoundError",
+        "errno": 2
+      },
+      "deploy/pr122-customer-center/ui/app.js": {
+        "error_type": "FileNotFoundError",
+        "errno": 2
+      },
+      "deploy/pr122-customer-center/ui/index.html": {
+        "error_type": "FileNotFoundError",
+        "errno": 2
+      }
+    },
+    "manifest_error": {
+      "type": "FileNotFoundError",
+      "errno": 2
+    },
+    "patch_sha256": "8ab8d4299d928d4b6ccc1f7b255d185f87951c5eb82a5d5517dfc7bf5d08ec53",
+    "patch_bytes": 2924,
+    "customer_socket": {
+      "present": false,
+      "errno": 2
+    },
+    "unit_projection": [
+      "MainPID=0",
+      "User=",
+      "Id=xuanjun-customer-center.service",
+      "LoadState=not-found",
+      "ActiveState=inactive"
+    ],
+    "frozen_patch_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/password-change-20261204/maintenance-intake-2318/shanghai-intake/shanghai-directmail.patch"
+  }
+}
