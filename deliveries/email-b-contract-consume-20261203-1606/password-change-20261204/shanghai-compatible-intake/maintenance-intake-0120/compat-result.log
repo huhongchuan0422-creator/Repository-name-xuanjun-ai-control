@@ -1,0 +1,7 @@
+test_preserve_original_backend_methods_and_extensions (__main__.ShanghaiCompatibilityDelta.test_preserve_original_backend_methods_and_extensions) ... ok
+test_shanghai_real_handler_password_change_and_existing_extension (__main__.ShanghaiCompatibilityDelta.test_shanghai_real_handler_password_change_and_existing_extension) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.320s
+
+OK

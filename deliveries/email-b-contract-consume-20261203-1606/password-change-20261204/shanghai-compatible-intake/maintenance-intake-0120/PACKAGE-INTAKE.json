@@ -1,0 +1,62 @@
+{
+  "at": "2026-12-05T01:21:59.002349+08:00",
+  "operation_id": "AA281-SHANGHAI-COMPAT-INTAKE-20261205-0120",
+  "kind": "receipt_and_offline_staging_not_install",
+  "expected_developer_result": "359ffb05c64d538e56a26bcca4860301d4d43f9b",
+  "original_source_head": "359ffb05c64d538e56a26bcca4860301d4d43f9b",
+  "matches_developer_result": true,
+  "source_clean": true,
+  "source_writer": "original c30f retained, no second writer",
+  "global_remote_writer_lock_not_claimed": true,
+  "package_sha_verified": true,
+  "target_manifest_sha_verified_in_delivery": true,
+  "target_five_payloads": [
+    {
+      "path": "scripts/pr122_customer_core.py",
+      "before_sha256": "d51ca10c42572abaf9dd5ba5c09408947aaa79012ac47afab9219c55af7aa6cf",
+      "after_sha256": "4494933bd2a31d2c4898c7233ad9c59c9e66fc7efc327e9fc7d6286a9077add3",
+      "payload_verified": true,
+      "actual_denied_remote_before_reopened": false
+    },
+    {
+      "path": "scripts/pr122_customer_http.py",
+      "before_sha256": "6b252f8b576547f32aa1808c0db1d1ffb59898453b03c0fe8357c070c86ccc9f",
+      "after_sha256": "650006d72b5e04e243fe1da06fd1e3239e90afe84afe3b347cd5d4bd5ab55ce3",
+      "payload_verified": true,
+      "actual_denied_remote_before_reopened": false
+    },
+    {
+      "path": "scripts/community_mail_delivery.py",
+      "before_sha256": "5f57d1ec4ebdef6bf0f6ad19b01276693ae056b5beeed5e0f7a21c4996c1943b",
+      "after_sha256": "623347cc6935d9fe5b069eb77596494458e40685fbea034dcde1c0678e8c5ee3",
+      "payload_verified": true,
+      "actual_denied_remote_before_reopened": false
+    },
+    {
+      "path": "deploy/pr122-customer-center/ui/app.js",
+      "before_sha256": "f5cde851fb263015d3e426b292f04704e0e36ede0ec9534dc83470fc374ca024",
+      "after_sha256": "7e009ccb01523b75daba7c43650ffa5f2a5b8c99cd32a4bf06aa52d34a349db6",
+      "payload_verified": true,
+      "actual_denied_remote_before_reopened": false
+    },
+    {
+      "path": "deploy/pr122-customer-center/ui/index.html",
+      "before_sha256": "df0b0296c6b9957c1e6f4c8f0c1dac1b5973db5b7b0d4c3ab2c0acd1e9288412",
+      "after_sha256": "f1062f875f162bd7235512b74177d89cf5e00444d63067b7eb7159b6a16b565c",
+      "payload_verified": true,
+      "actual_denied_remote_before_reopened": false
+    }
+  ],
+  "patch_only_exact_five": true,
+  "boot_ops_KEEP": true,
+  "compat_two_tests_and_forward_reverse_tests_reused_not_rerun": true,
+  "password7_JS_mail_tests_not_rerun": true,
+  "actual_remote_source_read": false,
+  "actual_remote_install_attempted": false,
+  "permission_block": "23:38:55 exact source root read PermissionError13 via original ordinary Shanghai connector; no identity/mode retry",
+  "complete_against_target_code_artifact_received": true,
+  "actual_live_before_read_not_claimed": true,
+  "first_install_mode": true,
+  "mail_acceptance_retained": true,
+  "actual_customer_accounts_CRM_flow_tested": false
+}

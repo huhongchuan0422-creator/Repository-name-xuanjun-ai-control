@@ -1,0 +1,31 @@
+{
+  "at": "2026-12-05T01:22:56.489325+08:00",
+  "operation_id": "AA281-SHANGHAI-COMPAT-INTAKE-20261205-0120",
+  "status": "SOURCE_COMPATIBILITY_RECEIVED_INSTALL_CALLER_PENDING",
+  "no_more_developer_preimages_requested": true,
+  "input_archive": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/password-change-20261204/shanghai-compatible-intake/TC-SHANGHAI-DIRECTMAIL-PASSWORD-DELTA.tar.gz",
+  "input_sha256": "b8512f7117b17f89cd70e5f9dae86c84f55317ad317c130f915f3db8d0b5285e",
+  "target_source_root": "/var/lib/email-crm-installation-d38cbb2c-20261130-0105/customer-center",
+  "expected_original_manifest_sha256": "31fcf3ef534b8f9ca0771566b6aaa8e01cabd272409ee151e01f8b2490a5710b",
+  "existing_entry_reference": {
+    "transport": "/home/xuanjun_dev/.openclaw/workspace-platform-engineer/deliveries/crm-authoritative-connector-handoff-20261123/ssh-readonly-check.py",
+    "actual_current_result": "SSH0; ordinary original context source-root read PermissionError13 on23:38",
+    "first_install_template": "target root deploy/pr122-customer-center/xuanjun-customer-center.service",
+    "exact_privileged_installer_command_in_current_target": "not personally read; do not fabricate executable/flags from old775 installer",
+    "actual_source_holder_separate_session": "UNKNOWN; main original Shanghai onsite handoff supplied protected-root metadata"
+  },
+  "first_missing_execution_input": "existing authorized Shanghai first-install execution context/entry that can legally perform live preflight and backup at this exact source root; current ordinary connector cannot, and no new identity/ACL is to be used to bypass",
+  "execution_steps_for_original_authorized_holder": [
+    "In its existing authorized context: lock/sole-writer and actual source manifest31fc+five before SHA compare; already-after skips, unknown stops with precise differences",
+    "Save immutable source bundle/current nonsecret before-images and transaction restore record; preserve boot/ops and all unrelated files",
+    "Use original target deploy first-install workflow; patch-check and apply against-shanghai.patch ONLY five paths in authorized staged tree, verify after SHAs and regenerate original manifest structure",
+    "Use only original approved service account/runtime/assets/Unix socket/pinned nginx mapping and protected config; no TC or second implementation, no service credential in logs",
+    "Read back deployed five hashes, actual service operation/PID/loaded entry and Unix socket peer handling separately; no email retest",
+    "Only with protected test identity perform login/change password/old session rejection/new password login; keep rollback versus password/session audit effects separate"
+  ],
+  "rollback_scope": "five stage preimages plus transaction-owned first-install unit/socket/config effects only; no data/audit/password restoration or mail replay",
+  "no_raw_secrets_requested": true,
+  "no_new_action_registry_or_approval_gate": true,
+  "actual_installation": false,
+  "retry_of_denied_source": false
+}

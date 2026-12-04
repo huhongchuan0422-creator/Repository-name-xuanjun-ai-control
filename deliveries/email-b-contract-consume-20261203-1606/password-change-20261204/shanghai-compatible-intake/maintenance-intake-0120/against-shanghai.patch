@@ -1,0 +1,115 @@
+--- a/scripts/pr122_customer_core.py
++++ b/scripts/pr122_customer_core.py
+@@ -207,6 +207,23 @@
+         return r['user_id']
+     def logout(self,token):
+         with self.tx(): self.db.execute('DELETE FROM sessions WHERE token=?',(digest(token.encode()),))
++    def change_password(self,token,csrf,current_password,new_password):
++        if type(csrf) is not str:raise Denied('CSRF_REQUIRED')
++        uid=self.session(token,csrf)
++        with self.tx(): self.limit('change-password:'+uid)
++        salt=secrets.token_bytes(16);pw=self.password(new_password,salt)
++        with self.tx():
++            uid=self.session(token,csrf)
++            account=self.db.execute('SELECT salt,password FROM accounts WHERE id=?',(uid,)).fetchone()
++            if not hmac.compare_digest(self.password(current_password,account['salt']),account['password']):
++                raise Denied('INVALID_CREDENTIALS')
++            self.db.execute('UPDATE accounts SET salt=?,password=?,epoch=epoch+1 WHERE id=?',(salt,pw,uid))
++            self.db.execute('DELETE FROM sessions WHERE user_id=?',(uid,))
++            self.db.execute('UPDATE links SET active=0 WHERE user_id=?',(uid,))
++            self.db.execute("UPDATE challenges SET used=1 WHERE user_id=? AND kind IN ('reset','invite','bind')",(uid,))
++            self.audit('',uid,'PASSWORD_CHANGED',uid)
++        return {'changed':True}
++
+     def request_reset(self,address):
+         if not self.mail_ready: raise Unavailable('VERIFICATION_CHANNEL_PENDING')
+         address=email(address)
+--- a/scripts/pr122_customer_http.py
++++ b/scripts/pr122_customer_http.py
+@@ -79,7 +79,7 @@
+                     if app.deployment_profile==LOGIN_ONLY:
+                         # This is an allowlist before body reads, factory/DB access,
+                         # business reads, preview rendering and provider callbacks.
+-                        auth_paths={PREFIX+'api/'+name for name in ('register','verify','login','request_reset','reset','logout')}
++                        auth_paths={PREFIX+'api/'+name for name in ('register','verify','login','request_reset','reset','logout','change_password')}
+                         allowed=(self.command=='POST' and path in auth_paths) or (
+                             self.command in ('GET','HEAD') and path==PREFIX+'api/me')
+                         if not allowed:raise Denied('LOGIN_ONLY_AUTH_SCOPE')
+@@ -156,6 +156,11 @@
+                         center.logout(self.token())
+                         return self.reply(200,{'logged_out':True},cookie=COOKIE+'=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0')
+                     uid=center.session(self.token(),self.headers.get('X-CSRF-Token','') if self.command=='POST' else None)
++                    if operation=='change_password':
++                        if self.command!='POST':return self.reply(405,{'error':'POST_REQUIRED'})
++                        if set(body)!={'current_password','new_password'}:raise ValueError('INVALID_FIELDS')
++                        result=center.change_password(self.token(),self.headers.get('X-CSRF-Token',''),**body)
++                        return self.reply(200,result,cookie=COOKIE+'=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0')
+                     if operation.startswith('geo/'):
+                         status,value=center.geo.handle(uid,self.command,operation,body);return self.reply(status,value)
+                     if operation.startswith('ecosystem/'):
+--- a/scripts/community_mail_delivery.py
++++ b/scripts/community_mail_delivery.py
+@@ -17,13 +17,13 @@
+ from urllib.parse import urlencode, urlparse
+ from urllib.request import HTTPRedirectHandler, Request
+ 
+-PROVIDERS=('Resend','SMTP2GO','Brevo')
++PROVIDERS=('Resend','SMTP2GO','Brevo','AliyunDirectMail')
+ ATTEMPT_STATES=('INFLIGHT','NOT_SUBMITTED','DEFINITE_REJECTED','ACCEPTED','UNKNOWN','DELIVERED')
+ TERMINAL_STATES=('DEFINITE_REJECTED','ACCEPTED','DELIVERED')
+ RESEND_CEILINGS={'daily':90,'monthly':2700}
+ DETAIL_CODES={'SUBMIT_STARTED','ACCEPTED_BY_PROVIDER','RATE_LIMITED','AUTH_FAILED','PROVIDER_REJECTED','TRANSPORT_TIMEOUT','TRANSPORT_UNCERTAIN','RECONCILIATION_PENDING','RECONCILED_NOT_SUBMITTED','DELIVERED_RECEIPT'}
+ HTTP_ENDPOINTS={'Resend':'https://api.resend.com','SMTP2GO':'https://api.smtp2go.com','Brevo':'https://api.brevo.com'}
+-SMTP_ENDPOINTS={'SMTP2GO':('smtp.smtp2go.com:465','smtp.smtp2go.com:587'),'Brevo':('smtp-relay.brevo.com:465','smtp-relay.brevo.com:587')}
++SMTP_ENDPOINTS={'SMTP2GO':('smtp.smtp2go.com:465','smtp.smtp2go.com:587'),'Brevo':('smtp-relay.brevo.com:465','smtp-relay.brevo.com:587'), 'AliyunDirectMail':('smtpdm.aliyun.com:465', 'smtpdm-ap-southeast-1.aliyuncs.com:465', 'smtpdm-us-east-1.aliyuncs.com:465', 'smtpdm-eu-central-1.aliyuncs.com:465')}
+ DDL='''
+ CREATE TABLE IF NOT EXISTS mail_idempotency(message_key TEXT PRIMARY KEY,payload_sha256 TEXT NOT NULL,state TEXT NOT NULL,provider TEXT,attempt_id TEXT,created INTEGER NOT NULL,updated INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS mail_provider_attempts(id TEXT PRIMARY KEY,message_key TEXT NOT NULL,provider TEXT NOT NULL,account_id TEXT NOT NULL,submission_key TEXT NOT NULL,first_submitted_at INTEGER,idempotency_expires_at INTEGER,idempotency_policy TEXT NOT NULL,outcome TEXT NOT NULL,provider_ref TEXT,detail TEXT NOT NULL,detail_sha256 TEXT,quota_scope TEXT,created INTEGER NOT NULL,updated INTEGER NOT NULL);
+@@ -227,6 +227,9 @@
+ 
+         resolved=secret_resolver(item['secret_ref'],item['provider'],item['account_id'])
+         if type(resolved) is not dict or set(resolved)-set(('secret','username','password','limits','pool_limits')):raise ValueError('EXACT_SECRETREF_READBACK_REQUIRED')
++        if item['provider']=='AliyunDirectMail' and (
++                item['transport']!='SMTP' or item['from_address']!=resolved.get('username')):
++            raise ValueError('ALIYUN_SMTP_SENDER_MUST_MATCH_USERNAME')
+         limits=_validate_limits(resolved.get('limits'));pool=_validate_limits(resolved.get('pool_limits',limits))
+         if item['transport']=='HTTP':transport=ProviderHTTPTransport(item['provider'],item['endpoint'],resolved.get('secret'),allowlist,opener,address_resolver);transport.authenticate()
+         else:transport=ProviderSMTPTransport(item['provider'],item['endpoint'],resolved.get('username'),resolved.get('password'),allowlist,smtp_factory,receipt_lookup);transport.authenticate()
+--- a/deploy/pr122-customer-center/ui/app.js
++++ b/deploy/pr122-customer-center/ui/app.js
+@@ -5,7 +5,7 @@
+ const $=id=>document.getElementById(id),states={NOT_STARTED:'未开始',PARTIAL:'部分提交',SUBMITTED:'已提交',IN_REVIEW:'审核中',NEEDS_CORRECTION:'需要补正',ACCEPTED:'已通过'};
+ function node(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
+ function notice(text){$('notice').textContent=text;}
+-async function api(op,body){const generation=viewGeneration,authOperation=['login','register','verify','request_reset','reset','logout'].includes(op);if(loginOnly&&!authOperation&&op!=='me')throw new Error('当前仅开放账号注册与登录。');const r=await fetch(base+op,{credentials:'same-origin',method:body?'POST':'GET',headers:body?{'Content-Type':'application/json','X-CSRF-Token':csrf}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'});const d=await r.json();if(!authOperation&&generation!==viewGeneration){const error=new Error('页面状态已更新，请重新打开项目。');error.stale=true;throw error;}if(!r.ok){const error=new Error(d.error||'请求未完成');error.status=r.status;if((r.status===401||r.status===403)&&op!=='me'&&!authOperation)clearProject(false);throw error;}return d;}
++async function api(op,body){const generation=viewGeneration,authOperation=['login','register','verify','request_reset','reset','logout','change_password'].includes(op);if(loginOnly&&!authOperation&&op!=='me')throw new Error('当前仅开放账号注册与登录。');const r=await fetch(base+op,{credentials:'same-origin',method:body?'POST':'GET',headers:body?{'Content-Type':'application/json','X-CSRF-Token':csrf}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'});const d=await r.json();if(!authOperation&&generation!==viewGeneration){const error=new Error('页面状态已更新，请重新打开项目。');error.stale=true;throw error;}if(!r.ok){const error=new Error(d.error||'请求未完成');error.status=r.status;if((r.status===401||r.status===403)&&op!=='me'&&!authOperation)clearProject(false);throw error;}return d;}
+ function form(id,fn){$(id).addEventListener('submit',async e=>{e.preventDefault();const button=e.submitter;if(button?.disabled)return;if(button)button.disabled=true;try{await fn(Object.fromEntries(new FormData(e.target)));}catch(err){notice(err.message);}finally{if(button)button.disabled=false;}});}
+ function clearProject(clearNavigation=true){
+  viewGeneration++;project='';role='';$('project').hidden=true;
+@@ -14,10 +14,10 @@
+  $('private-previews')?.replaceChildren();$('privacy-tools')?.replaceChildren();
+  for(const id of ['message','bind','invite','revoke','accept'])$(id).reset();
+ }
+-function clearSession(){loginOnly=false;csrf='';sessionStorage.removeItem('xj_csrf');clearProject();$('auth').hidden=false;$('workspace').hidden=true;$('logout').hidden=true;}
++function clearSession(){$('account').hidden=true;$('change-password').reset();loginOnly=false;csrf='';sessionStorage.removeItem('xj_csrf');clearProject();$('auth').hidden=false;$('workspace').hidden=true;$('logout').hidden=true;}
+ async function start(){
+- clearProject();const generation=viewGeneration;$('workspace').hidden=true;
+- try{const d=await api('me');if(d.account_status==='VERIFIED'&&!Object.hasOwn(d,'projects')){loginOnly=true;$('auth').hidden=true;$('workspace').hidden=true;$('logout').hidden=false;notice('账号已就绪。当前仅开放注册、登录与账号恢复。');return;}loginOnly=false;$('auth').hidden=true;$('workspace').hidden=false;$('logout').hidden=false;for(const p of d.projects){const b=node('button',p.title);b.addEventListener('click',()=>openProject(p,true));$('projects').append(b);}if(!d.projects.length)$('projects').append(node('p','尚无已授权项目。请联系项目负责人核实合同关系，或登录接受专属邀请。'));$('channel-status').replaceChildren(...['web_ai','telegram','feishu'].map(k=>{const v=d.channels[k];const name={web_ai:'网页AI客服',telegram:'Telegram客服',feishu:'飞书客服'}[k];return node('p',name+'：'+(v.state==='PENDING_CONNECTION'?'待接通':'已配置，待验收'));}));
++ clearProject();const generation=viewGeneration;$('workspace').hidden=true;$('account').hidden=true;
++ try{const d=await api('me');$('account').hidden=false;if(d.account_status==='VERIFIED'&&!Object.hasOwn(d,'projects')){loginOnly=true;$('auth').hidden=true;$('workspace').hidden=true;$('logout').hidden=false;notice('账号已就绪。当前仅开放注册、登录与账号恢复。');return;}loginOnly=false;$('auth').hidden=true;$('workspace').hidden=false;$('logout').hidden=false;for(const p of d.projects){const b=node('button',p.title);b.addEventListener('click',()=>openProject(p,true));$('projects').append(b);}if(!d.projects.length)$('projects').append(node('p','尚无已授权项目。请联系项目负责人核实合同关系，或登录接受专属邀请。'));$('channel-status').replaceChildren(...['web_ai','telegram','feishu'].map(k=>{const v=d.channels[k];const name={web_ai:'网页AI客服',telegram:'Telegram客服',feishu:'飞书客服'}[k];return node('p',name+'：'+(v.state==='PENDING_CONNECTION'?'待接通':'已配置，待验收'));}));
+  const nav=readProjectNavigation();if(nav.project){const target=d.projects.find(p=>p.id===nav.project);if(target){const openedGeneration=await openProject(target,false);const current=readProjectNavigation();if(openedGeneration!==viewGeneration||project!==target.id||current.project!==target.id)return;if(current.view==='changes')requestAnimationFrame(()=>$('changes').scrollIntoView({block:'start'}));}else if(location.hash)history.replaceState(null,'',location.pathname+location.search);}
+  }catch(error){
+   if(error.stale||generation!==viewGeneration)return;
+@@ -31,6 +31,7 @@
+ $('reset-request').addEventListener('click',()=>authAction('reset-request',()=>$('login').elements.email.reportValidity(),async()=>{await api('request_reset',{email:$('login').elements.email.value});notice('如该邮箱已注册，请查看重置邮件。');}));
+ form('verification',async d=>{await api('verify',d);notice('邮箱已验证，请登录。');$('verification').reset();});
+ form('reset',async d=>{await api('reset',d);clearSession();$('reset').reset();notice('密码已重置，旧会话已撤销。');await start();});
++form('change-password',async d=>{await api('change_password',d);clearSession();notice('密码已修改，旧会话已撤销，请使用新密码登录。');});
+ $('logout').addEventListener('click',()=>authAction('logout',()=>true,async()=>{await api('logout',{});clearSession();window.location.reload();}));
+ function readProjectNavigation(){const p=new URLSearchParams(location.hash.startsWith('#')?location.hash.slice(1):'');return {project:p.get('project')||'',view:p.get('view')||''};}
+ function setProjectNavigation(pid,view=''){const p=new URLSearchParams();p.set('project',pid);if(view)p.set('view',view);history.replaceState(null,'','#'+p.toString());}
+--- a/deploy/pr122-customer-center/ui/index.html
++++ b/deploy/pr122-customer-center/ui/index.html
+@@ -1 +1 @@
+-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>客户项目中心 · 玄钧AI新</title><link rel="stylesheet" href="app.css"><script src="app.js" defer></script></head><body><header><a href="/">玄钧AI新</a><span>客户项目中心</span><button id="logout" hidden>退出</button></header><main><div id="notice" role="status" aria-live="polite"></div><section id="auth"><p class="eyebrow">专属空间</p><h1>让项目协作，清晰有序。</h1><p>查看项目进展，分批准备材料，保留每一次审核记录。</p><p class="muted">项目由已核实的合同关系授权。注册账号不会自动认领项目。</p><form id="login"><label>邮箱<input name="email" type="email" autocomplete="username" required></label><label>密码<input name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></label><button>登录</button><button type="button" id="register">注册并发送验证邮件</button><button type="button" id="reset-request">找回账号</button></form><details><summary>验证邮箱或重置密码</summary><form id="verification"><label>邮件中的一次性验证码<input name="token" autocomplete="one-time-code" required></label><label>设置您的登录密码<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button>验证邮箱</button></form><form id="reset"><label>重置验证码<input name="token" autocomplete="one-time-code" required></label><label>新密码<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button>重置密码</button></form></details></section><section id="workspace" hidden><h1>我的项目</h1><div id="projects" class="cards"></div><section id="project" hidden><div class="heading"><h2 id="project-title"></h2><button id="refresh">刷新</button><a id="changes-link" href="#changes">整改费用明细</a></div><p id="overall"></p><div id="materials" class="cards"></div><section id="changes"><h2>整改费用明细</h2><p>先核对原需求、工作量和影响范围。我方缺陷及范围内小改不收费；收费变更须先确认。未确认不会扣款或执行。</p><div id="change-list"></div><p>请在项目预览页面底部提出整改意见，系统自动关联页面与版本，无需填写技术编号。</p></section><section><h2>项目沟通</h2><p>普通消息不要发送密码、密钥或令牌。敏感资料使用项目材料的专用入口。</p><div id="messages"></div><form id="message"><label>消息<textarea name="body" maxlength="4000" required></textarea></label><label>渠道<select name="channel"><option value="WEB">网页归档</option><option value="TELEGRAM">Telegram</option><option value="FEISHU">飞书</option></select></label><button>发送</button></form><p class="muted">网页消息持久保存后才显示已归档。AI回答和外部渠道实际送达以真实回执为准。</p></section><section><h2>沟通渠道</h2><div id="channel-status"></div><form id="bind"><label>渠道<select name="channel"><option value="TELEGRAM">Telegram</option><option value="FEISHU">飞书</option></select></label><label>渠道账号标识<input name="subject" required></label><button>生成绑定挑战</button></form><p id="bind-help"></p><div id="pending-links"></div><button id="unlink-telegram">解绑 Telegram</button><button id="unlink-feishu">解绑飞书</button></section><section id="members"><h2>授权项目成员</h2><p>只有项目所有者可邀请和撤销。邀请绑定已验证账号，接收者还需登录确认。</p><form id="invite"><label>成员邮箱<input name="email" type="email" required></label><label>权限<select name="role"><option value="EDITOR">提交材料</option><option value="VIEWER">仅查看</option></select></label><button>生成邀请</button></form><p id="invite-result"></p><form id="revoke"><label>撤销成员标识<input name="user_id" required></label><button>撤销权限</button></form></section></section><section><h2>接受邀请</h2><form id="accept"><label>邀请验证码<input name="invitation" required></label><button>核验并加入</button></form></section></section></main><footer><p>玄钧AI实验室 · 玄钧AI新</p><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">渝ICP备2026024862号</a></footer></body></html>
++<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>客户项目中心 · 玄钧AI新</title><link rel="stylesheet" href="app.css"><script src="app.js" defer></script></head><body><header><a href="/">玄钧AI新</a><span>客户项目中心</span><button id="logout" hidden>退出</button></header><main><div id="notice" role="status" aria-live="polite"></div><section id="auth"><p class="eyebrow">专属空间</p><h1>让项目协作，清晰有序。</h1><p>查看项目进展，分批准备材料，保留每一次审核记录。</p><p class="muted">项目由已核实的合同关系授权。注册账号不会自动认领项目。</p><form id="login"><label>邮箱<input name="email" type="email" autocomplete="username" required></label><label>密码<input name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></label><button>登录</button><button type="button" id="register">注册并发送验证邮件</button><button type="button" id="reset-request">找回账号</button></form><details><summary>验证邮箱或重置密码</summary><form id="verification"><label>邮件中的一次性验证码<input name="token" autocomplete="one-time-code" required></label><label>设置您的登录密码<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button>验证邮箱</button></form><form id="reset"><label>重置验证码<input name="token" autocomplete="one-time-code" required></label><label>新密码<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button>重置密码</button></form></details></section><section id="account" hidden><h2>修改密码</h2><form id="change-password"><label>当前密码<input name="current_password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></label><label>新密码<input name="new_password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><button>修改密码并退出所有会话</button></form></section><section id="workspace" hidden><h1>我的项目</h1><div id="projects" class="cards"></div><section id="project" hidden><div class="heading"><h2 id="project-title"></h2><button id="refresh">刷新</button><a id="changes-link" href="#changes">整改费用明细</a></div><p id="overall"></p><div id="materials" class="cards"></div><section id="changes"><h2>整改费用明细</h2><p>先核对原需求、工作量和影响范围。我方缺陷及范围内小改不收费；收费变更须先确认。未确认不会扣款或执行。</p><div id="change-list"></div><p>请在项目预览页面底部提出整改意见，系统自动关联页面与版本，无需填写技术编号。</p></section><section><h2>项目沟通</h2><p>普通消息不要发送密码、密钥或令牌。敏感资料使用项目材料的专用入口。</p><div id="messages"></div><form id="message"><label>消息<textarea name="body" maxlength="4000" required></textarea></label><label>渠道<select name="channel"><option value="WEB">网页归档</option><option value="TELEGRAM">Telegram</option><option value="FEISHU">飞书</option></select></label><button>发送</button></form><p class="muted">网页消息持久保存后才显示已归档。AI回答和外部渠道实际送达以真实回执为准。</p></section><section><h2>沟通渠道</h2><div id="channel-status"></div><form id="bind"><label>渠道<select name="channel"><option value="TELEGRAM">Telegram</option><option value="FEISHU">飞书</option></select></label><label>渠道账号标识<input name="subject" required></label><button>生成绑定挑战</button></form><p id="bind-help"></p><div id="pending-links"></div><button id="unlink-telegram">解绑 Telegram</button><button id="unlink-feishu">解绑飞书</button></section><section id="members"><h2>授权项目成员</h2><p>只有项目所有者可邀请和撤销。邀请绑定已验证账号，接收者还需登录确认。</p><form id="invite"><label>成员邮箱<input name="email" type="email" required></label><label>权限<select name="role"><option value="EDITOR">提交材料</option><option value="VIEWER">仅查看</option></select></label><button>生成邀请</button></form><p id="invite-result"></p><form id="revoke"><label>撤销成员标识<input name="user_id" required></label><button>撤销权限</button></form></section></section><section><h2>接受邀请</h2><form id="accept"><label>邀请验证码<input name="invitation" required></label><button>核验并加入</button></form></section></section></main><footer><p>玄钧AI实验室 · 玄钧AI新</p><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">渝ICP备2026024862号</a></footer></body></html>

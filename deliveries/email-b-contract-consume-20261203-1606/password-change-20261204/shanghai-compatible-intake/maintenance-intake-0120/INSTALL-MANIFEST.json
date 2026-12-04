@@ -1,0 +1,41 @@
+{
+  "target_manifest_sha256": "31fcf3ef534b8f9ca0771566b6aaa8e01cabd272409ee151e01f8b2490a5710b",
+  "baseline": "Shanghai original bundle: five exact SHA pins, not whole Git tree",
+  "files": [
+    {
+      "path": "scripts/pr122_customer_core.py",
+      "before_sha256": "d51ca10c42572abaf9dd5ba5c09408947aaa79012ac47afab9219c55af7aa6cf",
+      "after_sha256": "4494933bd2a31d2c4898c7233ad9c59c9e66fc7efc327e9fc7d6286a9077add3",
+      "bytes": 42613
+    },
+    {
+      "path": "scripts/pr122_customer_http.py",
+      "before_sha256": "6b252f8b576547f32aa1808c0db1d1ffb59898453b03c0fe8357c070c86ccc9f",
+      "after_sha256": "650006d72b5e04e243fe1da06fd1e3239e90afe84afe3b347cd5d4bd5ab55ce3",
+      "bytes": 25382
+    },
+    {
+      "path": "scripts/community_mail_delivery.py",
+      "before_sha256": "5f57d1ec4ebdef6bf0f6ad19b01276693ae056b5beeed5e0f7a21c4996c1943b",
+      "after_sha256": "623347cc6935d9fe5b069eb77596494458e40685fbea034dcde1c0678e8c5ee3",
+      "bytes": 42515
+    },
+    {
+      "path": "deploy/pr122-customer-center/ui/app.js",
+      "before_sha256": "f5cde851fb263015d3e426b292f04704e0e36ede0ec9534dc83470fc374ca024",
+      "after_sha256": "7e009ccb01523b75daba7c43650ffa5f2a5b8c99cd32a4bf06aa52d34a349db6",
+      "bytes": 23140
+    },
+    {
+      "path": "deploy/pr122-customer-center/ui/index.html",
+      "before_sha256": "df0b0296c6b9957c1e6f4c8f0c1dac1b5973db5b7b0d4c3ab2c0acd1e9288412",
+      "after_sha256": "f1062f875f162bd7235512b74177d89cf5e00444d63067b7eb7159b6a16b565c",
+      "bytes": 4958
+    }
+  ],
+  "boot_ops": "KEEP",
+  "launcher0400": "UNTOUCHED",
+  "installation": "FIRST_INSTALL_BY_ORIGINAL_MAINTENANCE",
+  "preimages_source": "Existing support775 exact-byte SHA matches Owner supplied pins; UI from original8d21 Git blobs with matching pins",
+  "installed": false
+}
