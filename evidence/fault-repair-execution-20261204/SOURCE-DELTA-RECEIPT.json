@@ -1,0 +1,12 @@
+{
+  "time_utc": "2026-12-04T03:21:22.619391+00:00",
+  "base_commit": "2662b06b52426f25ce8e8e02e2ddddf59c23d2ed",
+  "original_prefix_unchanged": true,
+  "original_sha256": "1bb9dc3dd2a715dbce504355584c55f7f5da75f3170b2c81106a276d9a2f6250",
+  "new_component_sha256": "5cceb648f30fafd7b6efee01c7c3fcf8ff8ef0ff20cbdc917126e895dbf97798",
+  "delta_tests": 12,
+  "delta_test_exit": 0,
+  "old_8_tests_rerun": false,
+  "live_actions": 0,
+  "actual_model": "openai/gpt-6.1-sol"
+}

@@ -1,0 +1,261 @@
+{
+  "plan": {
+    "execution_order": [
+      [
+        "uk-code-health",
+        "uk-network",
+        "uk-vhost-upstream",
+        "mcp-tc-load"
+      ],
+      [
+        "mcp-oauth-probe"
+      ],
+      [
+        "mcp-claimhost-binding"
+      ],
+      [
+        "mcp-tools-list"
+      ]
+    ],
+    "items": [
+      {
+        "id": "uk-code-health",
+        "executor_role": "原330cef开发岗",
+        "dependency_group": [
+          "uk-code"
+        ],
+        "depends_on": [],
+        "order": 0
+      },
+      {
+        "id": "uk-network",
+        "executor_role": "原330cef/发布岗按原职责",
+        "dependency_group": [
+          "uk-network"
+        ],
+        "depends_on": [],
+        "order": 0
+      },
+      {
+        "id": "uk-vhost-upstream",
+        "executor_role": "原发布岗；完整会话由原表核",
+        "dependency_group": [
+          "uk-vhost-config"
+        ],
+        "depends_on": [],
+        "order": 0
+      },
+      {
+        "id": "mcp-tc-load",
+        "executor_role": "原82b安装维护岗",
+        "dependency_group": [
+          "mcp-tc-runtime"
+        ],
+        "depends_on": [],
+        "order": 0
+      },
+      {
+        "id": "mcp-oauth-probe",
+        "executor_role": "原82b/原OAuth接件岗",
+        "dependency_group": [
+          "mcp-auth-state"
+        ],
+        "depends_on": [
+          "mcp-tc-load"
+        ],
+        "order": 1
+      },
+      {
+        "id": "mcp-claimhost-binding",
+        "executor_role": "原ClaimHost/绑定责任岗；完整会话由原表核",
+        "dependency_group": [
+          "mcp-auth-state"
+        ],
+        "depends_on": [
+          "mcp-oauth-probe"
+        ],
+        "order": 2
+      },
+      {
+        "id": "mcp-tools-list",
+        "executor_role": "原82b及原独验岗",
+        "dependency_group": [
+          "mcp-auth-state"
+        ],
+        "depends_on": [
+          "mcp-claimhost-binding"
+        ],
+        "order": 3
+      }
+    ],
+    "unresolved": []
+  },
+  "items": [
+    {
+      "id": "uk-code-health",
+      "executor_role": "原330cef开发岗",
+      "dependency_group": [
+        "uk-code"
+      ],
+      "depends_on": [],
+      "order": 0,
+      "status": "PASSED",
+      "reason": "REUSED_ACTUAL_EVIDENCE_NO_REEXECUTION",
+      "actual_result": {
+        "status": "PASSED",
+        "evidence_ref": "330cef:reported-code-health200",
+        "path_retest": "PASSED"
+      },
+      "path_retest": "PASSED",
+      "reconciliation": null,
+      "rollback": {
+        "method": "原330cef保留代码前像；本回放不执行",
+        "status": "NOT_RUN"
+      },
+      "chain_retest": "NOT_RUN"
+    },
+    {
+      "id": "uk-network",
+      "executor_role": "原330cef/发布岗按原职责",
+      "dependency_group": [
+        "uk-network"
+      ],
+      "depends_on": [],
+      "order": 0,
+      "status": "FAILED",
+      "reason": "REUSED_ACTUAL_EVIDENCE_NO_REEXECUTION",
+      "actual_result": {
+        "status": "FAILED",
+        "evidence_ref": "330cef:reported-network-rejected",
+        "reason": "原网络请求已拒绝，不重调用"
+      },
+      "path_retest": "NOT_RUN",
+      "reconciliation": null,
+      "rollback": {
+        "method": "NONE_READ_ONLY",
+        "status": "NOT_RUN"
+      },
+      "chain_retest": "NOT_RUN"
+    },
+    {
+      "id": "uk-vhost-upstream",
+      "executor_role": "原发布岗；完整会话由原表核",
+      "dependency_group": [
+        "uk-vhost-config"
+      ],
+      "depends_on": [],
+      "order": 0,
+      "status": "NOT_RUN",
+      "reason": "生效VHOST/upstream待原发布岗核实；本开发不跨writer",
+      "actual_result": null,
+      "path_retest": "NOT_RUN",
+      "reconciliation": null,
+      "rollback": {
+        "method": "原发布岗实际配置前像/原受控发布回退；具体摘要未交UNKNOWN",
+        "status": "NOT_RUN"
+      },
+      "chain_retest": "NOT_RUN"
+    },
+    {
+      "id": "mcp-tc-load",
+      "executor_role": "原82b安装维护岗",
+      "dependency_group": [
+        "mcp-tc-runtime"
+      ],
+      "depends_on": [],
+      "order": 0,
+      "status": "PASSED",
+      "reason": "REUSED_ACTUAL_EVIDENCE_NO_REEXECUTION",
+      "actual_result": {
+        "status": "PASSED",
+        "evidence_ref": "82b:a520:10:57-loaded-health-ready200",
+        "path_retest": "PASSED"
+      },
+      "path_retest": "PASSED",
+      "reconciliation": null,
+      "rollback": {
+        "method": "原82b已留release/config前像；回放不加载/回退",
+        "status": "NOT_RUN"
+      },
+      "chain_retest": "NOT_RUN"
+    },
+    {
+      "id": "mcp-oauth-probe",
+      "executor_role": "原82b/原OAuth接件岗",
+      "dependency_group": [
+        "mcp-auth-state"
+      ],
+      "depends_on": [
+        "mcp-tc-load"
+      ],
+      "order": 1,
+      "status": "FAILED",
+      "reason": "REUSED_ACTUAL_EVIDENCE_NO_REEXECUTION",
+      "actual_result": {
+        "status": "FAILED",
+        "evidence_ref": "82b:11:01-official-probe-oauth-error",
+        "reason": "实际OAuth错误；tools/list未成功"
+      },
+      "path_retest": "NOT_RUN",
+      "reconciliation": null,
+      "rollback": {
+        "method": "NONE_READ_ONLY",
+        "status": "NOT_RUN"
+      },
+      "chain_retest": "NOT_RUN"
+    },
+    {
+      "id": "mcp-claimhost-binding",
+      "executor_role": "原ClaimHost/绑定责任岗；完整会话由原表核",
+      "dependency_group": [
+        "mcp-auth-state"
+      ],
+      "depends_on": [
+        "mcp-oauth-probe"
+      ],
+      "order": 2,
+      "status": "NOT_RUN",
+      "reason": "DEPENDENCY_NOT_PASSED:mcp-oauth-probe",
+      "actual_result": null,
+      "path_retest": "NOT_RUN",
+      "reconciliation": null,
+      "rollback": {
+        "method": "原ClaimHost/绑定前像，具体保护ref未交UNKNOWN",
+        "status": "NOT_RUN"
+      },
+      "chain_retest": "NOT_RUN"
+    },
+    {
+      "id": "mcp-tools-list",
+      "executor_role": "原82b及原独验岗",
+      "dependency_group": [
+        "mcp-auth-state"
+      ],
+      "depends_on": [
+        "mcp-claimhost-binding"
+      ],
+      "order": 3,
+      "status": "NOT_RUN",
+      "reason": "DEPENDENCY_NOT_PASSED:mcp-claimhost-binding",
+      "actual_result": null,
+      "path_retest": "NOT_RUN",
+      "reconciliation": null,
+      "rollback": {
+        "method": "NONE_READ_ONLY",
+        "status": "NOT_RUN"
+      },
+      "chain_retest": "NOT_RUN"
+    }
+  ],
+  "chain_retest": {
+    "status": "NOT_RUN"
+  },
+  "overall": "NOT_ACCEPTED",
+  "nature": "REPLAY_OF_REPORTED_REAL_CASE_METADATA_NOT_LIVE_REPAIR",
+  "source": "Owner11:14:15 om_x100b7e174eb7648cb09546744d92e96 via original task; reported field evidence, not independently fetched live",
+  "input_sha256": "107059158609f3c006abcbe9065e539b2934d93cc8c690970801b28ac6f5e476",
+  "component_sha256": "5cceb648f30fafd7b6efee01c7c3fcf8ff8ef0ff20cbdc917126e895dbf97798",
+  "replayed_at_utc": "2026-12-04T03:21:00.947341+00:00",
+  "live_calls": 0,
+  "installation_calls": 0
+}

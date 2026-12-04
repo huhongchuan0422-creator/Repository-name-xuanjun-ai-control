@@ -1,0 +1,97 @@
+{
+  "source": "Owner11:14:15 om_x100b7e174eb7648cb09546744d92e96 via original task; reported field evidence, not independently fetched live",
+  "nature": "REPLAY_OF_REPORTED_REAL_CASE_METADATA_NOT_LIVE_REPAIR",
+  "items": [
+    {
+      "id": "uk-code-health",
+      "executor_role": "原330cef开发岗",
+      "resources": [
+        "uk-code"
+      ],
+      "observed_result": {
+        "status": "PASSED",
+        "evidence_ref": "330cef:reported-code-health200",
+        "path_retest": "PASSED"
+      },
+      "rollback_ref": "原330cef保留代码前像；本回放不执行"
+    },
+    {
+      "id": "uk-network",
+      "executor_role": "原330cef/发布岗按原职责",
+      "resources": [
+        "uk-network"
+      ],
+      "read_only": true,
+      "observed_result": {
+        "status": "FAILED",
+        "evidence_ref": "330cef:reported-network-rejected",
+        "reason": "原网络请求已拒绝，不重调用"
+      }
+    },
+    {
+      "id": "uk-vhost-upstream",
+      "executor_role": "原发布岗；完整会话由原表核",
+      "resources": [
+        "uk-vhost-config"
+      ],
+      "authorized": false,
+      "not_run_reason": "生效VHOST/upstream待原发布岗核实；本开发不跨writer",
+      "rollback_ref": "原发布岗实际配置前像/原受控发布回退；具体摘要未交UNKNOWN"
+    },
+    {
+      "id": "mcp-tc-load",
+      "executor_role": "原82b安装维护岗",
+      "resources": [
+        "mcp-tc-runtime"
+      ],
+      "observed_result": {
+        "status": "PASSED",
+        "evidence_ref": "82b:a520:10:57-loaded-health-ready200",
+        "path_retest": "PASSED"
+      },
+      "rollback_ref": "原82b已留release/config前像；回放不加载/回退"
+    },
+    {
+      "id": "mcp-oauth-probe",
+      "executor_role": "原82b/原OAuth接件岗",
+      "resources": [
+        "mcp-auth-state"
+      ],
+      "depends_on": [
+        "mcp-tc-load"
+      ],
+      "read_only": true,
+      "observed_result": {
+        "status": "FAILED",
+        "evidence_ref": "82b:11:01-official-probe-oauth-error",
+        "reason": "实际OAuth错误；tools/list未成功"
+      }
+    },
+    {
+      "id": "mcp-claimhost-binding",
+      "executor_role": "原ClaimHost/绑定责任岗；完整会话由原表核",
+      "resources": [
+        "mcp-auth-state"
+      ],
+      "depends_on": [
+        "mcp-oauth-probe"
+      ],
+      "authorized": false,
+      "not_run_reason": "先核原OAuth实际响应；静态ClaimHost/绑定未证，不猜根因",
+      "rollback_ref": "原ClaimHost/绑定前像，具体保护ref未交UNKNOWN"
+    },
+    {
+      "id": "mcp-tools-list",
+      "executor_role": "原82b及原独验岗",
+      "resources": [
+        "mcp-auth-state"
+      ],
+      "depends_on": [
+        "mcp-claimhost-binding"
+      ],
+      "read_only": true,
+      "authorized": false,
+      "not_run_reason": "前序OAuth/ClaimHost未通过；禁止把health200当tools/list成功"
+    }
+  ]
+}

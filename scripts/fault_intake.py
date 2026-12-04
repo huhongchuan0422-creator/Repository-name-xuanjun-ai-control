@@ -785,3 +785,155 @@ def list_fault_tickets(supervisor, task_id):
         'SELECT * FROM tasks WHERE parent_task_id=? AND stage=? '
         'ORDER BY created_at,task_id',(task_id,STAGE)).fetchall()
     return [_receipt(dict(row),'READBACK') for row in rows]
+
+
+def plan_fault_repairs(items):
+    """Plan independent fault points together; order shared state/dependencies.
+
+    In-process execution projection only: no task/lease/queue/authority writes.
+    resources are the caller's REAL shared config/state keys, not role names.
+    Earlier input wins for a shared resource; explicit dependencies win first.
+    """
+    remaining = {item['id']: dict(item) for item in items}
+    completed, waves = set(), []
+    while remaining:
+        wave, occupied = [], set()
+        for key, item in remaining.items():
+            resources = set(item.get('resources', ()))
+            if (set(item.get('depends_on', ())) <= completed
+                    and not occupied.intersection(resources)):
+                wave.append(key)
+                occupied.update(resources)
+        if not wave:
+            break
+        waves.append(wave)
+        completed.update(wave)
+        for key in wave:
+            del remaining[key]
+    return {'execution_order': waves, 'items': [
+        {'id': item['id'], 'executor_role': item.get('executor_role', 'UNKNOWN'),
+         'dependency_group': list(item.get('resources', ())),
+         'depends_on': list(item.get('depends_on', ())),
+         'order': next((i for i, wave in enumerate(waves)
+                        if item['id'] in wave), None)} for item in items],
+        'unresolved': list(remaining)}
+
+
+def execute_fault_repairs(items, handlers, *, chain_retest=None, max_workers=2):
+    """Execute this original component's plan via caller's existing routes.
+
+    This API does not grant permissions or install anything. Handlers use the
+    existing authorized writer/lookup/rollback entry, NEVER a shared Supervisor
+    connection across threads. Unrelated branches continue after a failure.
+    Handler results are {status, changed, evidence_ref}; unexpected exceptions
+    mean UNKNOWN effects, requiring lookup before any further action.
+    Already completed changes are not reapplied. Whole-chain PASS requires a
+    separate actual original-path chain_retest, not health/static success.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    plan = plan_fault_repairs(items)
+    by_id = {item['id']: item for item in items}
+    results = {}
+
+    def call(fn):
+        try:
+            value = dict(fn())
+            value.setdefault('status', 'UNKNOWN')
+            return value
+        except Exception as exc:
+            # No raw exception strings: callbacks may encounter secrets.
+            return {'status': 'UNKNOWN', 'error_type': type(exc).__name__}
+
+    def run(item):
+        key = item['id']
+        routes = handlers.get(key, {})
+        result = dict(next(row for row in plan['items'] if row['id'] == key))
+        result.update(status='NOT_RUN', reason=None, actual_result=None,
+                      path_retest='NOT_RUN', reconciliation=None,
+                      rollback={'method': item.get('rollback_ref',
+                                 'NONE_READ_ONLY' if item.get('read_only')
+                                 else 'UNKNOWN'), 'status': 'NOT_RUN'},
+                      chain_retest='NOT_RUN')
+        prior = item.get('observed_result')
+        if prior is not None:
+            result.update(status=prior['status'], actual_result=dict(prior),
+                          reason='REUSED_ACTUAL_EVIDENCE_NO_REEXECUTION',
+                          path_retest=prior.get('path_retest', 'NOT_RUN'))
+            return result
+        blocked = [dep for dep in item.get('depends_on', ())
+                   if results[dep]['status'] != 'PASSED']
+        if blocked:
+            result['reason'] = 'DEPENDENCY_NOT_PASSED:' + ','.join(blocked)
+            return result
+        unknown_shared = [other for other, row in results.items()
+                          if row['status'] == 'UNKNOWN' and
+                          set(by_id[other].get('resources', ())).intersection(
+                              item.get('resources', ()))]
+        if unknown_shared:
+            result['reason'] = 'SHARED_EFFECT_RECONCILE_ONLY:' + ','.join(unknown_shared)
+            return result
+        if not item.get('authorized', False):
+            result['reason'] = item.get('not_run_reason', 'OUTSIDE_EXISTING_SCOPE')
+            return result
+        if 'apply' not in routes:
+            result['reason'] = item.get('not_run_reason', 'ORIGINAL_ENTRY_NOT_SUPPLIED')
+            return result
+        if not item.get('read_only') and ('rollback' not in routes
+                                          or not item.get('rollback_ref')):
+            result['reason'] = 'ROLLBACK_ROUTE_NOT_SUPPLIED'
+            return result
+        actual = call(routes['apply'])
+        result['actual_result'] = actual
+        if actual.get('status') == 'UNKNOWN':
+            if 'reconcile' not in routes:
+                result.update(status='UNKNOWN', reason='RECONCILE_EFFECT_ONLY')
+                return result
+            actual = call(routes['reconcile'])
+            result['reconciliation'] = actual
+            if actual.get('status') == 'UNKNOWN':
+                result.update(status='UNKNOWN', reason='RECONCILE_EFFECT_ONLY')
+                return result
+        result['status'] = actual.get('status', 'UNKNOWN')
+        # Every changed point is retested on its original path, including a
+        # known partial failure. No second apply or blind rollback for UNKNOWN.
+        if actual.get('changed') or result['status'] == 'PASSED':
+            test = call(routes['retest']) if 'retest' in routes else {'status': 'NOT_RUN'}
+            result['path_retest'] = test['status']
+            result['path_retest_result'] = test
+            if result['status'] == 'PASSED' and test['status'] != 'PASSED':
+                result['status'] = test['status']
+        if actual.get('changed') and result['status'] != 'PASSED':
+            rollback = (call(routes['rollback']) if 'rollback' in routes
+                        else {'status': 'NOT_RUN'})
+            result['rollback'].update(rollback)
+            if rollback.get('status') == 'PASSED':
+                result['rollback']['path_retest'] = (
+                    call(routes['retest']) if 'retest' in routes
+                    else {'status': 'NOT_RUN'})
+            if rollback.get('status') == 'UNKNOWN':
+                result.update(status='UNKNOWN', reason='ROLLBACK_RECONCILE_EFFECT_ONLY')
+        return result
+
+    # One bounded, short-lived worker pool; no daemon, queue service, timer or
+    # alternate writer. Resource overlap is serialized by the plan itself.
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        for wave in plan['execution_order']:
+            futures = {key: pool.submit(run, by_id[key]) for key in wave}
+            wave_results = {key: future.result() for key, future in futures.items()}
+            results.update(wave_results)
+    for key in plan['unresolved']:
+        results[key] = dict(next(row for row in plan['items'] if row['id'] == key),
+                            status='NOT_RUN', reason='UNRESOLVED_DEPENDENCY',
+                            actual_result=None, path_retest='NOT_RUN',
+                            rollback={'method': by_id[key].get('rollback_ref', 'UNKNOWN'),
+                                      'status': 'NOT_RUN'}, chain_retest='NOT_RUN')
+    chain = {'status': 'NOT_RUN'}
+    if all(row['status'] == 'PASSED' for row in results.values()) and results:
+        if chain_retest is not None:
+            chain = call(chain_retest)
+    for row in results.values():
+        row['chain_retest'] = chain['status']
+    return {'plan': plan, 'items': [results[item['id']] for item in items],
+            'chain_retest': chain,
+            'overall': 'PASSED' if chain['status'] == 'PASSED' else 'NOT_ACCEPTED'}

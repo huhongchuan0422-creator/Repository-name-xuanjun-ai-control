@@ -1298,6 +1298,16 @@ CI 检查项：Format、Lint、Unit、Integration、Regression、Security、Depe
 
 遵循 BUILD_ONCE_DEPLOY_MANY：正式构建绑定源码、依赖锁、版本、测试、安全结果、SBOM 与产物 Hash，验证后的同一产物逐环境部署，避免在生产重建未经核验的版本。
 
+#### 9.3.1 智能排障多点执行与逐点复测（Owner 2026-12-04 11:14:15）
+
+来源：om_x100b7e174eb7648cb09546744d92e96；沿原智能排障组件和原任务，不另建skill、流程、台账或通用根因器。一次故障可同时有多个故障点，不等唯一根因：互不影响的定位/改动并行测修；共享配置、状态或有实际依赖的点按依赖串行。每改一处沿原路径复测；已在原授权内且可回退的动作立即执行，其余分支继续定位，不扩大权限。
+
+原组件 `scripts/fault_intake.py` 的 `plan_fault_repairs`/`execute_fault_repairs` 接收既有任务内的故障点、实际共享资源和原受控执行回调；不替代原claim/lease/唯一Writer，不写第二队列，不新增签收或安装前置。每项输出执行顺序、依赖组、原执行岗位、实际结果/未执行原因、回退方式及整链复测状态。失败只影响实际依赖分支；UNKNOWN先沿原lookup对账，不重投未知外效，共享状态未清不得盲改，互不相关分支继续。
+
+同版已过未变证据复用；已加载/完成的动作只引用实证，不重装/重做。单点health/ready200、静态代码或回退成功不代表整链通过；整链必须原路径实际复测，未验输出NOT_RUN/NOT_ACCEPTED，不能PASS。回调隔离测试与现场执行证据分栏，脱敏案例回放不代表现场修好。原sample授权缺失仅阻其读取分支，不阻本项已授权组件开发。
+
+接口、逐步执行示例与两例输出解释见 [FAULT_REPAIR_EXECUTION_V1.md](FAULT_REPAIR_EXECUTION_V1.md)。现场修复仍归各原82b/330cef/发布岗，不跨Writer改服务、不重复既拒HTTP、不读秘密。
+
 ### 9.4 发布和产品化的衔接
 
 环境顺序为 STAGING → CANARY → PRODUCTION，发布前完成 Release Gate，具备回滚方案和安全证据。生产运行支持签名发布、运行审计、模块撤销、紧急 Kill Switch 与快速回滚。
