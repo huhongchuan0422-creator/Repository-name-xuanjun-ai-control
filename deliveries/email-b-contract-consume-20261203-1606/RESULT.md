@@ -217,3 +217,15 @@ DirectMail同时保留22:03:01精确ENOENT回执：指定/var/tmp目录在本英
 23:27:25再沿原connector SSH0，只查现有customer/pr122 service manager路径投影（排除已查缺的canonicalunit，不读unit正文/环境）：active唯一为feishu-customer-ai-v1 Node接收桥/PID327516，脚本是既有receive-ai-v1.js；此源码为既有拒绝对象，未打开/换身份读，不能当Python客户5f57部署。另canary与pr99 service inactive。没有据此宣称整个上海不存在安装或扫描其他项目，只证明这些现有登记不提供所需Python5f57根。
 现成受理连接可用且无需换身份/新SSH：原crm-authoritative-connector-handoff-20261123/ssh-readonly-check.py（原openclaw_ops传输）。唯一精确缺字段是原23:18上海补丁生产者针对5f57使用的实际source/release root，以及该root的manifest/服务入口ref；目前本交接没有另一个具名基线保管session。请main沿其原23:18现场交件桥向原补丁生产者取这一个基线绝对引用/映射，不需Owner重述业务/重给凭据/授权。拿到真实root才能取四目标前像及DirectMail before/after给c30f，不可猜子目录或用英国8d21覆盖。
 本轮无标准路径ENOENT/notfound复查、无全盘find、无secret/DB/Nginx正文读取、无服务/权限/身份/发送或安装动作。保同AA281-SHANGHAI-CUSTOMER-READONLY-20261204-2321操作；原上海patch及JS解析成果保留，邮件已验收不重发。原始新证据PRODUCER-BASELINE-LOOKUP-2325.json、RELATED-RUNTIME-MAPPING-2326.json、BASELINE-MAPPING-GAP-2327.json。
+
+## Owner23:37精确上海根已解除映射缺件，23:38:55出现实际读取拒绝
+原受理操作AA281-SHANGHAI-CUSTOMER-READONLY-20261204-2321保持。Owner给root=/var/lib/email-crm-installation-d38cbb2c-20261130-0105/customer-center及manifest/boot/deploy，已按准确路径消费，**不再索root或报旧标准路径缺失**。原Shanghai connector SSH_EXIT0/host pin匹配，无身份切换。
+23:38:55.341066本批首个原错：CUSTOMER_MANIFEST.json read PermissionError errno13。boot.py、五目标前像与deploy目录读取同样errno13；指定非秘密包未取得，未以此推文件不存在/基线不是5f57。所有该批目标已停，不sudo/runuser/换主机/namespace/修改mode或ACL重读；未取runtime/env/秘密/DB。manifest未可读不能独立核5f57实际版本/完整性，boot/deploy未可读不能断言初装或现存unit，也未重建socket/服务。
+准确下一交接：由**此前给出该准确根的原上海现场/5f57实际有权持方，经main原桥**输出同根非秘密CUSTOMER_MANIFEST、boot、deploy服务/route安装合同（排除配置/env/秘密）及5目标真实前像与size/SHA、在途writer状态，冻结到本席exact-root-2337目录，供父转c30f against5f57；不要求Owner重新说业务、不放宽权限、不索新SSH/AccessKey/SMTP密码。当前root已知，缺的是这组真实非秘密字节的合法原持方交付；本席原SSH未因此被说成不可连接或工具policy故障。
+已核上海DirectMail8ab8补丁和293改密包/Node语法0及7测复用保留，待原前像才c30f兼容/维护接装；无候选overlay到英国或上海，无0400写、unit/nginx/身份/配置变更或实际登录改密。邮件Owner已验收，不重发、不取码。证据EXACT-ROOT-RECEIPT.json及PERMISSION-BLOCK-HANDOFF.json；这是读取原错，不冒已冻存/安装/正式socket启动成功。
+
+## 23:39首次安装补件消费（不重读23:38受拒根）
+Owner明确上海5f57为首次安装及manifest SHA31fcf3ef534b8f9ca0771566b6aaa8e01cabd272409ee151e01f8b2490a5710b，unit模板deploy/pr122-customer-center/xuanjun-customer-center.service，正式boot/venv/unit/socket/账户未建均作为Owner来源采信；**不再把“缺初装/现存分类”或不存在旧unit当待确认条件**。不重探标准目录/unit/socket/NSS。
+并集安装代码delta仅core/http/mail/app.js/index.html五项；boot.py/ops.py是启动依赖，可保留不可误列改密覆盖。两UI Owner上海beforeSHA与原8d21源码before吻合，已从本来可读Git源冻存2份字节等价文件并明示非新现场读回，source-byte-equivalent-ui-before/不会冒被拒目标已可读。原293包的4after及上海8ab8补丁保留。
+原23:38:55精确root批读已真实EACCES13（SSH0后发生），本轮没有因Owner新信息重试、sudo或切身份/改ACL。准确仍缺代码前像为core/http/community_mail_delivery三个的实际字节/SHA（不是笼统“缺五件”），加manifest正文与deploy安装合同（维护必需非业务delta）。请由原本已能读该root并给31fc/两UI SHA的上海有权持方经main原桥冻结这一组非秘密交件；不索新SSH/AccessKey/SMTP秘密/重复审批，不提第三份JSON。只有这组字节才能c30f against5f57校准、维护保存恢复点/唯一writer后首次安装，不能拿英国293全文件直接盖上海。
+操作AA281-SHANGHAI-CUSTOMER-FIRST-INSTALL-PREP-20261204-2339是内部计划/部分证据交付，不是现场安装号。FIRST-INSTALL-PLAN.json及SHANGHAI-5F57-PARTIAL-PREIMAGE-PACKET.tar.gz（UI等价前像/8ab8补丁/计划/读取原错）已可父转原c30f，包名明确PARTIAL；不能报完整前像包/应用兼容/安装/用户链路通过。原源WIP和TC均未动，原邮件已验收不重发，不取码。

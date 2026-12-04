@@ -1,0 +1,66 @@
+{
+  "at": "2026-12-04T23:41:27.339631+08:00",
+  "operation_id": "AA281-SHANGHAI-CUSTOMER-FIRST-INSTALL-PREP-20261204-2339",
+  "operation_kind": "nonsecret plan and reference handoff only, no install writer started",
+  "original_readonly_operation": "AA281-SHANGHAI-CUSTOMER-READONLY-20261204-2321",
+  "target": "original Shanghai customer, first installation per Owner23:39",
+  "source_root": "/var/lib/email-crm-installation-d38cbb2c-20261130-0105/customer-center",
+  "source_base": "5f57d1ec (Owner metadata)",
+  "source_manifest_sha256": "31fcf3ef534b8f9ca0771566b6aaa8e01cabd272409ee151e01f8b2490a5710b (Owner metadata, source unread locally)",
+  "original_unit_template_ref": "deploy/pr122-customer-center/xuanjun-customer-center.service",
+  "first_install_status_source": "Owner23:39 reports formal boot/venv/unit/socket/service account absent; no repeated probes",
+  "runtime_delta_union": [
+    "scripts/pr122_customer_core.py",
+    "scripts/pr122_customer_http.py",
+    "scripts/community_mail_delivery.py",
+    "deploy/pr122-customer-center/ui/app.js",
+    "deploy/pr122-customer-center/ui/index.html"
+  ],
+  "not_password_overwrite_targets": [
+    "boot.py",
+    "scripts/pr122_customer_ops.py"
+  ],
+  "UI_before_evidence": [
+    {
+      "path": "deploy/pr122-customer-center/ui/app.js",
+      "sha256": "f5cde851fb263015d3e426b292f04704e0e36ede0ec9534dc83470fc374ca024",
+      "reference": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/password-change-20261204/maintenance-intake-2318/shanghai-intake/first-install-plan-2339/source-byte-equivalent-ui-before/deploy/pr122-customer-center/ui/app.js",
+      "evidence": "original source bytes match Owner reported Shanghai before hash; NOT newly read from denied Shanghai path"
+    },
+    {
+      "path": "deploy/pr122-customer-center/ui/index.html",
+      "sha256": "df0b0296c6b9957c1e6f4c8f0c1dac1b5973db5b7b0d4c3ab2c0acd1e9288412",
+      "reference": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/password-change-20261204/maintenance-intake-2318/shanghai-intake/first-install-plan-2339/source-byte-equivalent-ui-before/deploy/pr122-customer-center/ui/index.html",
+      "evidence": "original source bytes match Owner reported Shanghai before hash; NOT newly read from denied Shanghai path"
+    }
+  ],
+  "exact_missing_nonsecret_bytes": [
+    "Shanghai5f57 scripts/pr122_customer_core.py bytes and SHA",
+    "Shanghai5f57 scripts/pr122_customer_http.py bytes and SHA",
+    "Shanghai5f57 scripts/community_mail_delivery.py bytes and SHA",
+    "CUSTOMER_MANIFEST.json and deploy original installation/unit/route contract bytes, required for maintenance not extra code delta"
+  ],
+  "actual_read_error": {
+    "at": "2026-12-04T23:38:55.341066+08:00",
+    "connector": "SSH_EXIT0",
+    "first_target": "CUSTOMER_MANIFEST.json at exact source root",
+    "exception": "PermissionError",
+    "errno": 13,
+    "per_target_call_stopped": true,
+    "root_identity_or_mode_retry": false
+  },
+  "existing_handoff_entry": "main original Shanghai onsite source holder who supplied root/manifest fingerprint; nonsecret freeze export via original handoff, no new SSH or repeated permission request",
+  "minimal_next_handoff": "export above actual code before-images plus manifest/deploy contract from existing authorized source holder to this plan directory; no runtime secrets; attach file hashes and source-base association",
+  "compatibility_owner": "original c30f; overlay against Shanghai5f57, no British whole-file installation",
+  "restore_and_install_boundaries": [
+    "preserve source bundle and original manifest; compare unique writer before actual install",
+    "stage separately using the original deploy first-install contract; no overwrite of source bundle or TC",
+    "back up only existing affected route/unit/config metadata at original authorized maintenance entry before merge",
+    "track actual newly installed paths/account/service/socket separately; never assume absent means permission to create outside original contract",
+    "rollback only this installation owned files/route/unit; retain data/audit/password/session effects; no mail replay"
+  ],
+  "credentials_or_runtime_configuration_in_plan": false,
+  "installed_or_socket_started": false,
+  "email_acceptance": "retained, no send/code request",
+  "customer_accounts_CRM_acceptance": false
+}

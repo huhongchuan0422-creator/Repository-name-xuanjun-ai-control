@@ -1,0 +1,19 @@
+{
+  "at": "2026-12-04T23:42:08.867607+08:00",
+  "archive_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/password-change-20261204/maintenance-intake-2318/shanghai-intake/first-install-plan-2339/SHANGHAI-5F57-PARTIAL-PREIMAGE-PACKET.tar.gz",
+  "sha256": "2577f56d1361ad924fa51a466e7b722f845c811e9146002fe703a0cbdec90f22",
+  "complete_actual_Shanghai_preimages": false,
+  "UI_evidence": "two source Git files match Owner Shanghai before hashes; no denied remote file reopened",
+  "actual_error": "23:38:55 SSH0 followed PermissionError13 reading exact CUSTOMER_MANIFEST/core/http/mail/deploy",
+  "precise_code_bytes_still_required": [
+    "scripts/pr122_customer_core.py",
+    "scripts/pr122_customer_http.py",
+    "scripts/community_mail_delivery.py"
+  ],
+  "maintenance_contract_still_required": [
+    "CUSTOMER_MANIFEST.json body matching Owner31fc fingerprint",
+    "original deploy unit/route/install contract bytes"
+  ],
+  "email_already_accepted_no_retest": true,
+  "source_branch_or_live_modified": false
+}

@@ -1,0 +1,54 @@
+{
+  "at": "2026-12-04T23:38:55.341066+08:00",
+  "operation_id": "AA281-SHANGHAI-CUSTOMER-READONLY-20261204-2321",
+  "connector_exit": 0,
+  "stderr_present": false,
+  "runtime_secrets_read": false,
+  "transport": "SSH_EXIT 0",
+  "projection": {
+    "host_matches_original": true,
+    "exact_root": "/var/lib/email-crm-installation-d38cbb2c-20261130-0105/customer-center",
+    "files": {
+      "CUSTOMER_MANIFEST.json": {
+        "state": "READ_ERROR",
+        "error_type": "PermissionError",
+        "errno": 13
+      },
+      "boot.py": {
+        "state": "READ_ERROR",
+        "error_type": "PermissionError",
+        "errno": 13
+      },
+      "scripts/pr122_customer_core.py": {
+        "state": "READ_ERROR",
+        "error_type": "PermissionError",
+        "errno": 13
+      },
+      "scripts/pr122_customer_http.py": {
+        "state": "READ_ERROR",
+        "error_type": "PermissionError",
+        "errno": 13
+      },
+      "deploy/pr122-customer-center/ui/app.js": {
+        "state": "READ_ERROR",
+        "error_type": "PermissionError",
+        "errno": 13
+      },
+      "deploy/pr122-customer-center/ui/index.html": {
+        "state": "READ_ERROR",
+        "error_type": "PermissionError",
+        "errno": 13
+      },
+      "scripts/community_mail_delivery.py": {
+        "state": "READ_ERROR",
+        "error_type": "PermissionError",
+        "errno": 13
+      }
+    },
+    "deploy_entry_names": [],
+    "deploy_error": {
+      "type": "PermissionError",
+      "errno": 13
+    }
+  }
+}

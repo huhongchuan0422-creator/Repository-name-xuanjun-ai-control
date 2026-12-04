@@ -1,0 +1,46 @@
+{
+  "at": "2026-12-04T23:39:41.496692+08:00",
+  "operation_id": "AA281-SHANGHAI-CUSTOMER-READONLY-20261204-2321",
+  "actual_root_mapping_received": true,
+  "root": "/var/lib/email-crm-installation-d38cbb2c-20261130-0105/customer-center",
+  "declared_baseline": "5f57d1ec, Owner provided; manifest independently unread",
+  "first_error_time": "2026-12-04T23:38:55.341066+08:00",
+  "transport": "SSH_EXIT 0",
+  "first_error": {
+    "operation": "read CUSTOMER_MANIFEST.json at exact root",
+    "type": "PermissionError",
+    "errno": 13
+  },
+  "manifest_or_boot_or_five_preimages_frozen": false,
+  "files_absent_not_claimed": true,
+  "no_root_or_identity_or_mode_fallback": true,
+  "deployment_classification": "not determined: deploy/boot denied; neither initial install nor existing unit inferred",
+  "minimal_approved_handoff_request": {
+    "via": "main original Shanghai onsite/5f57 holder handoff that supplied exact root",
+    "deliver_nonsecret": [
+      "CUSTOMER_MANIFEST.json",
+      "boot.py",
+      "deploy service/route installation contracts excluding runtime/env/credentials",
+      "scripts/pr122_customer_core.py",
+      "scripts/pr122_customer_http.py",
+      "deploy/pr122-customer-center/ui/app.js",
+      "deploy/pr122-customer-center/ui/index.html",
+      "scripts/community_mail_delivery.py"
+    ],
+    "metadata": [
+      "root/base association",
+      "each delivered byte size and sha256",
+      "same-range existing writer/install transaction state"
+    ],
+    "safe_destination": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/password-change-20261204/maintenance-intake-2318/shanghai-intake/exact-root-2337",
+    "no_acl_expansion_or_new_credentials_requested": true
+  },
+  "preserved_available_artifacts": {
+    "DirectMail_patch_sha_verified": "8ab8d4299d928d4b6ccc1f7b255d185f87951c5eb82a5d5517dfc7bf5d08ec53",
+    "password_candidate": "293e9bf7263080d6e750425cb47c01ccbf529851",
+    "js_parser_exit": 0,
+    "seven_tests_reused": true
+  },
+  "remote_changes_or_mail_sent": false,
+  "email_acceptance": "retained"
+}
