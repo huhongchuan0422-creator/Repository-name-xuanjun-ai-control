@@ -1,0 +1,6 @@
+
+## 23:25原操作号定向续查，不重放标准ENOENT
+23:25:51原connector SSH_EXIT0/host pin匹配，限已知patch生产目录/var/tmp/aliyun-customer-overlay.NKL2QR4e元数据名：没有找到本次筛选的manifest/receipt/handoff/readme/baseline/provenance文件或标准before/after/source/base/original/candidate/patched子目录。未读secret/config/example/runtime等材料，不列整目录，不从结果推全盘无记录。可见原会话对5f57检索仅新交件/续办标识，未给实际绝对root。
+23:27:25再沿原connector SSH0，只查现有customer/pr122 service manager路径投影（排除已查缺的canonicalunit，不读unit正文/环境）：active唯一为feishu-customer-ai-v1 Node接收桥/PID327516，脚本是既有receive-ai-v1.js；此源码为既有拒绝对象，未打开/换身份读，不能当Python客户5f57部署。另canary与pr99 service inactive。没有据此宣称整个上海不存在安装或扫描其他项目，只证明这些现有登记不提供所需Python5f57根。
+现成受理连接可用且无需换身份/新SSH：原crm-authoritative-connector-handoff-20261123/ssh-readonly-check.py（原openclaw_ops传输）。唯一精确缺字段是原23:18上海补丁生产者针对5f57使用的实际source/release root，以及该root的manifest/服务入口ref；目前本交接没有另一个具名基线保管session。请main沿其原23:18现场交件桥向原补丁生产者取这一个基线绝对引用/映射，不需Owner重述业务/重给凭据/授权。拿到真实root才能取四目标前像及DirectMail before/after给c30f，不可猜子目录或用英国8d21覆盖。
+本轮无标准路径ENOENT/notfound复查、无全盘find、无secret/DB/Nginx正文读取、无服务/权限/身份/发送或安装动作。保同AA281-SHANGHAI-CUSTOMER-READONLY-20261204-2321操作；原上海patch及JS解析成果保留，邮件已验收不重发。原始新证据PRODUCER-BASELINE-LOOKUP-2325.json、RELATED-RUNTIME-MAPPING-2326.json、BASELINE-MAPPING-GAP-2327.json。

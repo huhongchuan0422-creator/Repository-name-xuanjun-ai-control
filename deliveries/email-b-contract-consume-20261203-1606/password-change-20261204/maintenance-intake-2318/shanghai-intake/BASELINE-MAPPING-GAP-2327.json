@@ -1,0 +1,21 @@
+{
+  "at": "2026-12-04T23:28:16.713478+08:00",
+  "operation_id": "AA281-SHANGHAI-CUSTOMER-READONLY-20261204-2321",
+  "first_action": "2026-12-04T23:25:51.550056+08:00",
+  "original_connector_still_working": true,
+  "known_patch_producer_directory_checked": "/var/tmp/aliyun-customer-overlay.NKL2QR4e",
+  "known_nonsecret_baseline_manifest_or_receipt_found": false,
+  "lookup_coverage": "only known directory names matching explicit metadata/snapshot conventions, not a whole-host absence claim",
+  "customer_service_mapping_found": "existing related active service is Node receive-ai-v1, not established as Python customer5f57; two other services inactive",
+  "no_active_Node_source_reopened": true,
+  "baseline_5f57_actual_root_verified": false,
+  "four_password_preimages_collected": false,
+  "directmail_before_after_available": false,
+  "directmail_original_patch_available": true,
+  "first_missing_exact_field": "source_root used by original Shanghai patch producer for 5f57d1ec, plus its release manifest/entry ref",
+  "existing_intake_entry": "/home/xuanjun_dev/.openclaw/workspace-platform-engineer/deliveries/crm-authoritative-connector-handoff-20261123/ssh-readonly-check.py (original openclaw_ops transport, SSH_EXIT0)",
+  "coordination_entry": "original main session -> original Shanghai patch producer of 23:18 shanghai-directmail.patch; no separate baseline custodian session registered here",
+  "minimal_assistance": "Return only original 5f57d1ec installed/source tree absolute reference and manifest/service-entry mapping; do not resend credentials, email tests, or new SSH/approval",
+  "no_secret_config_db_or_full_disk_scan": true,
+  "no_install_or_new_service": true
+}

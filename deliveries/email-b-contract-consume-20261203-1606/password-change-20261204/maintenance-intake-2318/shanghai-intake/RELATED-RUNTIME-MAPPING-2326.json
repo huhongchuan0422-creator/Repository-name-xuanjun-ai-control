@@ -1,0 +1,44 @@
+{
+  "at": "2026-12-04T23:27:25.773563+08:00",
+  "operation_id": "AA281-SHANGHAI-CUSTOMER-READONLY-20261204-2321",
+  "connector_exit": 0,
+  "stderr_present": false,
+  "transport": "SSH_EXIT 0",
+  "safe_projection": {
+    "host_matches_original": true,
+    "scope": "existing customer/pr122 service manager paths only, no configs/env/DB or canonical missing path replay",
+    "existing_related_services": [
+      {
+        "MainPID": "327516",
+        "executable": "/usr/bin/node",
+        "script_path_projection": [
+          "/home/openclaw_ops/feishu-customer-recovery-v1/receive-ai-v1.js"
+        ],
+        "User": "root",
+        "Id": "feishu-customer-ai-v1.service",
+        "ActiveState": "active",
+        "FragmentPath": "/etc/systemd/system/feishu-customer-ai-v1.service"
+      },
+      {
+        "MainPID": "0",
+        "executable": "/usr/bin/python3",
+        "script_path_projection": [
+          "/home/openclaw_ops/feishu-customer-recovery-v1/launch-receive-canary-v1.py"
+        ],
+        "User": "openclaw_ops",
+        "Id": "xuanjun-feishu-customer-receive-canary-v1.service",
+        "ActiveState": "inactive",
+        "FragmentPath": "/etc/systemd/system/xuanjun-feishu-customer-receive-canary-v1.service"
+      },
+      {
+        "MainPID": "0",
+        "executable": "/venv/bin/python",
+        "script_path_projection": [],
+        "User": "65534",
+        "Id": "xuanjun-pr99-domestic-customer-service.service",
+        "ActiveState": "inactive",
+        "FragmentPath": "/etc/systemd/system/xuanjun-pr99-domestic-customer-service.service"
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "at": "2026-12-04T23:25:51.550056+08:00",
+  "operation_id": "AA281-SHANGHAI-CUSTOMER-READONLY-20261204-2321",
+  "connector_exit": 0,
+  "stderr_present": false,
+  "transport": "SSH_EXIT 0",
+  "safe_projection": {
+    "host_matches_original": true,
+    "scope": "only known patch producer directory metadata; no secret/example/config content",
+    "directory_ref": "/var/tmp/aliyun-customer-overlay.NKL2QR4e",
+    "baseline_metadata_candidates": [],
+    "known_source_snapshot_directories": []
+  }
+}
