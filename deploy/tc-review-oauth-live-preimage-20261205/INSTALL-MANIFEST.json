@@ -1,0 +1,32 @@
+{
+  "source_parent_commit": "7bb189c394120349c1ec2c96f52428bd3d70ef29",
+  "preimage_archive_sha256": "4f8caa5d03e5b3ef62523da3255d49aaae15ec7aeb89b3a01f6f55880144ad7e",
+  "actual_preimages_from": "82b02:53:44 bridge; not guarantee of later live state",
+  "files": [
+    {
+      "path": "scripts/task_center_app.py",
+      "before_sha256": "4de5054ade971c17950668050e32edeb28d1e4c80fd335ae998e23e925b4e2b0",
+      "bytes_before": 125768,
+      "after_sha256": "6635bf221a909232dcc60921098ca785502c668929248b68c1a8ccc16fb02ed5",
+      "bytes_after": 125800
+    },
+    {
+      "path": "scripts/task_center_mcp_auth.py",
+      "before_sha256": "e76e43f5b6a525bf403a807c987a463e47a9e5193b5b89bf909e2900d4024055",
+      "bytes_before": 20720,
+      "after_sha256": "70cb94707819b1241d6f98248cb6d6a8dac156ca54151a95a2eba624ca18cb9e",
+      "bytes_after": 20900
+    },
+    {
+      "path": "scripts/task_center_mcp_development.py",
+      "before_sha256": "dc86915dcdb0eadddc51dc2208eff0f05bdb6d9c91e384553f6dfb56a38f6b2a",
+      "bytes_before": 27267,
+      "after_sha256": "f8bb128b069a28b4f64ad4647efe0c85e5f2cd32e166de0f71166e55d89f235b",
+      "bytes_after": 27451
+    }
+  ],
+  "mail_startup": "KEEP_BYTE_IDENTICAL_OUTSIDE_OAUTH_HUNK",
+  "fixed_import_authority": "KEEP_BYTE_IDENTICAL_OUTSIDE_OAUTH_HUNK",
+  "finance_changes_added": false,
+  "installed": false
+}

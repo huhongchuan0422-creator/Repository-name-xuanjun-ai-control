@@ -1,0 +1,20 @@
+# 原82b实际前像上的OAuth三岗最小适配（未安装）
+
+原TC任务/原c30f，源码父提交7bb189c394120349c1ec2c96f52428bd3d70ef29。输入LIVE-PREIMAGE-FOR-C30F.tar.gz SHA4f8caa5d03e5b3ef62523da3255d49aaae15ec7aeb89b3a01f6f55880144ad7e已本人实读核符，只消费live/scripts三件，不使用包内另一份candidate文件当现场前像。
+
+实际before：
+- app 4de5054ade971c17950668050e32edeb28d1e4c80fd335ae998e23e925b4e2b0
+- auth e76e43f5b6a525bf403a807c987a463e47a9e5193b5b89bf909e2900d4024055
+- development dc86915dcdb0eadddc51dc2208eff0f05bdb6d9c91e384553f6dfb56a38f6b2a
+精确after见INSTALL-MANIFEST。仅移植原7bb的OAuth三处8行新增/3行替换：入口准许三岗进入原authorize、store要求开发角色走原resolver、host按原session角色筛binding phase，scope依旧由原actions推导。没有finance差异、没有客户邮件新接线、没有fixed-import authority重写。
+
+现场保留：app.main的邮件runtime/assets/source工厂消费AST完全相同；development._fixed_import_authority和rpc的完整AST完全相同。补丁反向恢复后三件逐字等于输入live前像，正向复原后三件逐字等于候选。这是全文件剩余内容保留实证，不只几个关键词。
+
+## 仅两项适配差异检查
+python3 -B tests/test_review_role_oauth_live_delta.py exit0。直接导入本候选三模块（核__file__）；临时合成SessionStore+原HTTP parser/authorize/token链：三岗302→200及本人bearer/action保持，错phase与无binding400。原6测与正式10/10复用未重跑；无模型、业务执行、真实socket、密码重置、现场DB/canonical账本访问。原6测fixture只复用setUp/request工具，不运行其测试方法。适配后mail启动逻辑与fixed authority不新增测试业务外效，只用AST/逐字保留断言。
+系统Python3.11+既有vendor46.0.3比较依赖，无安装，不冒锁环境或现场独立验收。
+
+## 原82b消费/回退
+本次包替代此前c81f048包用于这三实际前像。维护需在安装当刻重新核同scope writer/锁、实际current路径、三件before或after；02:53锁/PID849421仅前检快照，不据此假定现在无writer/已加载。三件若与manifest before匹配，保存实际恢复点后仅用runtime-only.patch；若已有after不重叠应用；未知hash仅对该件diff，不全文件覆盖。本包三件完整after用于核对，不授权覆盖未知现场。保文件原属主/模式，不改User/权限/unit/配置、现有邮件/authority和所有未列路径。
+包内recovery-before/三件来自该次真实前像，INSTALL-MANIFEST及原输入包SHA共同绑定恢复点；真正回退须核安装当刻保存的前像，若有后续在途变更不能盲用旧前检恢复。回退只源码三件并沿原维护重载；不删DB/OAuth表/token/session/canonical记录，不重投任务/业务。代码回退不自动撤销已签OAuth凭据，必要撤销沿原保护授权入口单列。
+原82b回磁盘after/实际加载/安装operation，原bd1三原CLI连接复验；state/code/token/密码全留保护域，本席不代签。现场binding若缺仍沿原维护补已批准映射，不能给三岗ADMIN/EXECUTOR或泛scope。未安装、未现场OAuth验收，不把原文件在磁盘当进程已载入。

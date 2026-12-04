@@ -1,0 +1,45 @@
+--- a/scripts/task_center_app.py
++++ b/scripts/task_center_app.py
+@@ -785,7 +785,7 @@
+                       self._external_path('/login.html')+'?next='+
+                       __import__('urllib.parse').parse.quote(target,safe=''))
+                     self.send_header('Cache-Control','no-store');self.end_headers();return
+-                if not {'TASK_CENTER_ADMIN','TASK_EXECUTOR'}.intersection(session['roles']):
++                if not {'TASK_CENTER_ADMIN','TASK_EXECUTOR','TASK_REVIEWER','TASK_ACCEPTOR'}.intersection(session['roles']):
+                     self._send(403,_json_bytes({'error':'MCP_OWNER_REQUIRED'}),
+                       'application/json; charset=utf-8');return
+                 try:
+--- a/scripts/task_center_mcp_auth.py
++++ b/scripts/task_center_mcp_auth.py
+@@ -183,7 +183,7 @@
+             raise ValueError('OAUTH_SCOPE_REJECTED')
+         self._assert_formal(session)
+         principal=session['principal_id'];project='project-mcp'
+-        if 'TASK_EXECUTOR' in session.get('roles',[]):
++        if {'TASK_EXECUTOR','TASK_REVIEWER','TASK_ACCEPTOR'}.intersection(session.get('roles',[])):
+             if self._authorization_identity is None:
+                 raise ValueError('OAUTH_SELF_SCOPE_NOT_CONNECTED')
+             identity=self._authorization_identity(session,requested)
+@@ -193,6 +193,8 @@
+                 not isinstance(identity.get('project_id'),str) or not identity['project_id']):
+                 raise ValueError('OAUTH_SELF_IDENTITY_BINDING_REQUIRED')
+             project=identity['project_id']
++        elif 'TASK_CENTER_ADMIN' not in session.get('roles',[]):
++            raise ValueError('OAUTH_SELF_DEVELOPMENT_SCOPE_REQUIRED')
+         db=self.connect()
+         try:
+             row=db.execute('''SELECT redirect_uris_json FROM mcp_oauth_clients
+--- a/scripts/task_center_mcp_development.py
++++ b/scripts/task_center_mcp_development.py
+@@ -150,7 +150,10 @@
+ 
+     def oauth_identity(self,session,requested_scopes):
+         """Resolve the authenticated caller's own protected host scope only."""
+-        rows=[b for b in self.bindings if b['phase']=='EXECUTOR' and
++        phases={phase for role,phase in (('TASK_EXECUTOR','EXECUTOR'),
++          ('TASK_REVIEWER','REVIEWER'),('TASK_ACCEPTOR','ACCEPTOR'))
++          if role in session.get('roles',[])}
++        rows=[b for b in self.bindings if b['phase'] in phases and
+           b['tenant_id']==session.get('tenant_id') and b['principal_id']==session.get('principal_id')]
+         projects={b['project_id'] for b in rows}
+         if len(projects)!=1:raise ValueError('OAUTH_SELF_DEVELOPMENT_SCOPE_REQUIRED')
