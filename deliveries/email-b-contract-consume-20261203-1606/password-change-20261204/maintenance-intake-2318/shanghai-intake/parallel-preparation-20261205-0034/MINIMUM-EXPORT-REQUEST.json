@@ -1,0 +1,27 @@
+{
+  "via_existing_entry": "original main Shanghai onsite source-holder handoff that supplied5f57 root and31fc manifest fingerprint; existing openclaw_ops connector works but this context read denied",
+  "named_separate_source_custodian_session": "UNKNOWN_NOT_REGISTERED_DO_NOT_GUESS",
+  "source_root": "/var/lib/email-crm-installation-d38cbb2c-20261130-0105/customer-center",
+  "export_nonsecret_exact": [
+    "scripts/pr122_customer_core.py",
+    "scripts/pr122_customer_http.py",
+    "scripts/community_mail_delivery.py",
+    "CUSTOMER_MANIFEST.json",
+    "deploy original unit/route/install contracts excluding any runtime/env/credentials"
+  ],
+  "include_metadata": [
+    "source5f57 and31fc manifest association",
+    "each exported file bytes/hash/relative path",
+    "same-range writer/install state"
+  ],
+  "destination": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/password-change-20261204/maintenance-intake-2318/shanghai-intake/parallel-preparation-20261205-0034",
+  "not_requested": [
+    "new SSH/account/ACL/sudo change",
+    "SMTP password or AccessKey",
+    "Owner third JSON",
+    "repeat mail test"
+  ],
+  "code_owner": "original c30f",
+  "maintenance": "original aa281",
+  "denied_read_not_retried": true
+}

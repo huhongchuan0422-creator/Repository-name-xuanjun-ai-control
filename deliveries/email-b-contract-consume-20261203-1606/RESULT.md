@@ -229,3 +229,9 @@ Owner明确上海5f57为首次安装及manifest SHA31fcf3ef534b8f9ca0771566b6aaa
 并集安装代码delta仅core/http/mail/app.js/index.html五项；boot.py/ops.py是启动依赖，可保留不可误列改密覆盖。两UI Owner上海beforeSHA与原8d21源码before吻合，已从本来可读Git源冻存2份字节等价文件并明示非新现场读回，source-byte-equivalent-ui-before/不会冒被拒目标已可读。原293包的4after及上海8ab8补丁保留。
 原23:38:55精确root批读已真实EACCES13（SSH0后发生），本轮没有因Owner新信息重试、sudo或切身份/改ACL。准确仍缺代码前像为core/http/community_mail_delivery三个的实际字节/SHA（不是笼统“缺五件”），加manifest正文与deploy安装合同（维护必需非业务delta）。请由原本已能读该root并给31fc/两UI SHA的上海有权持方经main原桥冻结这一组非秘密交件；不索新SSH/AccessKey/SMTP秘密/重复审批，不提第三份JSON。只有这组字节才能c30f against5f57校准、维护保存恢复点/唯一writer后首次安装，不能拿英国293全文件直接盖上海。
 操作AA281-SHANGHAI-CUSTOMER-FIRST-INSTALL-PREP-20261204-2339是内部计划/部分证据交付，不是现场安装号。FIRST-INSTALL-PLAN.json及SHANGHAI-5F57-PARTIAL-PREIMAGE-PACKET.tar.gz（UI等价前像/8ab8补丁/计划/读取原错）已可父转原c30f，包名明确PARTIAL；不能报完整前像包/应用兼容/安装/用户链路通过。原源WIP和TC均未动，原邮件已验收不重发，不取码。
+
+## 2026-12-05 00:34并行准备：不因受拒前像阻塞现成材料整理
+00:34:56首本地工具exit0，原账未见新受控代码导出；只复用原已取得UI2、8ab8补丁、293改密包/7测/Node0及首装合同，未重取前像/旧测/JS/邮件，未SSH重试23:38 EACCES或切身份/ACL。新可消费交件parallel-preparation-20261205-0034/FIRST-INSTALL-NONSECRET-PREPARATION.tar.gz，SHA981815349464402ecd8449c835092cba5f78bcbd91550051e1a42e7040a2f3c9。
+包含五目标COMPATIBILITY-CHECKLIST.json、首装FIRST-INSTALL-PARAMETERS.template.json、RESTORE-STEPS.md、MINIMUM-EXPORT-REQUEST.json；profile/运行身份/UID/runtime/assets/原installer真实入口等未获合法引用者保持未绑定，不冒可部署。两UI按OwnerSHA与原源码相符，core/http/mail仍待实际字节校准；boot/ops不误当改密delta。恢复步骤分stage/配置写入/服务启动阶段，保原bundle/旧配置/数据一致恢复点，only原事务所有改动，不靠代码回退复活旧密码session/重发邮件。
+准确原有权持方入口：由main原完整会话沿此前已给准确root+31fc manifest的上海现场交件桥导出。单独持方人/session未登记UNKNOWN不猜；原connector已有但其普通上下文该root拒读，不能拿它要求重新尝试。最小导出仅core/http/community_mail_delivery三代码实际字节SHA+CUSTOMER_MANIFEST正文+deploy原unit/route/install非秘密合同，附base关联/size/hash/同范围writer状态；不要runtime/env/密码/AccessKey，不新SSH/账号/ACL或Owner第三JSON。
+原拒读根/安装/网络/认证/服务/TC均零新动作；未装、未启socket、未真实登录改密。原邮件发送收件ACCEPTED保持，CRM正式流程未验，原任务及c30f源码/aa281维护责任保留。原工作成果与恢复点不删除；本轮只有维护准备和版本化非秘密交件。

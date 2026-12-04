@@ -1,0 +1,36 @@
+{
+  "kind": "NONSECRET_UNBOUND_FIRST_INSTALL_PARAMETER_TEMPLATE_NOT_EXECUTABLE",
+  "host_ref": "original Shanghai via existing crm-authoritative connector",
+  "source_root": "/var/lib/email-crm-installation-d38cbb2c-20261130-0105/customer-center",
+  "manifest_expected_sha256": "31fcf3ef534b8f9ca0771566b6aaa8e01cabd272409ee151e01f8b2490a5710b",
+  "mode": "FIRST_INSTALL_OWNER2339_CONFIRMED",
+  "deploy_unit_template_relative": "deploy/pr122-customer-center/xuanjun-customer-center.service",
+  "service_account": {
+    "name_from_original_contract": "xuanjun-customer",
+    "actual_new_uid": null,
+    "no_uid_guess": true,
+    "creation_only_original_deploy_contract": true
+  },
+  "runtime_protected_ref": null,
+  "assets_absolute_ref": null,
+  "profile": "derive original authorized customer workflow; LOGIN_ONLY not CRM proof; no silent FULL switch",
+  "provider": "Aliyun DirectMail SMTP only",
+  "provider_protected_ref": null,
+  "region": "use existing Owner protected selection; do not choose region",
+  "SMTP_password_reference": null,
+  "no_AccessKey": true,
+  "Unix": {
+    "socket_path_contract": "/run/xuanjun-customer-api/http.sock",
+    "nginx_pinned_uid_mapping_ref": null,
+    "socket_group_mapping_ref": null,
+    "source": "existing CustomerUnixServer/TrustedNginxSource actual AF_UNIX peer",
+    "do_not_create_until_original_deploy_contract_consumed": true
+  },
+  "accepted_test_recipient_scope_ref": null,
+  "scope_expiry_ref": null,
+  "no_plaintext_secrets": true,
+  "config_generated_by": "aa281 original protection/runtime maintenance, not Owner third JSON",
+  "actual_installer_entry_ref": null,
+  "why_unbound": "manifest/deploy/core/http/mail export not yet received; denied source not retried",
+  "launch_now": false
+}

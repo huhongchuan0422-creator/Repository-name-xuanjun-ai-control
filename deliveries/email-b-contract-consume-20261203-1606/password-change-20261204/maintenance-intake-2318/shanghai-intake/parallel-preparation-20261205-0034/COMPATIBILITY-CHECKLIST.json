@@ -1,0 +1,67 @@
+{
+  "at": "2026-12-05T00:36:13.674539+08:00",
+  "operation": "AA281-SHANGHAI-CUSTOMER-FIRST-INSTALL-PREP-20261204-2339",
+  "type": "OFFLINE_COMPATIBILITY_CHECKLIST_NO_INSTALL",
+  "source_base": "Shanghai5f57d1ec",
+  "source_manifest_sha256_from_owner": "31fcf3ef534b8f9ca0771566b6aaa8e01cabd272409ee151e01f8b2490a5710b",
+  "rows": [
+    {
+      "path": "scripts/pr122_customer_core.py",
+      "only_code_delta_target": true,
+      "password_source_before_sha256": "c27354f5c288a58f275411653ee7295937c256745f5d036f141f6dd87f764c39",
+      "password_payload_after_sha256": "3f86fb3b71d3f900a644f7cfb5b2d909459ace1a6c59e077b940e68c12fe32a2",
+      "Shanghai_before_sha256": null,
+      "compatibility": "PENDING_ACTUAL_BEFORE_BYTES",
+      "next": "original c30f against5f57 calibration from exported byte image; no wholesale8d21 overwrite"
+    },
+    {
+      "path": "scripts/pr122_customer_http.py",
+      "only_code_delta_target": true,
+      "password_source_before_sha256": "72822ce89b3b6c818a9a17155eb53c94d702ddd6d8e4b2a4b33088abe4f5be9a",
+      "password_payload_after_sha256": "85d91323d2818e8025e7962928df2a4e93d31d0d89af2ebc9b6c1fa6c3a5ead6",
+      "Shanghai_before_sha256": null,
+      "compatibility": "PENDING_ACTUAL_BEFORE_BYTES",
+      "next": "original c30f against5f57 calibration from exported byte image; no wholesale8d21 overwrite"
+    },
+    {
+      "path": "scripts/community_mail_delivery.py",
+      "only_code_delta_target": true,
+      "Shanghai_before_sha256": null,
+      "compatibility": "PENDING_ACTUAL_BEFORE_BYTES",
+      "next": "original c30f against5f57 calibration from exported byte image; no wholesale8d21 overwrite",
+      "delta_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/password-change-20261204/maintenance-intake-2318/shanghai-intake/shanghai-directmail.patch",
+      "delta_sha256": "8ab8d4299d928d4b6ccc1f7b255d185f87951c5eb82a5d5517dfc7bf5d08ec53",
+      "before_after_manifest_required": true
+    },
+    {
+      "path": "deploy/pr122-customer-center/ui/app.js",
+      "only_code_delta_target": true,
+      "password_source_before_sha256": "f5cde851fb263015d3e426b292f04704e0e36ede0ec9534dc83470fc374ca024",
+      "password_payload_after_sha256": "7e009ccb01523b75daba7c43650ffa5f2a5b8c99cd32a4bf06aa52d34a349db6",
+      "Shanghai_before_sha256": "f5cde851fb263015d3e426b292f04704e0e36ede0ec9534dc83470fc374ca024",
+      "before_evidence": "original source bytes match Owner reported Shanghai before hash; NOT newly read from denied Shanghai path",
+      "source_equivalent_before_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/password-change-20261204/maintenance-intake-2318/shanghai-intake/first-install-plan-2339/source-byte-equivalent-ui-before/deploy/pr122-customer-center/ui/app.js",
+      "compatibility": "BEFORE_HASH_MATCH_BY_OWNER_METADATA; NOT_NEW_REMOTE_READ",
+      "next": "preserve exact before, apply original c30f corresponding delta at approved first-install stage"
+    },
+    {
+      "path": "deploy/pr122-customer-center/ui/index.html",
+      "only_code_delta_target": true,
+      "password_source_before_sha256": "df0b0296c6b9957c1e6f4c8f0c1dac1b5973db5b7b0d4c3ab2c0acd1e9288412",
+      "password_payload_after_sha256": "f1062f875f162bd7235512b74177d89cf5e00444d63067b7eb7159b6a16b565c",
+      "Shanghai_before_sha256": "df0b0296c6b9957c1e6f4c8f0c1dac1b5973db5b7b0d4c3ab2c0acd1e9288412",
+      "before_evidence": "original source bytes match Owner reported Shanghai before hash; NOT newly read from denied Shanghai path",
+      "source_equivalent_before_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/password-change-20261204/maintenance-intake-2318/shanghai-intake/first-install-plan-2339/source-byte-equivalent-ui-before/deploy/pr122-customer-center/ui/index.html",
+      "compatibility": "BEFORE_HASH_MATCH_BY_OWNER_METADATA; NOT_NEW_REMOTE_READ",
+      "next": "preserve exact before, apply original c30f corresponding delta at approved first-install stage"
+    }
+  ],
+  "boot_ops_role": "startup dependencies, not password-change overwrite targets",
+  "existing_tests_reused": {
+    "new_password_tests": 7,
+    "node_app_js_parse_exit": 0,
+    "email_acceptance": "Owner22:55/22:56 ACCEPTED"
+  },
+  "tests_rerun": 0,
+  "new_delivery_received": false
+}

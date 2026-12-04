@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-05T00:36:13.679383+08:00",
+  "packet_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/password-change-20261204/maintenance-intake-2318/shanghai-intake/parallel-preparation-20261205-0034/FIRST-INSTALL-NONSECRET-PREPARATION.tar.gz",
+  "sha256": "981815349464402ecd8449c835092cba5f78bcbd91550051e1a42e7040a2f3c9",
+  "secret_values_in_packet": false,
+  "partial_source_export_still_pending": true,
+  "new_remote_read_or_install_or_test": false
+}
