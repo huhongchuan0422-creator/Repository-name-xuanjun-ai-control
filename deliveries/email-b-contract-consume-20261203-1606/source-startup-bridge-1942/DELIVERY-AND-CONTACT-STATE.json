@@ -1,0 +1,20 @@
+{
+  "at": "2026-12-04T19:43:59.900171",
+  "original_contract": "deliveries/tc-successor-intake-20261128/MAIL-SOURCE-STARTUP-BRIDGE-20261204-1223.md",
+  "local_consumable_contract": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/source-startup-bridge-1942/MAIL-SOURCE-STARTUP-BRIDGE-20261204-1223.md",
+  "sha256": "3677e71e373b9b6de37f9890fa7d5638e011edfdbe15fb9af32b8926d82c37c1",
+  "bytes": 3428,
+  "copy_cmp_verified": true,
+  "source_development_target": "agent:developer:subagent:c30f07e1-8640-462b-8b5f-d2d2e666e654",
+  "via_original_coordinator": "agent:main:feishu:default:direct:ou_351e94c84d74fd47cf3a7cbbbfdd4c46",
+  "upstream_existing_account_management_session": "UNKNOWN_NOT_REGISTERED",
+  "upstream_existing_duty_entry": "UNKNOWN_NOT_REGISTERED",
+  "provider_outbound_message_sent": false,
+  "provider_receipt_received": false,
+  "provider_secret_intake_received": false,
+  "shared_ledger_source": "https://github.com/huhongchuan0422-creator/xuanjun-project-resources/blob/main/TASKS.md",
+  "shared_ledger_observation": "current mail row still says upstream provider custodian, consumable protected ref and recipient scope/expiry untransferred; no actual contact identity supplied",
+  "historical_Dots_retrace": false,
+  "account_created": false,
+  "send": false
+}

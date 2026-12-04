@@ -162,3 +162,10 @@ caller独立分界新实证：实际源码pr122_customer_source.py:11–21 Trust
 唯一保护材料请求仍是一组：选定的现有provider必要凭据或existing可消费SecretRef（及其provider/account/sender/endpoint用途保护profile引用）+唯一测试收件scope/效期；只收所选方案，不向Owner索runtime JSON/第三文件或重新发送许可。由当前已认证Control UI Settings→Secrets kind=secret原masked入口/原官方保护接件操作录入，不聊天给值；只回完成接件metadata/安全引用。runtime JSON/路径及原resolver关联由aa281生成维护；store项不自动等于file SecretRef，不能导出绕读。当前无实际接件回执可交82b，明确未接件而不是再找保管人。
 source/真实Unix消费仍由原c30f开发，0400写拒由原开发责任链按合法范围处理，本席不读写其受拒源目标/改mode/代修/绕权。与provider收件并行，不等MCP/TC切换；若未有真实caller/收件scope不得进行一封验收。当前精确第一缺件=真实provider受控接收及resolver可消费ref，本轮没有新增工具原错；不可用空模板启动来制造测试机会。原任务OPEN，aa281保管/真实单信责任不变。
 证据INTAKE-RUNTIME-RECONCILIATION-1708.json及原REFERENCE-MERGE-PLAN.json官方登录状态更正；原报告/每日追加。
+
+## Owner19:35/19:42续办：停止历史供应商溯源，交启动合同与真实联系状态
+首本地工具19:42:31+08 exit0，在原维护域定位并实读MAIL-SOURCE-STARTUP-BRIDGE-20261204-1223.md。已复制到本席source-startup-bridge-1942同名件，cmp/SHA/size回证见DELIVERY-AND-CONTACT-STATE.json，不再让c30f跨域找文件。无秘密值、源码修改、provider查询、发信或新账号。
+给main转原c30f必要字段/行为：main既有customer_source_identity keyword；原现有runtime/启动接口承载已批准Unix socket/peer_uid映射并注入TrustedNginxSource；必须实际AF_UNIX accepted connection而非TCP/header伪装；SO_PEERCRED pinned UID及单一代理覆盖来源header保持；未注入继续reject_untrusted，TCP/错误peer拒绝。无provider时仍能用synthetic Unix socket+fake transport做新接线验证，不等provider；不要求Owner第三文件/action登记，不用fixture身份放行，不覆盖d1a+a520或绕0400源写拒。合同可消费引用和原c30f完整session已给main，未称本席已向c30f投递/本人签收。
+并行邮件账号管理联系：本次只核现行共享TASKS.md/API exit0及现有会话登记，不再查Dots历史供应商/旧源码。共享表现行邮件行仍明确上游具名保管岗/可消费保护ref/获准scope期限无交接；sessions_search邮件账号管理岗/值班无登记结果。故实际邮件账号管理目标session和值班入口仍UNKNOWN_NOT_REGISTERED，不能选一个无据运营会话代认；provider投递=false、签收=false，未把UNKNOWN或查表当已联系。当前无sessions_send工具，若main取得有据现成账号管理入口，可沿其原渠道转交最短现有账号选择/受保护接件请求；本次仅由原completion交main，不伪造投递号。
+精确首缺是“同项目现有获准账号管理岗的具名完整session或值班入口及账号profile适用引用”，不是再让Owner提供密码。该职责分派需main沿现行共享任务/运营值班归口补真实联系目标，不能从旧Dots来源推人。本席provider接件保管职责不变；已有账号持方通过已认证原Settings Secrets kind=secret/既有SecretRef通道交其一方案，及唯一测试收件scope期限，值不进聊天。runtime/配置由本席准备，不停无外效接线。
+共享表另载现行服务身份+原venv可导入的原维护回执，作为上游来源承接，不再重复要求旧import-only登记或拿本席缓存结果顶替；本轮未亲跑其导入或更改live。真正未完仍是正式source/Unix接线、实际runtime消费及真实provider受控接件/收件scope，一信未发。原单OPEN。
