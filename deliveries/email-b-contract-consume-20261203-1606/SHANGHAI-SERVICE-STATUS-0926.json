@@ -1,0 +1,19 @@
+{
+  "at": "2026-12-05T09:27:22.051832+08:00",
+  "connector_exit": 0,
+  "stderr_present": false,
+  "new_installation_submitted": false,
+  "old0742_effects_still": "UNKNOWN",
+  "transport": "SSH_EXIT 0",
+  "safe_status": {
+    "host_matches_original": true,
+    "denied_install_root_read": false,
+    "service_status": [
+      "MainPID=0",
+      "LoadState=not-found",
+      "ActiveState=inactive"
+    ],
+    "socket_exists": false,
+    "socket_check_errno": 2
+  }
+}
