@@ -1,0 +1,6 @@
+# 原CRM同版CI续接
+首读维护repo clean/HEAD d38；交付ref本地和远端均不存在，branch workflow runs=0。
+完整bundle SHA0826e501688dd6a65b7776b67587a23d757d98d78c7311b22bfe2f288230c602核符、complete history；source49482bd944a7ba857bb4c7dea1c749ee3da0260d/tree5a45e86fe705d33c3b3b068a233405d99ad97008核符。
+原origin非强推成功并精确读回；维护HEAD和clean状态保持。不碰别project WIP、不改业务代码。
+原workflow仅dispatch一次，run47483241962，正式CI制品待终态及artifact读回。watch进程fresh-atlas。
+07:42 b3eaa55f-e36f-4e61-be0c-ac239becffcd未取得新request-operation-effect账据，UNKNOWN独立保留。不重投安装或旧操作、不发邮件。

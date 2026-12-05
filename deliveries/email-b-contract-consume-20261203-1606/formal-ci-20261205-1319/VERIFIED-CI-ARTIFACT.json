@@ -1,0 +1,31 @@
+{
+  "ci_run_id": 47483241962,
+  "ci_conclusion": "success",
+  "artifact_id": 15916474389,
+  "zip_sha256": "68c6d293818143320f4c8c08b5d79889ec1bc1cfd6c7ac837d1cb8c66b2307f5",
+  "source_commit": "49482bd944a7ba857bb4c7dea1c749ee3da0260d",
+  "source_tree": "5a45e86fe705d33c3b3b068a233405d99ad97008",
+  "tar_sha256": "1b66c13bf0bb3c2e61a3ecd641e0b6da7314b4ec7c7074d3e4ce4b8eb29b2a6c",
+  "manifest_sha256": "51883e84791aca932f38bfccfd86e0a63d39055492ed62a533a0452f1368c910",
+  "bound_files": 270,
+  "members": 271,
+  "git_blob_match": true,
+  "sidecars": [
+    "RUNTIME_BUILDER_BINDING.json",
+    "offline-config-preparation/OFFLINE_CONFIG_BINDING.json",
+    "offline-config-preparation/docs/development/PR122_LOGIN_CONFIG_PREPARATION.md",
+    "offline-config-preparation/tests/test_pr122_login_config_prepare.py",
+    "offline-config-preparation/tools/pr122_login_config_prepare.py",
+    "offline-config-preparation/workflow/pr122-customer-center.yml",
+    "rebind-candidate/REBIND_BINDING.json",
+    "rebind-candidate/channel.py",
+    "runtime-builder.py",
+    "wheels/cffi-2.0.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    "wheels/cryptography-46.0.3-cp311-abi3-manylinux_2_34_x86_64.whl",
+    "wheels/pycparser-2.23-py3-none-any.whl"
+  ],
+  "domestic_runtime_job": "skipped",
+  "independent_review": "PENDING",
+  "installation": "NOT_RUN",
+  "0742_status": "UNKNOWN; no new ledger evidence"
+}
