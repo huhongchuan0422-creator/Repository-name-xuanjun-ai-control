@@ -1,0 +1,33 @@
+{
+  "at": "2026-12-05T09:55:13.671700+08:00",
+  "source_commit": "47540c691d0cb6e03d16a3d94307b3fe4bf18d1e",
+  "source_commit_remote_verified": false,
+  "remote_status_source": "developer push DNS failure reported; local Git object and files verified only",
+  "files": {
+    "target_source_delta.py": {
+      "sha256": "40a813e6a8517b9fffc0bd24053de8ee6f45bd0c88b99bb4876314bec7a4774c",
+      "bytes": 5048,
+      "commit_byte_match": true,
+      "local_copy_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/first-install-source-collect-20261205-0954/target_source_delta.py"
+    },
+    "BASELINE-775-MANIFEST.json": {
+      "sha256": "1790a9f25b77945d4ccab1b2650c63da55f4650ba1632edfb196a68c6a189954",
+      "bytes": 38667,
+      "commit_byte_match": true,
+      "local_copy_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/first-install-source-collect-20261205-0954/BASELINE-775-MANIFEST.json"
+    }
+  },
+  "tool_pins": {
+    "TARGET": "31fcf3ef534b8f9ca0771566b6aaa8e01cabd272409ee151e01f8b2490a5710b",
+    "BASE": "1790a9f25b77945d4ccab1b2650c63da55f4650ba1632edfb196a68c6a189954"
+  },
+  "baseline_files": 271,
+  "packet_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/first-install-source-collect-20261205-0954/TWO-NONSECRET-COLLECT-FILES.tar.gz",
+  "packet_sha256": "606745f2b4db189e3de1a73ee04e56c585b1b1cf00663f55744bfd3909394d66",
+  "target_collected": false,
+  "target_denied_path_touched": false,
+  "reconstruct_or_CI_or_install_performed": false,
+  "old0742_replayed": false,
+  "new_tests_run": false,
+  "actual_fields_requested_from_Owner": false
+}

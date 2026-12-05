@@ -262,3 +262,6 @@ Owner明确上海5f57为首次安装及manifest SHA31fcf3ef534b8f9ca0771566b6aaa
 精确真实缺件不是已齐的5件前像：是31fc完整manifest正文及其列出的完整同版源/boot/deploy/runtime安装闭包（或原有权持方冻结包）。旧572a旧版不能无证填上该缺口。Owner原Shanghai准确路径仍为该原bundle保管路径；本席该根errno13不重试，交原main源持方冻结非秘密交件，不索密码/AccessKey/新SSH/ACL。
 原c30f所需内部任务见ORIGINAL-C30F-FIRST-INSTALL-DELIVERY-REQUEST.json：复用已有359五件delta，产出同版完整可运行首装入口/实际参数、恢复步骤；原aa281负责保护配置与部署依赖绑定、环境缺项最小补齐，不让Owner/现场人解释runtime或猜安装。当前只有旧参考安装程序，**没有可对目标31fc声称验证完成的新完整首装交付**，须如实报该具体缺口而非把patch步骤改名。
 邮件已Owner验收不重发；CRM现场未装/未验。事实包与指向已持源码可直接供main转原c30f，不无限重复状态排查。
+
+## 09:54原c30f47540c最小collect两文件核收
+09:55:13两文件本域+Git逐字核、toolSHA40a813e6…a4774c、baseline1790a9f2…189954及271file字段符，AST核工具固定TARGET31fc/BASE1790；未重测工具3例/271包/194compile、未collect/重读拒root。两文件包606745f2b4db189e3de1a73ee04e56c585b1b1cf00663f55744bfd3909394d66在first-install-source-collect-20261205-0954。COLLECT-ON-SITE.sh仅bash-n核0，现场原有权身份执行，不sudo/ACL。唯一补件target manifest+changed源码，不整目录/五前像/Secrets；收到原c30f reconstruct/full sourcefreeze/originalCI，再维护首装。不冒475远端push/本地包CI。
