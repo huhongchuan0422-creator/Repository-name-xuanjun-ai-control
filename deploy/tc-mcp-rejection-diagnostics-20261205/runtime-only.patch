@@ -1,0 +1,69 @@
+--- a/scripts/task_center_app.py
++++ b/scripts/task_center_app.py
+@@ -626,6 +626,12 @@
+             if close:extra.append(('Connection','close'))
+             self._send(401,_json_bytes({'error':'MCP_AUTH_REQUIRED'}),
+               'application/json; charset=utf-8',extra)
++
++        def _mcp_diagnostic(self,stage,code):
++            # Callers supply only fixed internal stages and exact allowlisted codes.
++            sys.stderr.write('task-center-app: diagnostic '+json.dumps(
++              {'event':'MCP_REJECTION','stage':stage,'code':code},
++              sort_keys=True,separators=(',',':'))+chr(10))
+ 
+         def _mcp_post_rejection(self,path,exc,stage=None):
+             allowed=frozenset((
+@@ -684,6 +690,24 @@
+                 'MCP_PERSISTENCE_RECONCILIATION_HOLD',
+               'MCP_REQUEST_ID_RECONCILIATION_FAILED':
+                 'MCP_PERSISTENCE_RECONCILIATION_HOLD'}
++            diagnostic_codes=allowed|frozenset(public_submit)|frozenset((
++              'EXACT_DEVELOPMENT_RPC_REQUIRED','EXACT_DEVELOPMENT_ARGUMENTS_REQUIRED',
++              'BOUNDED_DEVELOPMENT_ARGUMENTS_REQUIRED','EXACT_DEVELOPMENT_EVENT_ID_REQUIRED',
++              'DEVELOPMENT_HOST_ACTION_REQUIRED','DEVELOPMENT_OAUTH_SCOPE_REQUIRED',
++              'DEVELOPMENT_OAUTH_IDENTITY_MISMATCH','CURRENT_PINNED_DEVELOPMENT_SCOPE_REQUIRED',
++              'CURRENT_DEVELOPMENT_ROLE_REQUIRED','CANONICAL_DEVELOPMENT_IDENTITY_REQUIRED',
++              'EXACT_REGISTERED_DEVELOPER_MAPPING_REQUIRED','EXISTING_SIGNED_REGISTRATION_HOST_REQUIRED',
++              'CURRENT_FIXED_IMPORT_BINDING_REQUIRED','EXISTING_REGISTRATION_CUSTODY_REQUIRED',
++              'CURRENT_FIXED_IMPORT_CALLER_REQUIRED','MCP_DEVELOPMENT_HOST_UNAVAILABLE',
++              'TRUSTED_CLAIM_HOST_UNAVAILABLE','MCP_COMPLETION_HOST_BINDING_REQUIRED',
++              'MCP_COMPLETION_SCOPE_REQUIRED','MCP_COMPLETION_IDENTITY_MISMATCH',
++              'RECOVERY_HOST_BINDING_REQUIRED','RECOVERY_OAUTH_SCOPE_REQUIRED',
++              'RECOVERY_TENANT_PROJECT_REQUIRED'))
++            internal_code=detail if detail in diagnostic_codes else (
++              'UNCLASSIFIED_TYPE_ERROR' if isinstance(exc,TypeError) else 'UNCLASSIFIED_VALUE_ERROR')
++            stage=stage or ('DCR_REGISTER' if path=='/oauth/register' else
++              'TOKEN' if path=='/oauth/token' else 'MCP')
++            self._mcp_diagnostic(stage,internal_code)
+             detail=public_submit.get(detail,detail)
+             allowed=allowed|frozenset(public_submit.values())
+             if detail not in allowed:
+@@ -1549,6 +1573,7 @@
+                 # Challenge before decoding an unauthenticated probe.  Close
+                 # the upstream connection because its body remains unread.
+                 self.close_connection=True
++                self._mcp_diagnostic('MCP_AUTHENTICATE','MCP_AUTH_REQUIRED')
+                 self._mcp_challenge('task:read',close=True);return
+             rejection_stage=('DCR_REGISTER' if path=='/oauth/register' else
+               'TOKEN' if path=='/oauth/token' else 'MCP_BODY')
+@@ -1577,9 +1602,12 @@
+                   (value.get('params') or {}).get('name') in WRITE_TOOLS
+                   else 'task:read')
+                 authorization=self.headers.get('Authorization')
++                rejection_stage='MCP_AUTHENTICATE'
+                 identity=mcp_auth_store.authenticate(authorization,scope)
+                 if identity is None:
++                    self._mcp_diagnostic(rejection_stage,'MCP_AUTH_REQUIRED')
+                     self._mcp_challenge(scope);return
++                rejection_stage='MCP_SERVICE_BINDING'
+                 service=MCPTaskService(db_path,authority_key,tenant_id,
+                   model_master_key,identity['principal_id'],identity['project_id'],
+                   execution_enabled=mcp_model_worker_enabled,gateway_runtime=gateway_runtime,
+@@ -1604,6 +1632,7 @@
+                 self._mcp_post_rejection(path,exc,rejection_stage)
+             except Exception:
+                 self.close_connection=True
++                self._mcp_diagnostic(rejection_stage,'INTERNAL_ERROR')
+                 sys.stderr.write('task-center-app: reject stage=INTERNAL '
+                   'code=INTERNAL_ERROR\n')
+                 self._send(500,_json_bytes({'error':'server_error',

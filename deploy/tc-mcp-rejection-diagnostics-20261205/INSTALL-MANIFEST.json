@@ -1,0 +1,38 @@
+{
+  "task": "tc-real-development-20261123-4d99c26f2b07",
+  "attempt": "attempt-cc32943dd2a0200d825c19e3b90fd4e1",
+  "source_base": "2469b7bc884629a3bc08540632ad85b3e3417c6c",
+  "branch": "candidate/tc-producer-ledger-merge-20261117",
+  "files": [
+    {
+      "path": "scripts/task_center_app.py",
+      "before_sha256": "6635bf221a909232dcc60921098ca785502c668929248b68c1a8ccc16fb02ed5",
+      "before_state": "REPLACE_EXACT_HASH_ONLY",
+      "after_sha256": "eeacac360ac1df3f7bc08d9c1aa80e2fb05cbea95879345f522f4044fd67fd6d",
+      "bytes": 127942
+    },
+    {
+      "path": "scripts/task_center_mcp_development.py",
+      "before_sha256": "f8bb128b069a28b4f64ad4647efe0c85e5f2cd32e166de0f71166e55d89f235b",
+      "before_state": "REPLACE_EXACT_HASH_ONLY",
+      "after_sha256": "d01383ebad40f8b365e6826e771c9864c95e7f8046055c3a7bc5ba37a317a0a7",
+      "bytes": 27682
+    },
+    {
+      "path": "scripts/task_center_development_receipt_readback.py",
+      "before_sha256": null,
+      "before_state": "NEW_VERIFY_ABSENT_OR_EQUAL",
+      "after_sha256": "b57cc0957d6916afb6399c40eac4e6a7870ca15c962b03ba3bd4c319a8771ed5",
+      "bytes": 5177
+    }
+  ],
+  "diagnostic8_reused_not_rerun": true,
+  "status_delta6_passed": true,
+  "old10_rerun": false,
+  "new_rpc_or_ports": false,
+  "public_rejection_unchanged": true,
+  "existing_status_summary_unchanged": true,
+  "new_field": "canonical_execution_evidence",
+  "service_connection_only": true,
+  "installed": false
+}

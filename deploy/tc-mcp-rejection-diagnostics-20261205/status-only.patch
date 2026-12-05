@@ -1,0 +1,12 @@
+--- a/scripts/task_center_mcp_development.py
++++ b/scripts/task_center_mcp_development.py
+@@ -269,6 +269,9 @@
+                 result={'task_id':a['task_id'],'attempt_id':a['attempt_id'],'canonical_task_state':task['state'],'authority_state':task['authority_state'],
+                     'execution_state':'HOLD_SANDBOX_UNAVAILABLE' if local else 'REFER_TO_CANONICAL_SIGNED_REVIEW',
+                     'source_kind':'AUTHENTICATED_MCP','observation_only':True}
++                from task_center_development_receipt_readback import project_status_receipt
++                result['canonical_execution_evidence']=project_status_receipt(
++                    s.db,a['task_id'],a['attempt_id'],plan)
+             return {'jsonrpc':'2.0','id':value.get('id'),'result':{'content':[{'type':'text','text':json.dumps(result,sort_keys=True)}],'isError':False}}
+         finally:s.close()
+ 

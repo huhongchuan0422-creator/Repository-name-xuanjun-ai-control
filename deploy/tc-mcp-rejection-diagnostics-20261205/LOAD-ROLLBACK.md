@@ -1,0 +1,30 @@
+# 原TC d210同writer恢复：拒绝诊断+有限canonical receipt投影（未安装）
+
+原task tc-real-development-20261123-4d99c26f2b07/attempt-cc32943dd2a0200d825c19e3b90fd4e1，唯一writer原c30f，同会话恢复；实际模型沿当前openai/gpt-6.1-sol，未换模型/身份/Agent。base2469b7bc884629a3bc08540632ad85b3e3417c6c，原branch candidate/tc-producer-ledger-merge-20261117。
+恢复先核原未提交WIP：app aftereeacac360ac1df3f7bc08d9c1aa80e2fb05cbea95879345f522f4044fd67fd6d/test34c93ffdf202784874f0aef22f17a0450053ab1ebaf7d4a5a0f099aea9259280与父恢复点一致。原诊断8/8 result.log 0.042s（12:48:48）已实读复用，未重做/重跑；旧pycache保留不入commit。原run模型失败仅继承历史，无诊断测试失败凑绿。CRM49482bd与其它工作不混包。
+
+## A 单文件公开拒绝语义保持，内部固定码-stage补留证
+原app before6635bf221a909232dcc60921098ca785502c668929248b68c1a8ccc16fb02ed5对应父报告release1796433363-tc-fi-component-2469b7b，原_mcp_post_rejection先把底层异常归一REQUEST_REJECTED再日志，丢定位点。
+本WIP在原stderr采集上增加一行JSON：event=MCP_REJECTION、stage、code。code只用原公开固定码/原submit固定码键及本次精确列出的development/host/role固定码；未知异常只能UNCLASSIFIED_VALUE_ERROR/UNCLASSIFIED_TYPE_ERROR，INTERNAL_ERROR不带正文。阶段补MCP_AUTHENTICATE/MCP_SERVICE_BINDING；原BODY/PROTOCOL/TOOL_CALL/TASK_SUBMIT/TOKEN/DCR阶段保留。无token/principal/project/task参数值、请求正文/URL/query/环境/堆栈。固定白名单不是业务门禁。
+原公开400 invalid_request/REQUEST_REJECTED不扩大，原公开别名映射不变；缺失/失效token仍401 MCP_AUTH_REQUIRED，formal失效仍原401，内部500仍500。无scope/ADMIN/授权变化，不通过重OAuth猜修。
+原8项真实handler+合成依赖测试已验证含参数/host-binding/role合同码、JSON/body、DCR/token、401、500、submit别名、unknown异常和换行注入不泄密。全部内存HTTP，无网络/DB/真实OAuth。
+
+## B 复用唯一原status，不加RPC/参数/SQL入口
+已核现有公开task_development_status只有summary；native runner.status/lookup虽读canonical，但构造及_db(mode=rw)会触保护路径，不作为绕权入口、不实例化或改造runner。
+在原DevelopmentHost.rpc status分支、原task/attempt/tenant/principal/project/action/scope/当前role/合同检查完成后，仅新增canonical_execution_evidence字段。原摘要字段保持，POST /mcp tools/call/name=task_development_status，arguments仍严格只有task_id/attempt_id。未增加通用eventID/SQL/端口/凭据或后台开库权。
+新增内部task_center_development_receipt_readback.project_status_receipt(db,task,attempt,approved_plan)接用原服务已经持有的s.db，不自行打开DB，不开runner、不写库、不执行任何tests/intent/授权动作。SELECT同task+attempt最近一个DEVELOPMENT_CANDIDATE，核payload/evidence_ref后派生execution_event，最多再按四个固定同scope event键读取：DEVELOPMENT_EXECUTION、SANDBOX_RESULT、DEVELOPMENT_EXECUTION_INTENT、SANDBOX_INTENT。所有event键均由candidate hash派生，不接调用者eventID，不全库导出。最近候选的选择有created_at/event_id排序+LIMIT1；如有不同新候选，不把旧45c50当新候选，需父按正常task候选关系对账，不加任意ID选择。
+复用原native_development_executor.digest/execution_event/_execution_request与runner固定CASES常量（仅import，不构造runner）。每行evidence_ref==原digest(payload)；receipt固定9字段、detail固定6字段；两个receipt全等，result_sha256==digest(detail)，candidate/execution/commit/原配置approved plan与两个intent互绑，checks严格10个实际bool，case名按原plan固定顺序。PASSED/FAILED与实际exit/checks/隔离边界布尔一致，false按原值保留，不改写通过，不把QA早置main或3个实际收集项当新增测试。
+AVAILABLE只输出9receipt+6detail、固定case顺序与事件证据hash。不会输出candidate文件/root/租约/caller、raw stdout/stderr/env/客户/认证值。若detail存在原6字段以外内容，不做“删字段后仍称哈希可独验”的假回执，只返回固定schema不可用状态；旧status仍成功。
+缺件、无approved plan、hash/双回执/plan不一致只把canonical_execution_evidence标UNAVAILABLE+固定code，不新增对原status摘要的阻断/授权拦截。绝不造receipt或读失败就执行补跑。代码不硬编码生产45c50的结论。
+
+## 既有定位证据及新测试
+本人实读本域tc-role-review-support-20261205/TC-45C50-CANONICAL-RECEIPT-LOCATOR-1223.json，SHA2a87ed919ff06b9ecde020d4f9c6fcd84e320bdb626417401b7559f81bc745f3；只用其非秘密schema/定位合同，未读取保护canonical表或重试已拒对象。目标45c50a03397d3f760933c4a734f21b77fc17f72fd87da232ed62b1700fe53151实际事件仍需原服务合法status读回，不能用合成数据冒现场已取得。
+新tests/test_status_canonical_receipt_delta.py最终6项exit0/0.027s：真实当前候选app handler+DevelopmentHost.rpc+SQLite SELECT，服务/ModelControl/authority为隔离合成依赖，临时DB query_only=ON、每次请求SQL全为SELECT/total_changes不变；三岗读/错误scope、双receipt/hash/plan/result负例、敏感detail不输出、缺件旧摘要保持、实际false-check与FAILED保留。没有真正10/10执行；其中10个bool只是已有合成存量回执字段。
+原诊断8项未重跑；原OAuth/正式10/10/旧executions/被拒真实POST不重放。不直接开保护库，不调ACL/User/mode=rw runner，无网络/业务/账号/租约/模型执行。系统Python3.11+原已有vendor46.0.3比较依赖，不冒锁环境/现场验收。
+
+## 原82b最小安装与读回
+三运行件：scripts/task_center_app.py（before6635…）、scripts/task_center_mcp_development.py（beforef8bb128b069a28b4f64ad4647efe0c85e5f2cd32e166de0f71166e55d89f235b）、新增scripts/task_center_development_receipt_readback.py。完整SHA和new/replace状态见INSTALL-MANIFEST；原native_development_executor/native_sandbox_runner只复用既有接口不安装替换。
+原82b安装时重核同scope writer/当前release/三件前像；未知SHA仅对该件diff，不覆旧WIP。新增模块若已有不同字节亦停该件对账，不当ABSENT。保存实际before与缺失状态，沿原维护入口仅应用两件最小patch+新增内部模块；保邮件启动、fixed-import authority、fi组件、boot/unit及所有未列路径。原服务合法依赖域仅做同版import检查，不实例化runner/ModelControl或触保护DB。
+磁盘after→实际加载版本→原维护合成无秘密拒绝自测/只读入口可用性分列。真实角色调用只能按父原授权恢复，本交件不授权重放已拒POST或旧execution，也不由开发代签。先利用固定内部stage/code留证定点；没有新实际原错不能猜ACCEPTOR已修。
+只读endpoint仍原POST /mcp task_development_status，新增字段不改原动作参数；返回AVAILABLE后审核岗按固定receipt/detail与hash核验，不能凭本开发交付自批。
+回退只恢复两个被替换源码实际before，新增模块仅此次新增且无后续引用/变更才撤；保所有DB/events/intent/receipt/audit/OAuth/session/未知外效，不删表、不重新执行或发信。代码回退不改变既有授权/执行事实。回退前再次核未知writer及加载状态。
