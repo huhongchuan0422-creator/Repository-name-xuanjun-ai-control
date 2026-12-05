@@ -1,0 +1,28 @@
+{
+  "source_base": "fde206b6f400e52015bccffb308ee49db7c440ea",
+  "branch": "candidate/tc-producer-ledger-merge-20261117",
+  "files": [
+    {
+      "path": "scripts/task_center_mcp_development.py",
+      "before_sha256": "d01383ebad40f8b365e6826e771c9864c95e7f8046055c3a7bc5ba37a317a0a7",
+      "after_sha256": "e90bbef778a90210d5e9d7ba779e76875fa2b5e15e60d098510e0a0e21f4b7d9",
+      "bytes": 29155
+    },
+    {
+      "path": "scripts/task_center_development_receipt_readback.py",
+      "before_sha256": "4a7b8d2f3e4aa50919f8099224fd2476681504ce1bfb4dd4c5598ad9e2f52110",
+      "after_sha256": "a1a176a3e628c5b850f57a6a04d072428f253f0814396ac53d1fb5b9fb2d9a18",
+      "bytes": 8023
+    }
+  ],
+  "new_tests": 3,
+  "old8_6_1_10_rerun": false,
+  "signature_verifier_changed": false,
+  "review_writer_changed": false,
+  "signer_created": false,
+  "real_keys_read": false,
+  "real_review_written": false,
+  "new_rpc": false,
+  "existing_status_compatible": true,
+  "installed": false
+}

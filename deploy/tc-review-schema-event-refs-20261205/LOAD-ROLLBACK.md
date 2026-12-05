@@ -1,0 +1,28 @@
+# 原TC signed-review schema与既有事件引用最小补线（未安装）
+
+原task tc-real-development-20261123-4d99c26f2b07/attempt-cc32943dd2a0200d825c19e3b90fd4e1，原c30f同分支candidate/tc-producer-ledger-merge-20261117，base fde206b6f400e52015bccffb308ee49db7c440ea，首工具tracked clean。采纳父新事实：fde已装、双receipt AVAILABLE，三岗执行证据10项复核通过；非再次执行，不改为新失败，原8+6+1/10证据复用不跑。
+
+## 1 签名合同与丢失schema
+实读原entry_review_gate.authenticated/review_bundle：record精确schema/key_id/record_id/payload/signature五字段，payload精确reviewer/role/bundle_sha256/decision四字段，reviewer精确issuer/subject两字段；record_id=digest(canonical(payload))，signature=HMAC-SHA256(key,canonical(record去signature))，QA/SECURITY身份/key_id/角色/同bundle/PASS及两独立key仍原校验。不是任意对象/空对象、不是本服务签发新身份。
+原DevelopmentHost.tools仅写reviews.items={type:object}，缺properties；严格对象规范化时变成properties{}+additionalPropertiesfalse，实际签名字段不能传。此件只补原合同字段/nested properties/required/additionalPropertiesfalse/原enum/hash形状；maxItems2及原运行验签/审核写入/角色scope不改，不设置新的审批或签名服务。tools/list仍原/mcp真实dispatcher→host.visible→tools输出。
+
+## 2 事件ID读回及reviewed_event_id的原语义
+原candidate_event_id必须来自已选同task/attempt canonical DEVELOPMENT_CANDIDATE行；此前投影虽已选行却没返回其event_id，本次在canonical_execution_evidence.event_refs补回实际行ID。
+reviewed_event_id不是首次review前必须存在的行！原complete_reviewed_candidate→record_development_review把该调用者提供的非空ID用作新DEVELOPMENT_REVIEWED的幂等写键。schema description已准确区分：review动作由原审核caller在原请求中选择新幂等ID；finalize动作要求成功review或status读回的既有ID。本代码不替角色分配/猜测ID。
+只读status不造新ID：尚无review写入时event_refs.reviewed_event_id=null、review_state=NOT_RECORDED。已有review时，只SELECT同task+attempt+kind=DEVELOPMENT_REVIEWED+既有bundle evidence_ref、observed_at/event_id排序LIMIT1，核candidate_event_id/candidate hash/contract hash/commit/files/bundle及两个recordID一致后才返真实reviewed_event_id，状态RECORDED不是重新验签PASS。不同候选/记录不符不返ID，只附固定读回code，不阻断旧摘要/双receipt。
+review_bundle_sha256在原服务已核绑定合同上按原entry_review_gate canonical/digest公式，以candidate既有file hashes+code_commit推导，等于review_bundle原值，不读保护候选文件/不生成签名/不授予写权限。canonical_execution_evidence现有9receipt/6detail/10checks、hash/intent/plan和observed_at选择不改；event_refs是额外有限引用，不给任意eventID/SQL或新RPC。
+
+## 3 已有签名生产接口/保管引用的准确边界
+已核原DevelopmentHost/load_host/entry_review_gate/controlled_development_action：现有review接口只消费签名、服务review_keys_provider只按原trusted_reviewers key_id从原mcp-development-config-file的review_keyring_file读原验证keyring。此配置字段是原保管引用入口，不是公开产出签名接口。原代码没有在tools中暴露sign-review动作，也未定位同合同获准生产签名API；不能把scope通过或GitHub PASS评论当HMAC签名。
+本席不读取该保护配置/keys、不调用签名/原review、不产生真实签名。故没有真实缺钥或EACCES原错可报，不能声称原key不存在或要求重置。本次新增schema已能承载既有合法签名；原QA/SECURITY若尚未持有该同bundle签名，原保管链需要回其既有签名产出/持有人保护ref与可用状态，不能让main/审核岗直开服务keyring或复制密钥给开发。缺的若是原签名产出授权，应按原岗位保管链处理，不由本代码新造signer/凭据/密钥。
+
+## 4 本次仅3项新定向验证
+python3 -B tests/test_review_schema_event_refs_delta.py：3/3 exit0/0.015s。
+- 真实内存handler的POST/mcp tools/list走原dispatch_rpc→host.visible，完整合法合成签名经固定closed-object规范化后可传；旧空object schema复现拒绝。原pure gate验证合成两签名，错签名/额外字段仍拒绝；无实际review写入。
+- 同task/attempt真实schemaSQLite+原handler/DevelopmentHost status，candidate ID来自原行，未写审核不捏reviewed ID；bundle与原gate直接计算全等。
+- 已有合成review行同候选返回原ID，跨candidate篡改不返ID。请求期query_only、SQL全SELECT、total_changes不变，原role/tenant/task/attempt检查保持。只复用旧fixture初始化/请求工具，未运行原8/6/1或10项。所有签名/key仅测试固定合成字节，不是真实身份/签审。
+
+## 5 原82b两运行件交付/回退
+仅scripts/task_center_mcp_development.py before d01383ebad40f8b365e6826e771c9864c95e7f8046055c3a7bc5ba37a317a0a7；scripts/task_center_development_receipt_readback.py before4a7b8d2f3e4aa50919f8099224fd2476681504ce1bfb4dd4c5598ad9e2f52110。after/完整patch见manifest；app/鉴权/entry_review_gate/Supervisor审核写入/配置/原执行器全不改。旧冻结包和源码历史保留。
+安装当刻原82b核唯一writer/current/二件before，保存实际恢复点，未知SHA仅该件对账不覆盖，沿原维护入口装二件并回磁盘/加载版本。不在本席部署，不加端口/ACL/身份或后台SQL口。原/mcp tools/list与task_development_status参数不变；父原授权下审核岗取schema+event_refs，再依原保管签名和原review幂等合同继续。禁止空reviews真实POST探路、重OAuth、重执行或作者代签。
+回退只二件实际前像及原维护加载，保持canonical events/receipt/review/session/未知外效。若期间有新review写入，代码回退不删除或撤销它，先按原task/attempt/事件对账，绝不盲重投。未安装/未真实签名产出/未实际review写入，不称本次正式双签已完成。
