@@ -207,6 +207,23 @@ class Center:
         return r['user_id']
     def logout(self,token):
         with self.tx(): self.db.execute('DELETE FROM sessions WHERE token=?',(digest(token.encode()),))
+    def change_password(self,token,csrf,current_password,new_password):
+        if type(csrf) is not str:raise Denied('CSRF_REQUIRED')
+        uid=self.session(token,csrf)
+        with self.tx(): self.limit('change-password:'+uid)
+        salt=secrets.token_bytes(16);pw=self.password(new_password,salt)
+        with self.tx():
+            uid=self.session(token,csrf)
+            account=self.db.execute('SELECT salt,password FROM accounts WHERE id=?',(uid,)).fetchone()
+            if not hmac.compare_digest(self.password(current_password,account['salt']),account['password']):
+                raise Denied('INVALID_CREDENTIALS')
+            self.db.execute('UPDATE accounts SET salt=?,password=?,epoch=epoch+1 WHERE id=?',(salt,pw,uid))
+            self.db.execute('DELETE FROM sessions WHERE user_id=?',(uid,))
+            self.db.execute('UPDATE links SET active=0 WHERE user_id=?',(uid,))
+            self.db.execute("UPDATE challenges SET used=1 WHERE user_id=? AND kind IN ('reset','invite','bind')",(uid,))
+            self.audit('',uid,'PASSWORD_CHANGED',uid)
+        return {'changed':True}
+
     def request_reset(self,address):
         if not self.mail_ready: raise Unavailable('VERIFICATION_CHANNEL_PENDING')
         address=email(address)

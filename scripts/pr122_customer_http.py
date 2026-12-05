@@ -79,7 +79,7 @@ class App:
                     if app.deployment_profile==LOGIN_ONLY:
                         # This is an allowlist before body reads, factory/DB access,
                         # business reads, preview rendering and provider callbacks.
-                        auth_paths={PREFIX+'api/'+name for name in ('register','verify','login','request_reset','reset','logout')}
+                        auth_paths={PREFIX+'api/'+name for name in ('register','verify','login','request_reset','reset','logout','change_password')}
                         allowed=(self.command=='POST' and path in auth_paths) or (
                             self.command in ('GET','HEAD') and path==PREFIX+'api/me')
                         if not allowed:raise Denied('LOGIN_ONLY_AUTH_SCOPE')
@@ -156,6 +156,11 @@ class App:
                         center.logout(self.token())
                         return self.reply(200,{'logged_out':True},cookie=COOKIE+'=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0')
                     uid=center.session(self.token(),self.headers.get('X-CSRF-Token','') if self.command=='POST' else None)
+                    if operation=='change_password':
+                        if self.command!='POST':return self.reply(405,{'error':'POST_REQUIRED'})
+                        if set(body)!={'current_password','new_password'}:raise ValueError('INVALID_FIELDS')
+                        result=center.change_password(self.token(),self.headers.get('X-CSRF-Token',''),**body)
+                        return self.reply(200,result,cookie=COOKIE+'=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0')
                     if operation.startswith('geo/'):
                         status,value=center.geo.handle(uid,self.command,operation,body);return self.reply(status,value)
                     if operation.startswith('ecosystem/'):

@@ -17,13 +17,13 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlparse
 from urllib.request import HTTPRedirectHandler, Request
 
-PROVIDERS=('Resend','SMTP2GO','Brevo')
+PROVIDERS=('Resend','SMTP2GO','Brevo','AliyunDirectMail')
 ATTEMPT_STATES=('INFLIGHT','NOT_SUBMITTED','DEFINITE_REJECTED','ACCEPTED','UNKNOWN','DELIVERED')
 TERMINAL_STATES=('DEFINITE_REJECTED','ACCEPTED','DELIVERED')
 RESEND_CEILINGS={'daily':90,'monthly':2700}
 DETAIL_CODES={'SUBMIT_STARTED','ACCEPTED_BY_PROVIDER','RATE_LIMITED','AUTH_FAILED','PROVIDER_REJECTED','TRANSPORT_TIMEOUT','TRANSPORT_UNCERTAIN','RECONCILIATION_PENDING','RECONCILED_NOT_SUBMITTED','DELIVERED_RECEIPT'}
 HTTP_ENDPOINTS={'Resend':'https://api.resend.com','SMTP2GO':'https://api.smtp2go.com','Brevo':'https://api.brevo.com'}
-SMTP_ENDPOINTS={'SMTP2GO':('smtp.smtp2go.com:465','smtp.smtp2go.com:587'),'Brevo':('smtp-relay.brevo.com:465','smtp-relay.brevo.com:587')}
+SMTP_ENDPOINTS={'SMTP2GO':('smtp.smtp2go.com:465','smtp.smtp2go.com:587'),'Brevo':('smtp-relay.brevo.com:465','smtp-relay.brevo.com:587'), 'AliyunDirectMail':('smtpdm.aliyun.com:465', 'smtpdm-ap-southeast-1.aliyuncs.com:465', 'smtpdm-us-east-1.aliyuncs.com:465', 'smtpdm-eu-central-1.aliyuncs.com:465')}
 DDL='''
 CREATE TABLE IF NOT EXISTS mail_idempotency(message_key TEXT PRIMARY KEY,payload_sha256 TEXT NOT NULL,state TEXT NOT NULL,provider TEXT,attempt_id TEXT,created INTEGER NOT NULL,updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS mail_provider_attempts(id TEXT PRIMARY KEY,message_key TEXT NOT NULL,provider TEXT NOT NULL,account_id TEXT NOT NULL,submission_key TEXT NOT NULL,first_submitted_at INTEGER,idempotency_expires_at INTEGER,idempotency_policy TEXT NOT NULL,outcome TEXT NOT NULL,provider_ref TEXT,detail TEXT NOT NULL,detail_sha256 TEXT,quota_scope TEXT,created INTEGER NOT NULL,updated INTEGER NOT NULL);
@@ -227,6 +227,9 @@ def build_mail_configuration(config,secret_resolver,opener=None,smtp_factory=Non
 
         resolved=secret_resolver(item['secret_ref'],item['provider'],item['account_id'])
         if type(resolved) is not dict or set(resolved)-set(('secret','username','password','limits','pool_limits')):raise ValueError('EXACT_SECRETREF_READBACK_REQUIRED')
+        if item['provider']=='AliyunDirectMail' and (
+                item['transport']!='SMTP' or item['from_address']!=resolved.get('username')):
+            raise ValueError('ALIYUN_SMTP_SENDER_MUST_MATCH_USERNAME')
         limits=_validate_limits(resolved.get('limits'));pool=_validate_limits(resolved.get('pool_limits',limits))
         if item['transport']=='HTTP':transport=ProviderHTTPTransport(item['provider'],item['endpoint'],resolved.get('secret'),allowlist,opener,address_resolver);transport.authenticate()
         else:transport=ProviderSMTPTransport(item['provider'],item['endpoint'],resolved.get('username'),resolved.get('password'),allowlist,smtp_factory,receipt_lookup);transport.authenticate()
