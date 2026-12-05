@@ -1,0 +1,52 @@
+{
+  "at": "2026-12-05T10:59:15.757994+08:00",
+  "operation_id": "AA281-EXACT-BASELINE-STAGE-20261205-1057",
+  "artifact_source_ref": "/home/xuanjun_dev/.openclaw/workspace-installation/deliveries/email-crm-handoff-20261128-1533/hosted-d38cbb2c/PR122_CUSTOMER_CENTER_REVIEW_ONLY.tar.gz",
+  "source_tar_sha256": "bc7d5497859e676488bd6795568cf7c7238186ceaecf28bb3e64310ae8de7caa",
+  "before_manifest_sha256": "31fcf3ef534b8f9ca0771566b6aaa8e01cabd272409ee151e01f8b2490a5710b",
+  "verified_file_count": 270,
+  "unlisted_archive_members": 0,
+  "delta_result": "359ffb05c64d538e56a26bcca4860301d4d43f9b",
+  "commands": [
+    {
+      "command": [
+        "git",
+        "apply",
+        "--check"
+      ],
+      "exit": 0,
+      "stderr_sha256": null
+    },
+    {
+      "command": [
+        "git",
+        "apply",
+        "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/exact-baseline-20261205-1057/against-shanghai.patch"
+      ],
+      "exit": 0,
+      "stderr_sha256": null
+    }
+  ],
+  "five_after_hashes": {
+    "deploy/pr122-customer-center/ui/app.js": "7e009ccb01523b75daba7c43650ffa5f2a5b8c99cd32a4bf06aa52d34a349db6",
+    "deploy/pr122-customer-center/ui/index.html": "f1062f875f162bd7235512b74177d89cf5e00444d63067b7eb7159b6a16b565c",
+    "scripts/community_mail_delivery.py": "623347cc6935d9fe5b069eb77596494458e40685fbea034dcde1c0678e8c5ee3",
+    "scripts/pr122_customer_core.py": "4494933bd2a31d2c4898c7233ad9c59c9e66fc7efc327e9fc7d6286a9077add3",
+    "scripts/pr122_customer_http.py": "650006d72b5e04e243fe1da06fd1e3239e90afe84afe3b347cd5d4bd5ab55ce3"
+  },
+  "unchanged_file_count": 265,
+  "boot_ops_other_paths_preserved": true,
+  "candidate_source_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/exact-baseline-20261205-1057/candidate-source",
+  "original_manifest_retained_outside_candidate": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/exact-baseline-20261205-1057/ORIGINAL-CUSTOMER-MANIFEST-31fc.json",
+  "candidate_has_stale_installed_manifest": false,
+  "after_file_set_digest": "ab0b17e4f997aaa48b86c3ea6ae549894b792979b8982b4f35cbd165b9698ad7",
+  "after_digest_not_source_commit_or_CI": true,
+  "full_source_commit_tree_frozen": false,
+  "CI_verified": false,
+  "installed": false,
+  "collect_cancelled": true,
+  "denied_source_reopened": false,
+  "old0742_replayed": false,
+  "mail_sent": false,
+  "prior_tests_not_rerun": true
+}

@@ -1,0 +1,37 @@
+{
+  "target_session": "agent:developer:subagent:c30f07e1-8640-462b-8b5f-d2d2e666e654",
+  "via_original_main": "agent:main:feishu:default:direct:ou_351e94c84d74fd47cf3a7cbbbfdd4c46",
+  "source_bundle_ref": "/home/xuanjun_dev/.openclaw/workspace-installation/deliveries/email-crm-handoff-20261128-1533/hosted-d38cbb2c/PR122_CUSTOMER_CENTER_REVIEW_ONLY.tar.gz",
+  "source_tar_sha256": "bc7d5497859e676488bd6795568cf7c7238186ceaecf28bb3e64310ae8de7caa",
+  "verified_original_manifest_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/exact-baseline-20261205-1057/ORIGINAL-CUSTOMER-MANIFEST-31fc.json",
+  "verified_original_manifest_sha256": "31fcf3ef534b8f9ca0771566b6aaa8e01cabd272409ee151e01f8b2490a5710b",
+  "candidate_source_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/exact-baseline-20261205-1057/candidate-source",
+  "source_candidate_tar": {
+    "at": "2026-12-05T11:00:36.580067+08:00",
+    "candidate_tar_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/exact-baseline-20261205-1057/SHANGHAI-31FC-PLUS-359-SOURCE-CANDIDATE.tar.gz",
+    "candidate_tar_sha256": "4412a08775750ed79d9c0ed183787007a59664867e9b8cd7a5a0de683b980c85",
+    "files": 270,
+    "base_manifest": "31fcf3ef534b8f9ca0771566b6aaa8e01cabd272409ee151e01f8b2490a5710b",
+    "delta_provenance": "359ffb05c64d538e56a26bcca4860301d4d43f9b",
+    "full_source_after_identity": "not yet a Git source commit/CI artifact; original c30f freezes it",
+    "stale_old_CUSTOMER_MANIFEST_inside_after_tar": false,
+    "installer_or_CI_ready_claim": false,
+    "five_files_changed": true,
+    "other265_files_unchanged": true
+  },
+  "after_hash_map_ref": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-b-contract-consume-20261203-1606/exact-baseline-20261205-1057/CANDIDATE-AFTER-FILE-HASHES.json",
+  "next_action": "original c30f freeze complete source commit and true tree from these actual bytes, run original builder and same-commit CI; publish immutable source/artifact identity for original maintenance intake",
+  "not_required_anymore": [
+    "Shanghai collect",
+    "31fc manifest re-confirmation",
+    "five preimages export",
+    "old775 reconstruction"
+  ],
+  "reuse_prior_tests_no_rerun": true,
+  "preserve_original_builder_manifest_and_boot_logic": true,
+  "do_not_label359_or31fc_as_new_after_whole_source_identity": true,
+  "source_repo_WIP_modified_by_aa281": false,
+  "original0742_UNKNOWN_not_replayed": true,
+  "actual_installation_or_mail_sent": false,
+  "delivery_receiver_ack_not_claimed": true
+}
