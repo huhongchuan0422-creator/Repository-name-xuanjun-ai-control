@@ -1,0 +1,27 @@
+{
+  "development_target": "agent:developer:subagent:c30f07e1-8640-462b-8b5f-d2d2e666e654",
+  "via_original_main": "agent:main:feishu:default:direct:ou_351e94c84d74fd47cf3a7cbbbfdd4c46",
+  "task": "same original Shanghai customer first installation, not a new CRM",
+  "received_compatible_delta": "359ffb05/b8512f known frozen five-file package, do not redo it",
+  "needed_source": "target31fc CUSTOMER_MANIFEST body plus original full bundle or only referenced files/installer/deploy modules differing from held572a old bundle; nonsecret frozen export by original source holder, no denied-root retry",
+  "maintenance_deliverable": "same-version executable first-install entry covering original ACCOUNT/RUNTIME/protected config reference/unit/assets/Unix socket/route/load/restore stages, not just five-file patch",
+  "reuse_original_code_paths": [
+    "PROBE",
+    "ACCOUNT",
+    "RUNTIME",
+    "POLICY_RESTORE",
+    "CHANNEL_REBIND",
+    "CUSTOMER_APPLY"
+  ],
+  "requirements": [
+    "consume existing authorized caller/scope and protected refs; no new Owner forms or author-exclusive locks",
+    "must reconcile same07:42 attempt using original ledger before any write, retain unknown effects",
+    "no old bundle whole-tree overwrite or silent assumption other files match31fc",
+    "venv from declared existing hashes/cache, non-root service identity from original installation contract",
+    "derive unit/boot/RuntimeDirectory/socket/assets from same frozen base; check/apply five-file delta only in staged copy",
+    "config/secret bodies remain original protected intake; maintenance generates config internally, Owner does not write JSON",
+    "backup and rollback actual affected installation-owned files/config; no password/session reversal or mail replay"
+  ],
+  "not_delivered_as_executable_yet": true,
+  "do_not_claim_old_reference_as_new_install_package": true
+}

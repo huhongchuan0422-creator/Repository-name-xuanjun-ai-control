@@ -1,0 +1,7 @@
+# 上海CRM完整首装交付缺口——源码已核，不让现场猜
+09:37:51首步。已持完整旧原包572a（264件逐SHA核符），原路径见BUNDLE-AND-INSTALLER-FACTS.json；实际manifest=f5ca9ae9，不是上海31fc。core旧包cfd3不同于上海d51，其他4件before吻合，不能因5件delta已兼容就称完整旧包等于上海全bundle。support775有可复用真实安装源码，但缺manifest/boot/deploy，亦非完整包。
+原release真实入口与六阶段已核：ACCOUNT创建固定非root服务身份；RUNTIME按固定轮子/解释器闭包建隔离venv；POLICY/CHANNEL阶段绑定原保护配置；CUSTOMER_APPLY写code/unit/route，daemon-reload、服务start、Unix socket及加载核验。现成boot检查manifest后调用ops，service使用LoadCredential runtime与RuntimeDirectory，不能拿boot serve假装会准备venv/账号/unit。
+本轮未编伪一键安装命令、未产生新审批/作者锁、未执行workflow-apply/重投b3/读拒绝Shanghai根/访问秘密/安装包。旧CLI的--approval为原代码存在的许可绑定，只能内部复用现有授权；不能变成让Owner再申请批准或维护伪造参数。若原入口不能消费现岗位授权，应原c30f修最小入口适配，维护不删业务身份校验。
+精确真实缺件不是已齐的5件前像：是31fc完整manifest正文及其列出的完整同版源/boot/deploy/runtime安装闭包（或原有权持方冻结包）。旧572a旧版不能无证填上该缺口。Owner原Shanghai准确路径仍为该原bundle保管路径；本席该根errno13不重试，交原main源持方冻结非秘密交件，不索密码/AccessKey/新SSH/ACL。
+原c30f所需内部任务见ORIGINAL-C30F-FIRST-INSTALL-DELIVERY-REQUEST.json：复用已有359五件delta，产出同版完整可运行首装入口/实际参数、恢复步骤；原aa281负责保护配置与部署依赖绑定、环境缺项最小补齐，不让Owner/现场人解释runtime或猜安装。当前只有旧参考安装程序，**没有可对目标31fc声称验证完成的新完整首装交付**，须如实报该具体缺口而非把patch步骤改名。
+邮件已Owner验收不重发；CRM现场未装/未验。事实包与指向已持源码可直接供main转原c30f，不无限重复状态排查。

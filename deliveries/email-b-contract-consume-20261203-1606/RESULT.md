@@ -253,3 +253,12 @@ Owner明确上海5f57为首次安装及manifest SHA31fcf3ef534b8f9ca0771566b6aaa
 
 ## 09:26简化续办实际状态
 09:26:23先核现有回执未见07:42原执行结果；09:27:22沿原上海connector SSH0只查正式服务管理状态和socket，unit未注册/inactive/PID0，socket无（errno2）。未重读23:38被拒源根，未新发首装或邮件，不能以当前服务未运行消除b3原操作UNKNOWN。对外白话结论为CRM尚未运行，安装包已备；原普通连接先前读取安装目录被拒仍不可绕，唯一需上海原Workbench有权操作者沿其现有入口代执行已给首装清单并回结果，不新表单/审批/用户解释runtime/密码。内部配置/依赖准备仍归本维护，不能把缺调用能力变成Owner数据填表。邮件已验、CRM各正式业务流程仍未验。
+
+## 09:37首装缺口内部核实
+# 上海CRM完整首装交付缺口——源码已核，不让现场猜
+09:37:51首步。已持完整旧原包572a（264件逐SHA核符），原路径见BUNDLE-AND-INSTALLER-FACTS.json；实际manifest=f5ca9ae9，不是上海31fc。core旧包cfd3不同于上海d51，其他4件before吻合，不能因5件delta已兼容就称完整旧包等于上海全bundle。support775有可复用真实安装源码，但缺manifest/boot/deploy，亦非完整包。
+原release真实入口与六阶段已核：ACCOUNT创建固定非root服务身份；RUNTIME按固定轮子/解释器闭包建隔离venv；POLICY/CHANNEL阶段绑定原保护配置；CUSTOMER_APPLY写code/unit/route，daemon-reload、服务start、Unix socket及加载核验。现成boot检查manifest后调用ops，service使用LoadCredential runtime与RuntimeDirectory，不能拿boot serve假装会准备venv/账号/unit。
+本轮未编伪一键安装命令、未产生新审批/作者锁、未执行workflow-apply/重投b3/读拒绝Shanghai根/访问秘密/安装包。旧CLI的--approval为原代码存在的许可绑定，只能内部复用现有授权；不能变成让Owner再申请批准或维护伪造参数。若原入口不能消费现岗位授权，应原c30f修最小入口适配，维护不删业务身份校验。
+精确真实缺件不是已齐的5件前像：是31fc完整manifest正文及其列出的完整同版源/boot/deploy/runtime安装闭包（或原有权持方冻结包）。旧572a旧版不能无证填上该缺口。Owner原Shanghai准确路径仍为该原bundle保管路径；本席该根errno13不重试，交原main源持方冻结非秘密交件，不索密码/AccessKey/新SSH/ACL。
+原c30f所需内部任务见ORIGINAL-C30F-FIRST-INSTALL-DELIVERY-REQUEST.json：复用已有359五件delta，产出同版完整可运行首装入口/实际参数、恢复步骤；原aa281负责保护配置与部署依赖绑定、环境缺项最小补齐，不让Owner/现场人解释runtime或猜安装。当前只有旧参考安装程序，**没有可对目标31fc声称验证完成的新完整首装交付**，须如实报该具体缺口而非把patch步骤改名。
+邮件已Owner验收不重发；CRM现场未装/未验。事实包与指向已持源码可直接供main转原c30f，不无限重复状态排查。

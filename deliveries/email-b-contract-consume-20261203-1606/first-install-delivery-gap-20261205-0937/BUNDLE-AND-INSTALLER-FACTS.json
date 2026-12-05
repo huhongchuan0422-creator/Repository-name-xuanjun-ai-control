@@ -1,0 +1,103 @@
+{
+  "at": "2026-12-05T09:43:50.666174+08:00",
+  "first_action": "2026-12-05T09:37:51+08:00",
+  "old_complete_bundle": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-crm-install-20261128-1401/built/PR122_CUSTOMER_CENTER_REVIEW_ONLY.tar.gz",
+  "old_complete_bundle_sha256": "572a0880d3673531fe97cf8891acc293bd013d0f39ba529b0f1074b78f841b94",
+  "old_manifest_sha256": "f5ca9ae9f410af2e110edfb93ad6eeee8a4210bb26601fc233ce94b49ee8ac70",
+  "old_files_verified": 264,
+  "target_manifest_sha256": "31fcf3ef534b8f9ca0771566b6aaa8e01cabd272409ee151e01f8b2490a5710b",
+  "same_target_complete_bundle": false,
+  "known_mismatch": {
+    "path": "scripts/pr122_customer_core.py",
+    "old_bundle_sha256": "cfd3c9d634ddd41d4b59dd4a3ca374d1f1bbcec009c22878e9560d21ae9365b0",
+    "Shanghai_before_sha256": "d51ca10c42572abaf9dd5ba5c09408947aaa79012ac47afab9219c55af7aa6cf"
+  },
+  "other_four_delta_before_pins_match_old_bundle": true,
+  "existing_installer_source": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-crm-install-20261128-1401/repo/scripts/pr122_customer_release.py",
+  "source_sha256": "68e6894a73f376f14a8049655c7d70eaf79afc99e6283c79d4e0f52e2ece0ee3",
+  "support775_root": "/home/xuanjun_dev/.openclaw/workspace-developer/deliveries/tc-b-mail-wiring-20261203/launcher-runtime-consume-20261204/support775/customer-center",
+  "support775_not_full_bundle": true,
+  "support775_missing": [
+    "CUSTOMER_MANIFEST.json",
+    "boot.py",
+    "deploy/pr122-customer-center/xuanjun-customer-center.service"
+  ],
+  "actual_original_flow": [
+    "PROBE",
+    "ACCOUNT",
+    "RUNTIME",
+    "POLICY_RESTORE",
+    "CHANNEL_REBIND",
+    "CUSTOMER_APPLY"
+  ],
+  "real_entry_contract": {
+    "release_cli_actions": [
+      "plan",
+      "apply",
+      "rollback",
+      "workflow-apply",
+      "workflow-request"
+    ],
+    "workflow_request": "review-only, not installation",
+    "workflow_apply_args": [
+      "--source",
+      "--approval (existing original permit binding, not a request for new Owner approval)"
+    ],
+    "required_internal_protected_inputs": [
+      "WHOLE_WORKFLOW_PLAN.json",
+      "WHOLE_WORKFLOW_INPUTS.json",
+      "config.json",
+      "runtime.json",
+      "original applicable acceptance/trust records"
+    ],
+    "boot": "checks package manifest then invokes original ops.main; service arg serve",
+    "unit": "existing deploy template LoadCredential=runtime.json; original xuanjun-customer account; fixed venv/boot; RuntimeDirectory supplies customer-api for Unix listener",
+    "runtime": "existing pinned wheel checks and protected_rebuild, no global Python/glibc upgrade",
+    "identity_guard": "original release requires target host/root and fixed caller constraints; not a newly invented action_ref registry; maintenance does not delete checks or falsify SUDO_UID"
+  },
+  "original_operations_sources": {
+    "scripts/pr122_customer_release.py": {
+      "path": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-crm-install-20261128-1401/repo/scripts/pr122_customer_release.py",
+      "sha256": "68e6894a73f376f14a8049655c7d70eaf79afc99e6283c79d4e0f52e2ece0ee3"
+    },
+    "scripts/pr122_customer_workflow.py": {
+      "path": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-crm-install-20261128-1401/repo/scripts/pr122_customer_workflow.py",
+      "sha256": "c97742c8bca220c3259e63cd132bf63e6878c78c029f5248faeae818a6bf711a"
+    },
+    "scripts/pr122_customer_workflow_operations.py": {
+      "path": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-crm-install-20261128-1401/repo/scripts/pr122_customer_workflow_operations.py",
+      "sha256": "ea15af6cc963286da42100b1a0210a72c19c486014ee7563fd8a2b2fb15ec9ab"
+    },
+    "scripts/pr122_customer_preparation.py": {
+      "path": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-crm-install-20261128-1401/repo/scripts/pr122_customer_preparation.py",
+      "sha256": "8aba2008252007cabdfda41cfedcf516f315bb80e0ddecb812030e943a928e0a"
+    },
+    "scripts/pr122_customer_runtime.py": {
+      "path": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-crm-install-20261128-1401/repo/scripts/pr122_customer_runtime.py",
+      "sha256": "70c811656ab62953c30285e24be2f6a13247899684141e9ecf3b7aba3a6c0df0"
+    },
+    "scripts/pr122_customer_runtime_stage.py": {
+      "path": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-crm-install-20261128-1401/repo/scripts/pr122_customer_runtime_stage.py",
+      "sha256": "9cb2153318c31387941f886f3eefd4f5460995cb12b591ff23d2553a0b9f7870"
+    },
+    "scripts/pr122_account_admission/approved_account_prepare.py": {
+      "path": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-crm-install-20261128-1401/repo/scripts/pr122_account_admission/approved_account_prepare.py",
+      "sha256": "0baaf83bcb171168d0e44431fe27f595f059cbc92a25740dbbf6b048287d932c"
+    },
+    "scripts/pr122_customer_workflow_apply.py": {
+      "path": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-crm-install-20261128-1401/repo/scripts/pr122_customer_workflow_apply.py",
+      "sha256": "634800bc24f78104f84a0308170da11526664b2641fba9976801c930142b75db"
+    },
+    "scripts/pr122_customer_workflow_request.py": {
+      "path": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-crm-install-20261128-1401/repo/scripts/pr122_customer_workflow_request.py",
+      "sha256": "e087b7720c2c9178cb5609d005513a9a6ed095a512d283f77d345f64987f906c"
+    },
+    "deploy/pr122-customer-center/xuanjun-customer-center.service": {
+      "path": "/home/xuanjun_dev/.openclaw/workspace-repair-installer/deliveries/email-crm-install-20261128-1401/repo/deploy/pr122-customer-center/xuanjun-customer-center.service",
+      "sha256": "21acca8fa69ae1eb60f6bfe340212929a54ae5e804ef2818f2ce74c1eb2fb18e"
+    }
+  },
+  "current_shanghai_source_not_reopened": true,
+  "old0742_installation_not_replayed": true,
+  "new_first_install_executable_verified": false
+}
