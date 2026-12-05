@@ -247,3 +247,6 @@ Owner明确上海5f57为首次安装及manifest SHA31fcf3ef534b8f9ca0771566b6aaa
 08:22:54本地tar仅列成员/读manifest，未重算包SHA/重包/安装。5实际代码member及manifest/patch逐项列入RUN-RECONCILIATION-0822.json。会话full/short runid检索及原会话history只取到转述/后续问项，不含07:42原tool call/response。只读原生subagents wait(snapshot timeout0)返回reason=unavailable，runs/completed均空，该id在本视图unavailable；不是该run未发送/没执行/只投递超时的证据，也不把一个UUID直接认成安装operation。
 已发/未发/执行分列：07:42是否实际投递=UNKNOWN；是否仅sessions_send超时=未证；对应上海受控请求文件/号及安装operation=未取得；同操作外效/去重receipt=UNKNOWN。本轮明确未发新安装或重投，未换幂等键、未用包hash冒业务去重。Owner07:59现场unit未加载/socket无/runtime未就绪/仅11-30旧请求是有限现场快照，不绑定b3原操作所以不据其证明无副作用。未以本机无进程清现场UNKNOWN，未重读errno13或提权。
 精确下一对账来源是原main发送侧的07:42 b3原始tool响应/发送状态及既有Workbench同request→operation→事务receipt映射；只读回原结果，不重发本工单。当前未有准确request file/id可回，明确尚不可判，邮件已Owner验收不重发。
+
+## Owner08:29同机局部快照并入原b3对账
+来源om_x100b7e01e20f88a4b0f6a6929fef88a：07:35–08:28 CRM unit not-found/inactive，该unit日志0，旧首装根无新文件，现场未重投。仅按Owner来源采信未本人复查；只证所查落地点未见执行痕迹，不证明07:42 b3未投递/未执行或全局无外效。父官方检索目前亦仅转述、原工具回执未找到，不能把“未找到”作“未发”。已原位并入RUN-RECONCILIATION-0822.json，same-request事务/请求operation去重映射仍UNKNOWN；未新查unit/log/拒读根/包，不重投不改幂等键。后续只消费现有合法请求事务映射回执。

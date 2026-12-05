@@ -63,5 +63,24 @@
   "manifest_target_sha256": "31fcf3ef534b8f9ca0771566b6aaa8e01cabd272409ee151e01f8b2490a5710b",
   "manifest_installed_claim": false,
   "non_runtime_members": "LOAD-ROLLBACK.md, compat-result.log, tests/*; do not install as runtime payload",
-  "next_precise_readonly_reconciliation": "original main sender: fetch original07:42 b3 tool response/status and its request-file/request-id/Shanghai transaction receipt mapping in existing Workbench, without resending or new idempotency key"
+  "next_precise_readonly_reconciliation": "Only an existing same-request transaction mapping/receipt under authorized read surface; no repeat unit/log/root queries or source errno13 access; no new install request",
+  "owner0829_attributed_snapshot": {
+    "source": "om_x100b7e01e20f88a4b0f6a6929fef88a",
+    "source_type": "Owner Shanghai same-host readback, not personally re-queried",
+    "window": "2026-12-05 07:35\u201308:28 Asia/Shanghai",
+    "observations": {
+      "CRM_unit": "not-found/inactive",
+      "that_unit_log_entries": 0,
+      "old_first_install_root_new_files_in_window": 0,
+      "onsite_replay": "not performed per Owner"
+    },
+    "scope_limit": "only observed named unit/log/old root; not all possible operation targets or global effects",
+    "does_not_prove_original_b3_not_sent_or_not_executed": true
+  },
+  "original_sender_search_update": {
+    "source": "parent official search as relayed by Owner08:29",
+    "result": "forwarded mentions only; original tool receipt not found",
+    "not_proof_of_non_delivery": true
+  },
+  "updated_at": "2026-12-05T08:30:00.299690+08:00"
 }
