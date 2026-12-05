@@ -1,0 +1,54 @@
+{
+  "built_at": "2026-12-05T01:00:54.269836+00:00",
+  "operation_ref": "FI-TC-COMPONENT-ASSEMBLY-20261205-0842",
+  "before_archive_sha256": "9c1785c0ad18d86d55ddeffd8f5d04cbd8d7e979ca44cf716eea2b2da628ca30",
+  "base_release": "/opt/xuanjun-task-center-test/releases/1796410836-tc-role-oauth-65e3c53",
+  "base_source_commit": "65e3c53d2135b18f1521fae09581eb7ecb1c2deb",
+  "component_source_commit": "1ff495a033121c03f5c73b7bbc2bdf537a2b18bc",
+  "recovery_source_commit": "6770a98e6c85f83dc19640e3c712349b3e48c890",
+  "files": [
+    {
+      "path": "scripts/task_supervisor.py",
+      "before_sha256": "4d441fa91138ff46b5ad971365e7e53457b812c1e02c0ab2711967f9ab797421",
+      "after_sha256": "67633399521dc1b2074f1cd08653e59c2f0f06b997d91ad59da1d0d626341985",
+      "size": 181012,
+      "direction": "MOD"
+    },
+    {
+      "path": "scripts/task_supervisor_runtime.py",
+      "before_sha256": "ad4805b3a5482e71ef6288107d1cc68dd11ad725cb286eadfac7c8406000bf09",
+      "after_sha256": "bda07b0b662d5d59b91a874b50506f667557a922062bbb295d967336f8445d24",
+      "size": 17629,
+      "direction": "MOD"
+    },
+    {
+      "path": "scripts/fault_intake.py",
+      "before_sha256": null,
+      "after_sha256": "5cceb648f30fafd7b6efee01c7c3fcf8ff8ef0ff20cbdc917126e895dbf97798",
+      "size": 50120,
+      "direction": "ADD"
+    }
+  ],
+  "unchanged_app_sha256": "6635bf221a909232dcc60921098ca785502c668929248b68c1a8ccc16fb02ed5",
+  "renew_development_authority_preserved_sha256": "0364d39c8f69a58601fee9214613e0fc5502131f97d1853f261a0a03fe25493a",
+  "supervisor_changed_methods": [
+    "Supervisor.due_outbox",
+    "Supervisor.outbox_result"
+  ],
+  "supervisor_all_other_bytes_unchanged": true,
+  "runtime_changed_functions": [
+    "tick",
+    "CorrectionObserver.tick"
+  ],
+  "runtime_added_functions": [
+    "CorrectionObserver.fault_intake_recovery"
+  ],
+  "ast_compile": "PASSED",
+  "git_apply_check_exit": 0,
+  "git_apply_exact_result": true,
+  "app_unchanged": true,
+  "patch_sha256": "bfbc031885b3c302637f079c323e77c2afeac83e6c96931960a0e16b79ee47e3",
+  "tests_or_fixtures_rerun": false,
+  "live_mutation": false,
+  "joint_acceptance": "FOLLOW_ORIGINAL_TC_TASK_NOT_SEPARATE_FI_RETEST"
+}
