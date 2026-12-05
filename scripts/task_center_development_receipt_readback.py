@@ -16,7 +16,7 @@ def _need(value,code):
 
 def _project(db,task_id,attempt_id,plan):
     _need(isinstance(plan,str) and re.fullmatch('[0-9a-f]{64}',plan),'APPROVED_PLAN_NOT_BOUND')
-    candidate_row=db.execute("SELECT event_id,kind,evidence_ref,payload_json FROM events WHERE task_id=? AND attempt_id=? AND kind='DEVELOPMENT_CANDIDATE' ORDER BY created_at DESC,event_id DESC LIMIT 1",(task_id,attempt_id)).fetchone()
+    candidate_row=db.execute("SELECT event_id,kind,evidence_ref,payload_json FROM events WHERE task_id=? AND attempt_id=? AND kind='DEVELOPMENT_CANDIDATE' ORDER BY observed_at DESC,event_id DESC LIMIT 1",(task_id,attempt_id)).fetchone()
     _need(candidate_row is not None,'CANONICAL_CANDIDATE_NOT_AVAILABLE')
     candidate=json.loads(candidate_row['payload_json']);cid=digest(candidate)
     _need(isinstance(candidate,dict) and candidate_row['evidence_ref']==cid

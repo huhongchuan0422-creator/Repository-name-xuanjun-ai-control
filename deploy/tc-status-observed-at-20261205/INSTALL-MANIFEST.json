@@ -1,0 +1,17 @@
+{
+  "source_base": "28d66b20523fd2e2b0f95327f5ce8e2feb525514",
+  "branch": "candidate/tc-producer-ledger-merge-20261117",
+  "files": [
+    {
+      "path": "scripts/task_center_development_receipt_readback.py",
+      "before_sha256": "b57cc0957d6916afb6399c40eac4e6a7870ca15c962b03ba3bd4c319a8771ed5",
+      "after_sha256": "4a7b8d2f3e4aa50919f8099224fd2476681504ce1bfb4dd4c5598ad9e2f52110",
+      "bytes": 5178
+    }
+  ],
+  "runtime_change": "created_at -> observed_at only; event_id DESC LIMIT 1 preserved",
+  "new_tests": 1,
+  "old8_6_10_rerun": false,
+  "auth_scope_rpc_unchanged": true,
+  "installed": false
+}

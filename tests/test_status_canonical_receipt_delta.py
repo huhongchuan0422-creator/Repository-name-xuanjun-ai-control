@@ -8,16 +8,17 @@ sys.path[:0]=[str(C/'scripts'),str(R/'scripts'),str(R/'producer-test-assets/deps
 def load(name,path):
     s=importlib.util.spec_from_file_location(name,path);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
 app=load('status_diag_app',C/'scripts/task_center_app.py');dev=load('status_actual_dev',C/'scripts/task_center_mcp_development.py')
-import task_center_development_receipt_readback as rb
+rb_spec=importlib.util.spec_from_file_location('task_center_development_receipt_readback',R/'scripts/task_center_development_receipt_readback.py')
+rb=importlib.util.module_from_spec(rb_spec);sys.modules['task_center_development_receipt_readback']=rb;rb_spec.loader.exec_module(rb)
 from native_development_executor import NativeDevelopmentExecutor,digest,_execution_request,execution_event
 from native_sandbox_runner import BubblewrapNativeRunner
-from task_supervisor import canonical
+from task_supervisor import canonical,Supervisor
 SECRET='SYNTHETIC_NEVER_EXPORT_314159'
 class StatusReceiptDelta(unittest.TestCase):
     def setUp(self):
         self.db=sqlite3.connect(':memory:');self.db.row_factory=sqlite3.Row;self.addCleanup(self.db.close)
-        self.db.executescript("""CREATE TABLE events(task_id TEXT,attempt_id TEXT,event_id TEXT,kind TEXT,created_at REAL,evidence_ref TEXT,payload_json TEXT);
-          CREATE TABLE role_templates(tenant_id TEXT,role_id TEXT,version TEXT,phase TEXT,review_kind TEXT,enabled INT,writer_allowed INT);
+        self.db.execute(next(sql for sql in Supervisor._v3_schema_statements() if sql.startswith('CREATE TABLE IF NOT EXISTS events(')))
+        self.db.executescript("""CREATE TABLE role_templates(tenant_id TEXT,role_id TEXT,version TEXT,phase TEXT,review_kind TEXT,enabled INT,writer_allowed INT);
           CREATE TABLE model_assignments(tenant_id TEXT,task_id TEXT,attempt_id TEXT,role_id TEXT,principal_id TEXT,role_version TEXT,state TEXT);""")
         self.plan='a'*64;self.contract={'developer':{'issuer':'fixture','subject':'developer'},'trusted_reviewers':[{'issuer':'fixture','subject':'qa','role':'QA'},{'issuer':'fixture','subject':'security','role':'SECURITY'}]}
         self.task=dict(task_id='task-a',attempt_id='attempt-a',spec_sha256='b'*64,checkpoint_sha256='c'*64,state='RUNNING',authority_state='VALID')
@@ -50,7 +51,7 @@ class StatusReceiptDelta(unittest.TestCase):
         self.handler=app.build_handler('/NEVER_OPEN_DB',b'not-a-real-key','tenant-a','fixture',model_master_key=b'synthetic',external_origin='https://status.example.invalid',mcp_auth_store=self.auth,mcp_development_host=self.host)
         self.db.commit();self.db.execute('PRAGMA query_only=ON');self.trace=[];self.db.set_trace_callback(self.trace.append)
     def event(self,eid,kind,value):
-        self.db.execute('INSERT INTO events VALUES(?,?,?,?,?,?,?)',('task-a','attempt-a',eid,kind,1,digest(value),canonical(value)))
+        self.db.execute('INSERT INTO events VALUES(?,?,?,?,?,?,?,?)',('task-a','attempt-a',eid,kind,1,'SYNTHETIC_EXISTING_EVIDENCE',digest(value),canonical(value)))
     def change(self,eid,modify):
         self.db.execute('PRAGMA query_only=OFF');row=self.db.execute('SELECT payload_json FROM events WHERE event_id=?',(eid,)).fetchone();value=json.loads(row[0]);modify(value)
         self.db.execute('UPDATE events SET payload_json=?,evidence_ref=? WHERE event_id=?',(canonical(value),digest(value),eid));self.db.commit();self.db.execute('PRAGMA query_only=ON');self.trace.clear()
