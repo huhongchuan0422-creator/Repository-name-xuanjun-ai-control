@@ -1,0 +1,37 @@
+# 原开发岗位本人受控签名补接（未安装）
+
+授权：Owner om_x100b7e0f77a8e068cef675d88f2085d，经main 2026-12-05 14:49续办消息确认。原task tc-real-development-20261123-4d99c26f2b07 / attempt-cc32943dd2a0200d825c19e3b90fd4e1，原c30f writer、branch candidate/tc-producer-ledger-merge-20261117，base2985b4454bd6da26bfc4acaf0f5635d879a300f3，开工tracked clean。保留原QA3ec/SECURITYe611/ACCEPTOReaff；本次不派新岗、不换身份、不替本人决定。最新三岗10/10及原8+6+1+3全部复用。
+
+## 实际链路与新增最小合同
+原/mcp OAuth认证→原dispatch_rpc→原DevelopmentHost.rpc本人binding/tenant/project/actions/task:submit→原task/attempt/合同/当前ASSIGNED角色校验→新增task_development_sign_review→BEGIN IMMEDIATE内再次检查→原candidate及执行receipt校验→原受控候选files并核与candidate hashes完全相同→原review_bundle计算摘要→与本人提交bundle摘要比较→原trusted_reviewers本人身份+review_kind选择唯一key_id→原review_keys_provider只取该key→HMAC原五字段封包→原authenticated立即验签→原model_audit记本人决策/record_id→事务提交→返回本人封包。
+QA、SECURITY各自调用一次；将两人返回的原封包交既有task_development_review原reviews数组→原双独立key/身份/bundle验签→原DEVELOPMENT_REVIEWED写入→原ACCEPTOR finalize。签名不自动review、不finalize、不授发布。没有新网络服务、存储表、密钥系统、通用payload签名接口或新OAuth scope。
+
+新增工具：task_development_sign_review，原/mcp tools/call，精确且仅以下5参数：
+- task_id：原task
+- attempt_id：当前原attempt
+- candidate_event_id：status event_refs原candidate事件ID
+- bundle_sha256：status event_refs.review_bundle_sha256，64小写hex；必须是本人刚核同候选摘要
+- decision：仅PASS，表示本人明确通过；原合同只接纳PASS，未通过者不要调用此工具，不把拒绝决定转换成PASS。
+返回state=SELF_REVIEW_SIGNED，task_id/attempt_id/candidate_event_id、review={schema,key_id,record_id,payload,signature}，canonical_review_written=false/release_approved=false。payload身份/role来自服务端原绑定，不接受caller指定issuer/subject/role/key_id、任意payload或原始bytes。记录格式完全不变：reviewer/role/bundle_sha256/decision，record_id=SHA256(canonical(payload))，signature=原HMAC。沿原合同封包不额外塞task/attempt字段；task/attempt/candidate在服务授权、bundle合同/文件、响应及审计中绑定，原消费链再次按原事件校验。不要把签名输出当生产发布授权。
+重复本人同bundle同决定的签名结果确定一致，不再次执行测试或改candidate；每次成功签署按原审计机制留本次调用。两签名必须来自原两人本人；开发/main不能代他们调用。
+
+## 部署范围及配置合并（原82b/官方配置链）
+两运行文件：scripts/task_center_mcp_development.py取本目录scripts同名件（基于2985已冻overlay，不是较旧repo root件）；scripts/task_center_mcp_dispatch_host.py取本目录scripts同名件（原HTTP WRITE_TOOLS只增加新窄工具，保留全部旧项）。app、entry_review_gate、Supervisor、DB schema、status投影、执行器均不改。
+原82b核二件实际before SHA/唯一writer/current，保留原恢复点后沿既有维护入口安装并回实际加载SHA；不以本commit等于现场已装。原development-config-file仅在原QA/SECURITY两条bindings.actions合并追加task_development_sign_review，其他字段及角色不变；EXECUTOR/ACCEPTOR不得添加。源码constructor不允许非REVIEWER绑定该动作。官方QA窄工具allowlist单独合并追加同名工具，按Owner已告知影响该Agent全会话；SECURITY若既有allowlist确缺则也只补同名工具，不能放开exec/admin或任意签名。
+沿原task:submit，无新scope；原token已授权task:submit则不重复OAuth。tool隐藏不等运行授权，原assignments仍须当前有效。
+秘密引用保持现有mcp-development-config-file.review_keyring_file；load_host原read_owned_secret_file链按trusted_reviewers.key_id读取。开发未读取任何真实配置/钥匙，也不生成/内置新钥匙。本次provider只是消费原保护存储，无新增存储权限。原82b/合法保管入口核引用与加载可用性；已有登记原样复用，确缺的登记按本次授权和原保管流程补，不能让三岗直接读keyring或chmod换身份。缺字段/provider/key分别保留原HOLD_TRUSTED_REVIEW_KEYS_UNAVAILABLE、EXISTING_REVIEW_KEYS_REQUIRED、TRUSTED_AUTHORITY_KEY_UNAVAILABLE；保护读EACCES原异常沿原服务诊断保留，不将含路径正文/钥匙送模型。本席无真实EACCES可声称。
+
+## 定向证据与边界
+仅新增tests/test_self_review_signing_delta.py的8项；旧fixture只setUp，不运行旧测试。合成SQLite、身份、keys、内存HTTP，无真实网络/OAuth/签名/业务执行。真实新dispatch+DevelopmentHost、原HMAC算法/authenticated/review_bundle/complete_reviewed_candidate消费链及ModelControl._audit，原require_execution对合成已有回执作校验，不运行10项。canonical record_development_review在闭环测试注入接收器验证调用参数，不声称本次覆盖原持久化写入或真实QA/SECURITY已签审。
+覆盖本人两签署→原验签/双签消费；开发/ACCEPTOR/未绑定/跨tenant/错task/attempt/candidate/bundle、caller冒填身份/key/payload、非PASS、缺scope拒绝；初检后已提交撤岗在事务复核拒绝；候选变化拒绝；保护ref合成拒读/短key/审计失败事务回滚且不返回签名；重复确定性及篡改拒绝；真实内存HTTP走WRITE_TOOLS绑定write-admission并只回本人封包、工具只对已登记两reviewer可见。源测试日志保留首次fixture只读错误及最终结果，未将测试钥匙当真实登记。
+
+## PREFAIL-20261202-v1.2 §9.13映射
+已实读正式全文/workspace/project-task-center-blackbox/docs/development/DEVELOPMENT_V27_ECOLOGY_V11_20261014.md §9.13.6（当前repo同名旧快照无该节，不误用）。未核到原TC项目固定点位登记代号，故不凭猜测分配五段编号；原项目固定编号/旧号映射由原登记维护岗位补证，本节记录同版源码点位及原固定错误码，不另建任务台账。
+- OAuth/binding/assignment拒绝：本目录scripts/task_center_mcp_development.py DevelopmentHost.rpc/check；原DEVELOPMENT_HOST_ACTION_REQUIRED/DEVELOPMENT_OAUTH_SCOPE_REQUIRED/CURRENT_DEVELOPMENT_ROLE_REQUIRED/CANONICAL_DEVELOPMENT_IDENTITY_REQUIRED，开发定位代码；实际bindings/token配置归安装维护。
+- sign-decision：同文件task_development_sign_review分支；EXACT_SELF_REVIEW_DECISION_REQUIRED、CURRENT_PINNED_DEVELOPMENT_SCOPE_REQUIRED、EXACT_SELF_REVIEW_FILES_REQUIRED、EXACT_SELF_REVIEW_BUNDLE_REQUIRED，开发责任；同版candidate事件/摘要和原审计ref关联，不能记录请求正文或files内容。
+- custody：同文件load_host.keys及原secure_file_input；原缺key/保护读错误，配置/权限/实际key登记由安装维护和合法保管岗位处理，开发不绕权。统一审计保留本人决定、task/attempt/candidate/bundle/record_id，不记录key/signature/环境。
+- audit/commit：原model_orchestration.py ModelControl._audit及原model_audit；审计写/事务失败不给成功封包；部署/DB故障归安装维护，代码故障归开发。版本映射以INSTALL-MANIFEST base和包DELIVERY-MANIFEST source_result为准。
+
+## 回退与未知外效
+原82b仅恢复二件实际前像，撤新actions/官方allowlist仅本次追加项，保留全部旧配置。代码回退不删除model_audit/已产出签名/DEVELOPMENT_REVIEWED/任何数据或会话；如已有签署/审核，按同task/attempt/candidate/bundle/record_id对账，不能自动重投或改成未签。签名响应未知时本人同bundle重取为确定性同record_id，但已有review写入仍须先查status对账。无DB恢复/钥匙轮换/新端口/unit改动授权，不作这些操作。
+本次交付只是生产能力源码及合成验证，不等于安装、真实保护keyring可读或本人签署完成。原82b回加载与配置非秘密状态后，原QA/SECURITY本人复核既有同候选证据并决定，ACCEPTOR沿原终验。

@@ -1,0 +1,88 @@
+--- a/scripts/task_center_mcp_development.py
++++ b/scripts/task_center_mcp_development.py
+@@ -15,11 +15,13 @@
+ from development_entry_intake import _controlled_candidate_files, validate_event
+ 
+ ACTIONS={'task_development_apply':'EXECUTOR','task_development_review':'REVIEWER',
+-         'task_development_finalize':'ACCEPTOR','task_development_status':None}
++         'task_development_finalize':'ACCEPTOR','task_development_status':None,
++         'task_development_sign_review':'REVIEWER'}
+ EXTRA={'task_development_apply':('request_id',),
+        'task_development_review':('candidate_event_id','reviewed_event_id','reviews'),
+        'task_development_finalize':('reviewed_event_id','completion_event_id'),
+-       'task_development_status':()}
++       'task_development_status':(),
++       'task_development_sign_review':('candidate_event_id','bundle_sha256','decision')}
+ 
+ def _signed_review_schema():
+     atom={'type':'string','minLength':1,'maxLength':160,'pattern':r'^[A-Za-z0-9_.:/-]+$'}
+@@ -39,6 +41,9 @@
+     out=[]
+     for name,extra in EXTRA.items():
+         p={k:{'type':'string','minLength':1,'maxLength':200} for k in ('task_id','attempt_id')+extra}
++        if name=='task_development_sign_review':
++            p['bundle_sha256']={'type':'string','pattern':'^[0-9a-f]{64}$'}
++            p['decision']={'type':'string','enum':['PASS']}
+         if 'reviews' in p:p['reviews']={'type':'array','maxItems':2,'items':_signed_review_schema()}
+         if name=='task_development_review':
+             p['candidate_event_id']['description']='Existing candidate event ID returned by bound task status.'
+@@ -273,6 +278,48 @@
+                 try:result=LocalDevelopmentExecutor(c,fence,profile,admission_check=lambda:check(True),execution_provider=self.execution_provider).apply_proposal(
+                     a['task_id'],a['attempt_id'],a['request_id'],context['ticket'],context['caller'])
+                 finally:fence.close()
++            elif name=='task_development_sign_review':
++                # Own authenticated decision, serialized with current role/candidate.
++                # No caller-supplied identity, key ID, payload or bytes accepted.
++                if a['decision']!='PASS' or re.fullmatch('[0-9a-f]{64}',a['bundle_sha256']) is None:
++                    raise ValueError('EXACT_SELF_REVIEW_DECISION_REQUIRED')
++                if self.review_keys_provider is None:raise ValueError('HOLD_TRUSTED_REVIEW_KEYS_UNAVAILABLE')
++                if s.db.in_transaction:raise ValueError('SELF_REVIEW_TRANSACTION_REQUIRED')
++                s.db.execute('BEGIN IMMEDIATE')
++                with s.db:
++                    task,contract=check(True)
++                    candidate=s.development_candidate(a['task_id'],a['candidate_event_id'])
++                    if (candidate.get('task_id')!=a['task_id'] or candidate.get('attempt_id')!=a['attempt_id']
++                        or candidate.get('contract_sha256')!=b['contract_sha256']):
++                        raise ValueError('CURRENT_PINNED_DEVELOPMENT_SCOPE_REQUIRED')
++                    s._require_development_execution_ready(candidate,plan)
++                    files=_controlled_candidate_files(s,{'task_id':a['task_id'],'target_repository':contract['target_repository'],'code_commit':candidate['code_commit']},b['candidate_root'])
++                    if {p:hashlib.sha256(raw).hexdigest() for p,raw in files.items()}!=candidate['files']:
++                        raise ValueError('EXACT_SELF_REVIEW_FILES_REQUIRED')
++                    from entry_review_gate import review_bundle,canonical as review_canonical,digest as review_digest,authenticated
++                    import hmac
++                    review_contract=dict(contract,code_commit=candidate['code_commit'])
++                    bundle=review_bundle(review_contract,files,[])['bundle_sha256']
++                    if bundle!=a['bundle_sha256']:raise ValueError('EXACT_SELF_REVIEW_BUNDLE_REQUIRED')
++                    who=b['authority_identity']
++                    policy=next((r for r in contract['trusted_reviewers'] if r['role']==b['review_kind'] and all(r[k]==who[k] for k in ('issuer','subject'))),None)
++                    if b['phase']!='REVIEWER' or who==contract['developer'] or policy is None:
++                        raise ValueError('CANONICAL_DEVELOPMENT_IDENTITY_REQUIRED')
++                    keys=self.review_keys_provider(a['task_id'],(policy['key_id'],))
++                    key=keys.get(policy['key_id']) if isinstance(keys,dict) else None
++                    if type(key) is not bytes or len(key)<32:raise ValueError('TRUSTED_AUTHORITY_KEY_UNAVAILABLE')
++                    payload={'reviewer':dict(who),'role':b['review_kind'],'bundle_sha256':bundle,'decision':a['decision']}
++                    record={'schema':1,'key_id':policy['key_id'],'record_id':review_digest(review_canonical(payload)),'payload':payload}
++                    record['signature']=hmac.new(key,review_canonical(record),hashlib.sha256).hexdigest()
++                    authenticated(record,{policy['key_id']:key})
++                    # Reuse original audit store. Never log keys or signature.
++                    c._audit(b['principal_id'],'AUTHENTICATED_SELF_DEVELOPMENT_REVIEW',a['task_id'],
++                        {'attempt_id':a['attempt_id'],'candidate_event_id':a['candidate_event_id'],
++                         'bundle_sha256':bundle,'review_kind':b['review_kind'],'decision':a['decision'],
++                         'record_id':record['record_id']},s.clock())
++                result={'state':'SELF_REVIEW_SIGNED','task_id':a['task_id'],'attempt_id':a['attempt_id'],
++                        'candidate_event_id':a['candidate_event_id'],'review':record,
++                        'canonical_review_written':False,'release_approved':False}
+             elif name=='task_development_review':
+                 candidate=s.development_candidate(a['task_id'],a['candidate_event_id'])
+                 s._require_development_execution_ready(candidate,plan)
+--- a/scripts/task_center_mcp_dispatch_host.py
++++ b/scripts/task_center_mcp_dispatch_host.py
+@@ -14,7 +14,7 @@
+                              _registered_dispatch_tools)
+ 
+ WRITE_TOOLS = frozenset(('task_claim','task_submit','task_assign_role','task_dispatch',
+-                         'task_cancel_dispatch','task_submit_candidate','task_review_candidate','task_accept_candidate','task_development_apply','task_development_review','task_development_finalize','task_prepare_result_recovery','task_review_result_recovery','task_accept_result_recovery'))
++                         'task_cancel_dispatch','task_submit_candidate','task_review_candidate','task_accept_candidate','task_development_sign_review','task_development_apply','task_development_review','task_development_finalize','task_prepare_result_recovery','task_review_result_recovery','task_accept_result_recovery'))
+ DISPATCH_TOOLS = frozenset(x['name'] for x in _registered_dispatch_tools())
+ 
+ 

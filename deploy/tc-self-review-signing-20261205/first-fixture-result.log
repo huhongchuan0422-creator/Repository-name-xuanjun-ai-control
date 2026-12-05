@@ -1,0 +1,1 @@
+First six-test run: 5 passed, 1 ERROR in test_changed_candidate_files_or_execution_no_signature. sqlite3.OperationalError: attempt to write a readonly database. Cause: reused f.change fixture sets PRAGMA query_only=ON; fixed only test by restoring query_only=OFF. Subsequent six-test run PASS; final extended eight-test run PASS. No runtime change for this fixture error.

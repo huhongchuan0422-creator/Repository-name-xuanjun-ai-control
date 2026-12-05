@@ -1,0 +1,13 @@
+test_assignment_changed_inside_transaction_prevents_signature (__main__.SelfSigningDelta.test_assignment_changed_inside_transaction_prevents_signature) ... ok
+test_changed_candidate_files_or_execution_no_signature (__main__.SelfSigningDelta.test_changed_candidate_files_or_execution_no_signature) ... ok
+test_http_handler_binds_write_auth_and_returns_only_own_signed_envelope (__main__.SelfSigningDelta.test_http_handler_binds_write_auth_and_returns_only_own_signed_envelope) ... ok
+test_missing_protected_key_or_audit_failure_never_returns_signature (__main__.SelfSigningDelta.test_missing_protected_key_or_audit_failure_never_returns_signature) ... ok
+test_only_registered_reviewers_see_tool_and_cross_tenant_rejected (__main__.SelfSigningDelta.test_only_registered_reviewers_see_tool_and_cross_tenant_rejected) ... ok
+test_repeat_own_sign_is_deterministic_and_tamper_still_rejected (__main__.SelfSigningDelta.test_repeat_own_sign_is_deterministic_and_tamper_still_rejected) ... ok
+test_two_own_signatures_original_verifier_and_consumer_closed_loop (__main__.SelfSigningDelta.test_two_own_signatures_original_verifier_and_consumer_closed_loop) ... ok
+test_wrong_identity_scope_role_and_caller_payload_cannot_sign (__main__.SelfSigningDelta.test_wrong_identity_scope_role_and_caller_payload_cannot_sign) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.031s
+
+OK

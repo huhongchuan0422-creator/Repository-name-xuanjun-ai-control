@@ -1,0 +1,25 @@
+{
+  "source_base": "2985b4454bd6da26bfc4acaf0f5635d879a300f3",
+  "branch": "candidate/tc-producer-ledger-merge-20261117",
+  "files": [
+    {
+      "path": "scripts/task_center_mcp_development.py",
+      "before_sha256": "e90bbef778a90210d5e9d7ba779e76875fa2b5e15e60d098510e0a0e21f4b7d9",
+      "after_sha256": "7515dd0a667c23ac637a582d53ecc6d00c241ae94be5d66bb9f517e7f7ff060d",
+      "bytes": 33304
+    },
+    {
+      "path": "scripts/task_center_mcp_dispatch_host.py",
+      "before_sha256": "a2d662490d1fb21c3a76f09489dc539c02f29c76790abe2129e9cd795ea90f35",
+      "after_sha256": "9d87683378090d945f6948d66af7d494391e514a034d295269bd3f2b0b33d558",
+      "bytes": 18227
+    }
+  ],
+  "new_tests": 8,
+  "patch_roundtrip": true,
+  "old8_6_1_3_10_rerun": false,
+  "real_keys_read": false,
+  "real_review_signed": false,
+  "installed": false,
+  "credential_system_created": false
+}
