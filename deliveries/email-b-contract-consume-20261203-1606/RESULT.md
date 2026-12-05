@@ -242,3 +242,8 @@ Owner明确上海5f57为首次安装及manifest SHA31fcf3ef534b8f9ca0771566b6aaa
 现在精确剩余只执行上下文：原已可用Shanghai connector是普通上下文，23:38对实际源根manifest/五件/deploy真实PermissionError13，当前无明确恢复/独立已获准首装执行回执，本轮严格不重试、不切root/runuser/身份/ACL。不能为了“推进”用普通源码副本替代需原有权维护preflight/备份的权限；也不把历史sudo成功当当前任意源根读权限。未实际尝试安装，因此没有新平台拒绝或安装号可编。
 精确给原有权持方执行件FIRST-INSTALL-ACTION-FOR-EXISTING-AUTHORITY.json：main沿原上海现场交件桥，让原本已能读该source root并给31fc/目标pins的有权维护上下文执行唯一writer+真实before核→恢复点→原deploy首次安装工作流→五路径patch-check/apply/after/原manifest重建→原runtime/Unix/service加载回读。入口锚为原connector与该root/deploy/pr122-customer-center/xuanjun-customer-center.service；本席未读真实installer命令/flags，不能编原775入口替换。缺项是**该实际有权首装caller/现成执行入口及其回执**，不是新action登记/Owner重复批准/新SSH或开发代码。
 恢复只本次五件与事务自建项，boot/ops/数据/audit/撤销状态/TC保持；邮箱发送收件已验收不重发，账号CRM未真机验不冒通过。no installation/socket/runtime/credential writes，所有实际动作仅本地候选接件/源码哈希核/证据维护；候选/动作清单本席可消费，父桥可直接转原上海现场，不要求再叙业务或取验证码/AccessKey。
+
+## 08:22原07:42 b3eaa55f只读对账（不清UNKNOWN）
+08:22:54本地tar仅列成员/读manifest，未重算包SHA/重包/安装。5实际代码member及manifest/patch逐项列入RUN-RECONCILIATION-0822.json。会话full/short runid检索及原会话history只取到转述/后续问项，不含07:42原tool call/response。只读原生subagents wait(snapshot timeout0)返回reason=unavailable，runs/completed均空，该id在本视图unavailable；不是该run未发送/没执行/只投递超时的证据，也不把一个UUID直接认成安装operation。
+已发/未发/执行分列：07:42是否实际投递=UNKNOWN；是否仅sessions_send超时=未证；对应上海受控请求文件/号及安装operation=未取得；同操作外效/去重receipt=UNKNOWN。本轮明确未发新安装或重投，未换幂等键、未用包hash冒业务去重。Owner07:59现场unit未加载/socket无/runtime未就绪/仅11-30旧请求是有限现场快照，不绑定b3原操作所以不据其证明无副作用。未以本机无进程清现场UNKNOWN，未重读errno13或提权。
+精确下一对账来源是原main发送侧的07:42 b3原始tool响应/发送状态及既有Workbench同request→operation→事务receipt映射；只读回原结果，不重发本工单。当前未有准确request file/id可回，明确尚不可判，邮件已Owner验收不重发。

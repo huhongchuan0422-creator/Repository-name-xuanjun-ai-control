@@ -1,0 +1,67 @@
+{
+  "checked_at": "2026-12-05T08:24:43.404055+08:00",
+  "first_local_member_read_at": "2026-12-05T08:22:54+08:00",
+  "run_reference": "b3eaa55f-e36f-4e61-be0c-ac239becffcd",
+  "classification": "UNKNOWN_NOT_ENOUGH_ORIGINAL_RECEIPT",
+  "original_send_side_event": "main original session, raw07:42 tool response not supplied in visible record",
+  "visible_session_search": "full/short id searches yielded forwarded mentions, not original call/receipt",
+  "native_lifecycle_snapshot": {
+    "tool": "subagents wait timeoutSeconds0",
+    "reason": "unavailable",
+    "run_reference_returned_unavailable": true,
+    "not_proof_of_not_sent_or_not_executed": true
+  },
+  "message_delivery": {
+    "reported_timeout": "user supplied lead only",
+    "only_session_delivery_timeout_proven": false,
+    "actually_sent": "UNKNOWN",
+    "not_sent_proven": false
+  },
+  "Shanghai_operation": {
+    "request_file_ref": null,
+    "request_id": null,
+    "installation_operation_id": null,
+    "same_request_accepted": "UNKNOWN",
+    "same_operation_effects": "UNKNOWN",
+    "definitive_no_effects": false
+  },
+  "deduplication": {
+    "original_reference_retained": true,
+    "request_operation_transaction_receipt_mapping_received": false,
+    "artifact_hash_not_used_as_business_idempotency_proof": true,
+    "replay_or_new_request_sent": false
+  },
+  "owner0759_snapshot_attributed": "unit not loaded/socket absent/runtime not ready; only old11/30 request observed; no per-b3 mapping so does not prove b3 no-effects",
+  "this_turn_actions": {
+    "install_or_mail_sent": false,
+    "source_errno13_reopened": false,
+    "local_process_absence_used_to_clear_UNKNOWN": false,
+    "package_rehashed_or_rebuilt": false
+  },
+  "archive_members": [
+    "INSTALL-MANIFEST.json",
+    "LOAD-ROLLBACK.md",
+    "against-shanghai.patch",
+    "compat-result.log",
+    "deploy/pr122-customer-center/ui/app.js",
+    "deploy/pr122-customer-center/ui/index.html",
+    "scripts/community_mail_delivery.py",
+    "scripts/pr122_customer_core.py",
+    "scripts/pr122_customer_http.py",
+    "tests/test_customer_password_change_delta.py",
+    "tests/test_shanghai_password_compat_delta.py"
+  ],
+  "actual_runtime_files": [
+    "scripts/pr122_customer_core.py",
+    "scripts/pr122_customer_http.py",
+    "scripts/community_mail_delivery.py",
+    "deploy/pr122-customer-center/ui/app.js",
+    "deploy/pr122-customer-center/ui/index.html"
+  ],
+  "manifest_member": "INSTALL-MANIFEST.json",
+  "patch_member": "against-shanghai.patch",
+  "manifest_target_sha256": "31fcf3ef534b8f9ca0771566b6aaa8e01cabd272409ee151e01f8b2490a5710b",
+  "manifest_installed_claim": false,
+  "non_runtime_members": "LOAD-ROLLBACK.md, compat-result.log, tests/*; do not install as runtime payload",
+  "next_precise_readonly_reconciliation": "original main sender: fetch original07:42 b3 tool response/status and its request-file/request-id/Shanghai transaction receipt mapping in existing Workbench, without resending or new idempotency key"
+}
