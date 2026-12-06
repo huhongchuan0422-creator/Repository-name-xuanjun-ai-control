@@ -1,0 +1,45 @@
+name: F-17 original V1 binding — verify only
+on:
+  push:
+    branches:
+      - dots/f17-ci-binding-review-20261206
+    paths:
+      - .github/workflows/f17-v1-binding-verify.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f17-v1-intake-review
+  cancel-in-progress: false
+jobs:
+  f17-import-no-upload:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.ref == 'refs/heads/dots/f17-ci-binding-review-20261206' && github.actor_id == '332398908'
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 5
+    env:
+      F17_RECEIPT: ${{ runner.temp }}/f17-v1-receipt-${{ github.run_id }}-${{ github.run_attempt }}.json
+    steps:
+      - name: Verify original runner before loading the AppID reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(hostname -s)" = iZvt5t8tlrm8oiZ
+          test "$(id -un)" = githubrunner
+          test "$(id -u)" -ne 0
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compare existing CI AppID and audit the untouched original 60-file ZIP
+        shell: bash
+        env:
+          WECHAT_MINIPROGRAM_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
+          F17_ORIGINAL_ARCHIVE_PATH: ${{ vars.F17_ORIGINAL_ARCHIVE_PATH }}
+        run: /usr/bin/python3 -I -B deploy/community-preview/f17/verify.py
+      - name: Preserve only sanitized F intake evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f17-v1-verify-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.F17_RECEIPT }}
+          if-no-files-found: ignore
+          retention-days: 7
