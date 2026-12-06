@@ -8,12 +8,38 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: f17-v1-intake-review
   cancel-in-progress: false
 jobs:
+  f17-source-carrier:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.ref == 'refs/heads/dots/f17-ci-binding-review-20261206' && github.actor_id == '332398908'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      carrier_sha: ${{ steps.carrier.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Make an exact control-code carrier without the F project ZIP
+        id: carrier
+        shell: bash
+        run: |
+          set -euo pipefail
+          git archive --format=zip --output="$RUNNER_TEMP/f17-control-code.zip" "$GITHUB_SHA" -- \
+            deploy/community-preview/f17/profile.json deploy/community-preview/f17/verify.py scripts/community_mini_preview.cjs
+          printf 'sha=%s\n' "$(sha256sum "$RUNNER_TEMP/f17-control-code.zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f17-control-code-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/f17-control-code.zip
+          if-no-files-found: error
+          retention-days: 1
   f17-import-no-upload:
     if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.ref == 'refs/heads/dots/f17-ci-binding-review-20261206' && github.actor_id == '332398908'
+    needs: [f17-source-carrier]
     runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
     timeout-minutes: 5
     steps:
@@ -24,16 +50,51 @@ jobs:
           test "$(hostname -s)" = iZvt5t8tlrm8oiZ
           test "$(id -un)" = githubrunner
           test "$(id -u)" -ne 0
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@v4
         with:
-          persist-credentials: false
+          name: f17-control-code-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/f17-control-intake-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Verify same-run Hosted carrier; do not checkout on the domestic runner
+        shell: bash
+        env:
+          F17_CARRIER_SHA: ${{ needs.f17-source-carrier.outputs.carrier_sha }}
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -I -B - <<'PY'
+          import hashlib, io, os, re, stat, tempfile, zipfile
+          from pathlib import Path
+          temp=Path(os.environ['RUNNER_TEMP'])
+          suffix=os.environ['GITHUB_RUN_ID']+'-'+os.environ['GITHUB_RUN_ATTEMPT']
+          source=temp/('f17-control-intake-'+suffix)/'f17-control-code.zip'
+          expected=os.environ.get('F17_CARRIER_SHA','')
+          if not re.fullmatch(r'[0-9a-f]{64}',expected) or not source.is_file() or source.stat().st_size>1048576:
+              raise SystemExit('F17_CONTROL_CARRIER_MISSING')
+          raw=source.read_bytes()
+          if hashlib.sha256(raw).hexdigest()!=expected:
+              raise SystemExit('F17_CONTROL_CARRIER_DIGEST_MISMATCH')
+          expected_files={'deploy/community-preview/f17/profile.json','deploy/community-preview/f17/verify.py','scripts/community_mini_preview.cjs'}
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              files=[i for i in z.infolist() if not i.is_dir()]
+              if len(files)!=len(expected_files) or {i.filename for i in files}!=expected_files or any(stat.S_ISLNK(i.external_attr>>16) or i.file_size>262144 for i in files):
+                  raise SystemExit('F17_CONTROL_CARRIER_UNEXPECTED_FILES')
+              if z.testzip() is not None:
+                  raise SystemExit('F17_CONTROL_CARRIER_BAD_CRC')
+              out=Path(tempfile.mkdtemp(prefix='f17-control-'+suffix+'-', dir=temp))
+              for item in files:
+                  p=out/item.filename
+                  p.parent.mkdir(parents=True, exist_ok=True)
+                  p.write_bytes(z.read(item))
+          with open(os.environ['GITHUB_ENV'],'a',encoding='utf-8') as f:
+              f.write('F17_CONTROL_ROOT='+str(out)+'\n')
+          print('F17_CONTROL_CARRIER_MATCH=PASS')
+          PY
       - name: Compare existing CI AppID and audit the untouched original 60-file ZIP
         shell: bash
         env:
           F17_RECEIPT: ${{ runner.temp }}/f17-v1-receipt-${{ github.run_id }}-${{ github.run_attempt }}.json
           WECHAT_MINIPROGRAM_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
           F17_ORIGINAL_ARCHIVE_PATH: ${{ vars.F17_ORIGINAL_ARCHIVE_PATH }}
-        run: /usr/bin/python3 -I -B deploy/community-preview/f17/verify.py
+        run: /usr/bin/python3 -I -B "$F17_CONTROL_ROOT/deploy/community-preview/f17/verify.py"
       - name: Preserve only sanitized F intake evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
