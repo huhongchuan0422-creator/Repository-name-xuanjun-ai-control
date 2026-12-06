@@ -1,0 +1,36 @@
+name: F-17 one-time intake recipient (no upload)
+on:
+  push:
+    branches: [dots/f17-ci-binding-review-20261206]
+    paths: [.github/workflows/f17-intake-recipient.yml]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908'
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 3
+    steps:
+      - name: Create one recipient under the existing V1 identity (no credential changes)
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(hostname -s)" = iZvt5t8tlrm8oiZ
+          test "$(id -un)" = githubrunner
+          test "$(id -u)" -ne 0
+          dir="$HOME/.f17-intake-738aa53e-20261206"
+          mkdir -m 700 -- "$dir"
+          trap 'rm -f -- "$dir/key.pending.pem" "$dir/cert.pending.pem"' EXIT
+          openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 1 -subj /CN=F17-one-time-intake -keyout "$dir/key.pending.pem" -out "$dir/cert.pending.pem" >/dev/null 2>&1
+          mv -- "$dir/key.pending.pem" "$dir/recipient.key.pem"; mv -- "$dir/cert.pending.pem" "$dir/recipient.cert.pem"
+          test "$(stat -c %a "$dir/recipient.key.pem")" = 600
+          printf 'F17_RECIPIENT_CERT_BEGIN\n'; cat "$dir/recipient.cert.pem"; printf 'F17_RECIPIENT_CERT_END\n'
+          openssl x509 -in "$dir/recipient.cert.pem" -noout -fingerprint -sha256
+          cp -- "$dir/recipient.cert.pem" "$RUNNER_TEMP/f17-recipient-${GITHUB_RUN_ID}.pem"
+          printf 'F17_RECIPIENT_READY\n'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f17-recipient-certificate-${{ github.run_id }}
+          path: ${{ runner.temp }}/f17-recipient-${{ github.run_id }}.pem
+          retention-days: 1
