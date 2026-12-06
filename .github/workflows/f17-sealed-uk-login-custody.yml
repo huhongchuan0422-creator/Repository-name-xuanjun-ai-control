@@ -1,0 +1,80 @@
+name: F17 send original WeChat login only to pinned UK recipient
+on:
+  push:
+    branches: [dots/f17-ci-binding-review-20261206]
+    paths: [.github/workflows/f17-sealed-uk-login-custody.yml]
+permissions:
+  contents: read
+concurrency:
+  group: f17-login-sealed-send-1535243a
+  cancel-in-progress: false
+jobs:
+  send:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 6
+    steps:
+      - name: Abort on any host other than original V1 domestic host and identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(hostname -s)" = iZvt5t8tlrm8oiZ
+          test "$(id -un)" = githubrunner
+          test "$(id -u)" -ne 0
+      - name: Authenticate exact AppID and seal existing login reference for exact UK recipient
+        shell: bash
+        env:
+          F17_WX_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
+          F17_WX_SECRET: ${{ secrets.WECHAT_MINIPROGRAM_APP_SECRET }}
+        run: |
+          set -euo pipefail
+          umask 077
+          "$HOME/actions-runner/externals/node20/bin/node" - <<'JS' | env -u F17_WX_APPID -u F17_WX_SECRET /usr/bin/python3 -I -B -c '
+          import hashlib,os,pwd,re,socket,struct,sys,time
+          data=sys.stdin.buffer.read(1025)
+          if not 100<=len(data)<=1024 or not re.fullmatch(rb"[A-Za-z0-9+/=]+\n",data):raise SystemExit("F17_NO_VALID_SEALED_ENVELOPE")
+          required=pwd.getpwnam("xj-shanghai-publish").pw_uid
+          if required in (0,os.geteuid()):raise SystemExit("F17_PRIVATE_RECEIVER_UID_INVALID")
+          deadline=time.monotonic()+150
+          while True:
+              conn=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+              try:
+                  conn.connect("\0xuanjun.f17.login.sealed.1535243a1ee6")
+                  break
+              except (FileNotFoundError,ConnectionRefusedError):
+                  conn.close()
+                  if time.monotonic()>=deadline:raise SystemExit("F17_PRIVATE_RECEIVER_UNAVAILABLE")
+                  time.sleep(2)
+          with conn:
+              _,uid,_=struct.unpack("3i",conn.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,struct.calcsize("3i")))
+              if uid!=required:raise SystemExit("F17_PRIVATE_RECEIVER_PEER_MISMATCH")
+              conn.settimeout(10); conn.sendall(data); conn.shutdown(socket.SHUT_WR)
+              if conn.recv(8)!=b"OK":raise SystemExit("F17_PRIVATE_RECEIVER_ACK_MISSING")
+          print("F17_UK_CIPHERTEXT_PRIVATE_HANDOFF_ACK="+hashlib.sha256(data).hexdigest())
+          '
+          const c=require('node:crypto');
+          const fail=m=>{process.stderr.write(m+'\n');process.exit(2);};
+          const app=process.env.F17_WX_APPID||'', secret=(process.env.F17_WX_SECRET||'').trim();
+          const appPin='d8f3512a938702c7b77f75749d485cdd3c548dfb0725adecf955b10747f6d0f2';
+          const h=d=>c.createHash('sha256').update(d).digest('hex');
+          if(!/^wx[0-9a-f]{16}$/.test(app)||h(app)!==appPin)fail('F17_EXISTING_APPID_PIN_MISMATCH');
+          if(!/^[A-Za-z0-9]{32}$/.test(secret))fail('F17_EXISTING_WECHAT_LOGIN_REFERENCE_NOT_USABLE');
+          const uk=Buffer.from('MCowBQYDK2VuAyEALB55opJkymYxekzz/5PQbrm54j7gbXWRHrvIzAB/IjE=','base64');
+          const ukPin='1535243a1ee6552377c3a28c929ac603515b3810b9bb0321520f1901022435b0';
+          if(h(uk)!==ukPin)fail('F17_WRONG_ENCRYPTION_RECIPIENT');
+          const pair=c.generateKeyPairSync('x25519');
+          const ep=pair.publicKey.export({type:'spki',format:'der'});
+          const shared=c.diffieHellman({privateKey:pair.privateKey,publicKey:c.createPublicKey({key:uk,type:'spki',format:'der'})});
+          const info=Buffer.from('F17 UK login binding v1');
+          const key=Buffer.from(c.hkdfSync('sha256',shared,Buffer.from(ukPin,'hex'),info,32));
+          shared.fill(0);
+          const iv=c.randomBytes(12);
+          const cy=c.createCipheriv('aes-256-gcm',key,iv);
+          key.fill(0);
+          cy.setAAD(info);
+          const material=Buffer.from(JSON.stringify({appid:app,app_secret:secret}));
+          const cipher=Buffer.concat([cy.update(material),cy.final()]);
+          material.fill(0);
+          const envelope={v:1,ep:ep.toString('base64'),iv:iv.toString('base64'),ct:cipher.toString('base64'),tag:cy.getAuthTag().toString('base64'),recipient:ukPin};
+          process.stdout.write(Buffer.from(JSON.stringify(envelope)).toString('base64')+'\n');
+          JS
