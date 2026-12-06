@@ -68,7 +68,18 @@ jobs:
               secret=value.app_secret;
             }catch{fail('F17_EXISTING_WECHAT_LOGIN_REF_INVALID');}
           }
-          if(typeof secret!=='string'||!/^[A-Za-z0-9]{16,128}$/.test(secret))fail('F17_EXISTING_WECHAT_LOGIN_REF_INVALID');
+          if(typeof secret==='string') {
+            const keyValue=/^(?:WECHAT_MINIPROGRAM_APP_SECRET|APP_SECRET|APPSECRET)\s*=\s*([A-Za-z0-9]{16,128})$/.exec(secret);
+            if(keyValue)secret=keyValue[1];
+            if(!/^[A-Za-z0-9]{16,128}$/.test(secret)&&/^[A-Za-z0-9+/]{20,172}={0,2}$/.test(secret)&&/[+/=]/.test(secret)){
+              const b=Buffer.from(secret,'base64');
+              if(b.toString('base64')===secret&&/^[A-Za-z0-9]{16,128}$/.test(b.toString('ascii')))secret=b.toString('ascii');
+              b.fill(0);
+            }
+          }
+          if(typeof secret!=='string'||!/^[A-Za-z0-9]{16,128}$/.test(secret)){
+            fail(typeof secret!=='string'?'F17_WECHAT_REF_WRONG_TYPE':/^[A-Za-z0-9]+$/.test(secret)?'F17_WECHAT_REF_WRONG_LENGTH':/[\r\n]/.test(secret)?'F17_WECHAT_REF_UNSUPPORTED_MULTILINE':'F17_WECHAT_REF_UNSUPPORTED_FORMAT');
+          }
           const uk=Buffer.from('MCowBQYDK2VuAyEALB55opJkymYxekzz/5PQbrm54j7gbXWRHrvIzAB/IjE=','base64');
           const ukPin='1535243a1ee6552377c3a28c929ac603515b3810b9bb0321520f1901022435b0';
           if(h(uk)!==ukPin)fail('F17_WRONG_ENCRYPTION_RECIPIENT');
