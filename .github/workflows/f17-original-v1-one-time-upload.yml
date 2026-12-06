@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       digest: ${{ steps.archive.outputs.digest }}
+      sdk_digest: ${{ steps.sdk.outputs.digest }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -30,6 +31,25 @@ jobs:
         with:
           name: f17-control-only-${{ github.run_id }}
           path: ${{ runner.temp }}/f17-control-only.zip
+          retention-days: 1
+      - id: sdk
+        name: Prepare original official WeChat SDK in Hosted runner without app credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/f17-sdk-bundle"
+          npm install --prefix "$RUNNER_TEMP/f17-sdk" --no-audit --no-fund --omit=optional miniprogram-ci@2.1.31
+          tar -czf "$RUNNER_TEMP/f17-sdk-bundle/sdk.tar.gz" -C "$RUNNER_TEMP/f17-sdk" node_modules
+          echo "digest=$(sha256sum "$RUNNER_TEMP/f17-sdk-bundle/sdk.tar.gz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          cd "$RUNNER_TEMP/f17-sdk-bundle"
+          split -b 8m -d -a 2 sdk.tar.gz sdk.part.
+          rm -f -- sdk.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f17-wechat-sdk-${{ github.run_id }}
+          path: ${{ runner.temp }}/f17-sdk-bundle/sdk.part.*
+          compression-level: 0
+          if-no-files-found: error
           retention-days: 1
   one-development-upload:
     if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
@@ -49,9 +69,14 @@ jobs:
         with:
           name: f17-control-only-${{ github.run_id }}
           path: ${{ runner.temp }}/f17-download-${{ github.run_id }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: f17-wechat-sdk-${{ github.run_id }}
+          path: ${{ runner.temp }}/f17-sdk-parts-${{ github.run_id }}
       - name: Verify original package, AppID and compiler
         shell: bash
         env:
+          F17_SDK_SHA: ${{ needs.carrier.outputs.sdk_digest }}
           F17_CARRIER: ${{ needs.carrier.outputs.digest }}
           WECHAT_MINIPROGRAM_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
         run: |
@@ -103,7 +128,14 @@ jobs:
                   out.parent.mkdir(parents=True,exist_ok=True);out.write_bytes(data)
           PY
           node="$HOME/actions-runner/externals/node20/bin/node"
-          module="$RUNNER_TEMP/community-mini-ci/node_modules/miniprogram-ci"
+          parts="$RUNNER_TEMP/f17-sdk-parts-$GITHUB_RUN_ID"
+          cat "$parts"/sdk.part.* > "$dir/wechat-sdk.tar.gz"
+          test "$(sha256sum "$dir/wechat-sdk.tar.gz" | cut -d' ' -f1)" = "$F17_SDK_SHA"
+          mkdir "$dir/wechat-sdk"
+          tar --no-same-owner --no-same-permissions -xzf "$dir/wechat-sdk.tar.gz" -C "$dir/wechat-sdk"
+          module="$dir/wechat-sdk/node_modules/miniprogram-ci"
+          "$node" -e 'const p=require(process.argv[1]); if(p.version!=="2.1.31")process.exit(2)' "$module/package.json"
+          echo F17_SAME_RUN_OFFICIAL_SDK_VERIFIED
           if ! test -x "$node" || ! test -f "$module/package.json"; then
             echo 'F17_ORIGINAL_COMPILER_CACHE_MISSING'; exit 2
           fi
