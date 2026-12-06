@@ -88,12 +88,74 @@ jobs:
               f.write('F17_CONTROL_ROOT='+str(out)+'\n')
           print('F17_CONTROL_CARRIER_MATCH=PASS')
           PY
+      - name: Receive the exact F archive in the existing V1 account (no upload)
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          own="$HOME/.f17-intake-738aa53e-20261206"
+          target="$own/F-0.13.0-isolated-staged-review.zip"
+          test -d "$own"; test ! -L "$own"; test "$(stat -c %a "$own")" = 700
+          test "$(stat -c %U "$own")" = githubrunner
+          if ! test -f "$target"; then
+            /usr/bin/python3 -I -B - <<'PY'
+            import hashlib, os, pwd, socket, struct, time
+            from pathlib import Path
+            owner=Path.home()/'.f17-intake-738aa53e-20261206'
+            expected=pwd.getpwnam('xj-shanghai-publish').pw_uid
+            if expected==os.geteuid() or expected==0:
+                raise SystemExit('F17_SHANGHAI_ACCOUNT_MISMATCH')
+            timer=time.monotonic()+155
+            while True:
+                sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+                try:
+                    sock.connect('\0xuanjun.f17.intake.3450280aa8e6e775052327cf')
+                    break
+                except (ConnectionRefusedError, FileNotFoundError):
+                    sock.close()
+                    if time.monotonic()>=timer:
+                        raise SystemExit('F17_ORIGINAL_SHANGHAI_PEER_MISSING')
+                    time.sleep(2)
+            with sock:
+                _,uid,_=struct.unpack('3i',sock.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,struct.calcsize('3i')))
+                if uid!=expected:
+                    raise SystemExit('F17_SHANGHAI_PEER_IDENTITY_MISMATCH')
+                sock.settimeout(10)
+                b=bytearray()
+                while len(b)<549160:
+                    c=sock.recv(min(65536,549160-len(b)))
+                    if not c: break
+                    b.extend(c)
+            if len(b)!=549159 or hashlib.sha256(b).hexdigest()!='3450280aa8e6e775052327cff54521973859a773b6fc1f4fd735c4679d2a8fbd':
+                raise SystemExit('F17_CIPHER_DIGEST_MISMATCH')
+            p=owner/'received.cms'
+            fd=os.open(p,os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW,0o600)
+            with os.fdopen(fd,'wb') as f: f.write(b)
+            print('F17_AUTHORIZED_SAME_HOST_HANDOFF=PASS')
+            PY
+            input="$own/received.cms"
+            test -f "$own/recipient.key.pem"; test ! -L "$own/recipient.key.pem"
+            test "$(stat -c %a "$own/recipient.key.pem")" = 600
+            test "$(openssl x509 -in "$own/recipient.cert.pem" -outform DER | sha256sum | cut -d' ' -f1)" = 89e333b27fdf5f4978f5e8beb7816c0f536b6e5a291368b883477e1e199c7d31
+            openssl x509 -in "$own/recipient.cert.pem" -checkend 0 -noout >/dev/null
+            t=$(mktemp "$own/.receive.XXXXXX")
+            trap 'rm -f -- "$t"' EXIT
+            openssl cms -decrypt -binary -inform DER -in "$input" -recip "$own/recipient.cert.pem" -inkey "$own/recipient.key.pem" -out "$t"
+            test "$(wc -c <"$t")" = 548587
+            test "$(sha256sum "$t" | cut -d' ' -f1)" = 738aa53ec26452eda3c38c1ce9b124fb55a9b1ea9f8ff3a5e3e4d2256b1d3b70
+            ln -- "$t" "$target"
+          fi
+          test ! -L "$target"; test "$(stat -c '%U:%a' "$target")" = githubrunner:600
+          test "$(sha256sum "$target" | cut -d' ' -f1)" = 738aa53ec26452eda3c38c1ce9b124fb55a9b1ea9f8ff3a5e3e4d2256b1d3b70
+          test "$(wc -c <"$target")" = 548587
+          printf 'F17_RUNNER_ARCHIVE=%s\n' "$target" >> "$GITHUB_ENV"
+          echo F17_EXACT_ARCHIVE_RECEIPT=PASS
       - name: Compare existing CI AppID and audit the untouched original 60-file ZIP
         shell: bash
         env:
           F17_RECEIPT: ${{ runner.temp }}/f17-v1-receipt-${{ github.run_id }}-${{ github.run_attempt }}.json
           WECHAT_MINIPROGRAM_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
-          F17_ORIGINAL_ARCHIVE_PATH: ${{ vars.F17_ORIGINAL_ARCHIVE_PATH }}
+          F17_ORIGINAL_ARCHIVE_PATH: ${{ env.F17_RUNNER_ARCHIVE }}
         run: /usr/bin/python3 -I -B "$F17_CONTROL_ROOT/deploy/community-preview/f17/verify.py"
       - name: Preserve only sanitized F intake evidence
         if: always()
