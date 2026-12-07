@@ -1,4 +1,4 @@
-name: F17 send original WeChat login only to pinned UK recipient
+name: F17 read-only original login reference classification
 on:
   push:
     branches: [dots/f17-ci-binding-review-20261206]
@@ -21,81 +21,45 @@ jobs:
           test "$(hostname -s)" = iZvt5t8tlrm8oiZ
           test "$(id -un)" = githubrunner
           test "$(id -u)" -ne 0
-      - name: Authenticate exact AppID and seal existing login reference for exact UK recipient
+      - name: Report only original login reference category
         shell: bash
         env:
           F17_WX_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
           F17_WX_SECRET: ${{ secrets.WECHAT_MINIPROGRAM_APP_SECRET }}
         run: |
           set -euo pipefail
-          umask 077
-          "$HOME/actions-runner/externals/node20/bin/node" - <<'JS' | env -u F17_WX_APPID -u F17_WX_SECRET /usr/bin/python3 -I -B -c '
-          import hashlib,os,pwd,re,socket,struct,sys,time
-          data=sys.stdin.buffer.read(1025)
-          if not 100<=len(data)<=1024 or not re.fullmatch(rb"[A-Za-z0-9+/=]+\n",data):raise SystemExit("F17_NO_VALID_SEALED_ENVELOPE")
-          required=pwd.getpwnam("xj-shanghai-publish").pw_uid
-          if required in (0,os.geteuid()):raise SystemExit("F17_PRIVATE_RECEIVER_UID_INVALID")
-          deadline=time.monotonic()+150
-          while True:
-              conn=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
-              try:
-                  conn.connect("\0xuanjun.f17.login.sealed.1535243a1ee6")
-                  break
-              except (FileNotFoundError,ConnectionRefusedError):
-                  conn.close()
-                  if time.monotonic()>=deadline:raise SystemExit("F17_PRIVATE_RECEIVER_UNAVAILABLE")
-                  time.sleep(2)
-          with conn:
-              _,uid,_=struct.unpack("3i",conn.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,struct.calcsize("3i")))
-              if uid!=required:raise SystemExit("F17_PRIVATE_RECEIVER_PEER_MISMATCH")
-              conn.settimeout(10); conn.sendall(data); conn.shutdown(socket.SHUT_WR)
-              if conn.recv(8)!=b"OK":raise SystemExit("F17_PRIVATE_RECEIVER_ACK_MISSING")
-          print("F17_UK_CIPHERTEXT_PRIVATE_HANDOFF_ACK="+hashlib.sha256(data).hexdigest())
-          '
-          const c=require('node:crypto');
-          const fail=m=>{process.stderr.write(m+'\n');process.exit(2);};
-          const app=process.env.F17_WX_APPID||''; let secret=(process.env.F17_WX_SECRET||'').trim();
+          set +x
+          "$HOME/actions-runner/externals/node20/bin/node" - <<'JS'
+          const { createHash } = require('node:crypto');
           const appPin='d8f3512a938702c7b77f75749d485cdd3c548dfb0725adecf955b10747f6d0f2';
-          const h=d=>c.createHash('sha256').update(d).digest('hex');
-          if(!/^wx[0-9a-f]{16}$/.test(app)||h(app)!==appPin)fail('F17_EXISTING_APPID_PIN_MISMATCH');
-          if(!secret)fail('F17_EXISTING_WECHAT_LOGIN_REF_EMPTY');
-          if(secret.startsWith('"')){
-            try{secret=JSON.parse(secret);}catch{fail('F17_EXISTING_WECHAT_LOGIN_REF_INVALID');}
-          }else if(secret.startsWith('{')){
-            try{
-              const value=JSON.parse(secret);
-              if(Object.keys(value).sort().join(',')!=='app_secret,appid'||value.appid!==app)fail('F17_EXISTING_WECHAT_LOGIN_REF_INVALID');
-              secret=value.app_secret;
-            }catch{fail('F17_EXISTING_WECHAT_LOGIN_REF_INVALID');}
+          const app = process.env.F17_WX_APPID || '';
+          const raw = process.env.F17_WX_SECRET || '';
+          delete process.env.F17_WX_APPID; delete process.env.F17_WX_SECRET;
+          if (!/^wx[0-9a-f]{16}$/.test(app) || createHash('sha256').update(app).digest('hex') !== appPin) {
+            process.stdout.write('F17_DIAG_APPID_PIN_MISMATCH\n'); process.exit(2);
           }
-          if(typeof secret==='string') {
-            const keyValue=/^(?:WECHAT_MINIPROGRAM_APP_SECRET|APP_SECRET|APPSECRET)\s*=\s*([A-Za-z0-9]{16,128})$/.exec(secret);
-            if(keyValue)secret=keyValue[1];
-            if(!/^[A-Za-z0-9]{16,128}$/.test(secret)&&/^[A-Za-z0-9+/]{20,172}={0,2}$/.test(secret)&&/[+/=]/.test(secret)){
-              const b=Buffer.from(secret,'base64');
-              if(b.toString('base64')===secret&&/^[A-Za-z0-9]{16,128}$/.test(b.toString('ascii')))secret=b.toString('ascii');
-              b.fill(0);
+          function classify(raw, app) {
+            const s = raw.trim();
+            const shaped = /^[A-Za-z0-9]{16,128}$/;
+            const pointer = /^(?:vault|op|secret|secrets|ssm|kms|keyvault|file|ref|arn|https?):|^\$\{\{?|^\{\{/i;
+            if (!s) return 'EMPTY';
+            if (/^(?:not set|not configured|change.?me|placeholder|dummy|redacted|<[^<>]+>|\*+)$/i.test(s)) return 'PLACEHOLDER';
+            if (pointer.test(s)) return 'POINTER_SHAPE';
+            if (shaped.test(s)) return 'RAW_SHAPE_ONLY';
+            if (/^(?:WECHAT_MINIPROGRAM_APP_SECRET|APP_SECRET|APPSECRET)\s*=\s*[A-Za-z0-9]{16,128}$/.test(s)) return 'SUPPORTED_WRAPPER_SHAPE_ONLY';
+            if (/^'[A-Za-z0-9]{16,128}'$/.test(s)) return 'SINGLE_QUOTED_SHAPE_ONLY';
+            if (/^[{["]/.test(s)) {
+              let d;
+              try { d = JSON.parse(s); } catch { return 'MALFORMED_JSON'; }
+              if (typeof d === 'string') return shaped.test(d) ? 'JSON_STRING_SHAPE_ONLY' : pointer.test(d) ? 'JSON_POINTER_SHAPE' : 'JSON_OTHER';
+              if (!d || typeof d !== 'object' || Array.isArray(d)) return 'JSON_OTHER';
+              if (Object.hasOwn(d,'appid') && d.appid !== app) return 'JSON_APPID_MISMATCH';
+              if (Object.keys(d).sort().join(',') === 'app_secret,appid' && typeof d.app_secret === 'string' && shaped.test(d.app_secret)) return 'BOUND_JSON_SHAPE_ONLY';
+              if (Object.keys(d).some(n => /^(?:ref|reference|secret_ref|secret_id|vault_path|uri|secretRef|secretId)$/i.test(n))) return 'JSON_POINTER_SHAPE';
+              return 'JSON_OTHER';
             }
+            if (/[\r\n]/.test(s)) return 'OTHER_MULTILINE';
+            return 'UNRECOGNIZED';
           }
-          if(typeof secret!=='string'||!/^[A-Za-z0-9]{16,128}$/.test(secret)){
-            fail(typeof secret!=='string'?'F17_WECHAT_REF_WRONG_TYPE':/^[A-Za-z0-9]+$/.test(secret)?'F17_WECHAT_REF_WRONG_LENGTH':/[\r\n]/.test(secret)?'F17_WECHAT_REF_UNSUPPORTED_MULTILINE':'F17_WECHAT_REF_UNSUPPORTED_FORMAT');
-          }
-          const uk=Buffer.from('MCowBQYDK2VuAyEALB55opJkymYxekzz/5PQbrm54j7gbXWRHrvIzAB/IjE=','base64');
-          const ukPin='1535243a1ee6552377c3a28c929ac603515b3810b9bb0321520f1901022435b0';
-          if(h(uk)!==ukPin)fail('F17_WRONG_ENCRYPTION_RECIPIENT');
-          const pair=c.generateKeyPairSync('x25519');
-          const ep=pair.publicKey.export({type:'spki',format:'der'});
-          const shared=c.diffieHellman({privateKey:pair.privateKey,publicKey:c.createPublicKey({key:uk,type:'spki',format:'der'})});
-          const info=Buffer.from('F17 UK login binding v1');
-          const key=Buffer.from(c.hkdfSync('sha256',shared,Buffer.from(ukPin,'hex'),info,32));
-          shared.fill(0);
-          const iv=c.randomBytes(12);
-          const cy=c.createCipheriv('aes-256-gcm',key,iv);
-          key.fill(0);
-          cy.setAAD(info);
-          const material=Buffer.from(JSON.stringify({appid:app,app_secret:secret}));
-          const cipher=Buffer.concat([cy.update(material),cy.final()]);
-          material.fill(0);
-          const envelope={v:1,ep:ep.toString('base64'),iv:iv.toString('base64'),ct:cipher.toString('base64'),tag:cy.getAuthTag().toString('base64'),recipient:ukPin};
-          process.stdout.write(Buffer.from(JSON.stringify(envelope)).toString('base64')+'\n');
+          process.stdout.write('F17_DIAG_' + classify(raw, app) + '\n');
           JS
