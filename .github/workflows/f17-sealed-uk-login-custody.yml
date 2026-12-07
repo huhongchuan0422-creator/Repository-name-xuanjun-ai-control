@@ -1,4 +1,4 @@
-name: F17 original login recoverability check
+name: F17 original post-update login configuration check
 on:
   push:
     branches: [dots/f17-ci-binding-review-20261206]
