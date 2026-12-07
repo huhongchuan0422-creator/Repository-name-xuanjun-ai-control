@@ -1,4 +1,4 @@
-name: F17 read-only original login reference classification
+name: F17 original login recoverability check
 on:
   push:
     branches: [dots/f17-ci-binding-review-20261206]
@@ -38,28 +38,46 @@ jobs:
           if (!/^wx[0-9a-f]{16}$/.test(app) || createHash('sha256').update(app).digest('hex') !== appPin) {
             process.stdout.write('F17_DIAG_APPID_PIN_MISMATCH\n'); process.exit(2);
           }
-          function classify(raw, app) {
+          function recoverability(raw, app, decode) {
             const s = raw.trim();
-            const shaped = /^[A-Za-z0-9]{16,128}$/;
-            const pointer = /^(?:vault|op|secret|secrets|ssm|kms|keyvault|file|ref|arn|https?):|^\$\{\{?|^\{\{/i;
+            const key = /^[a-fA-F0-9]{32}$/;
+            const value = x => typeof x === 'string' && key.test(x);
             if (!s) return 'EMPTY';
-            if (/^(?:not set|not configured|change.?me|placeholder|dummy|redacted|<[^<>]+>|\*+)$/i.test(s)) return 'PLACEHOLDER';
-            if (pointer.test(s)) return 'POINTER_SHAPE';
-            if (shaped.test(s)) return 'RAW_SHAPE_ONLY';
-            if (/^(?:WECHAT_MINIPROGRAM_APP_SECRET|APP_SECRET|APPSECRET)\s*=\s*[A-Za-z0-9]{16,128}$/.test(s)) return 'SUPPORTED_WRAPPER_SHAPE_ONLY';
-            if (/^'[A-Za-z0-9]{16,128}'$/.test(s)) return 'SINGLE_QUOTED_SHAPE_ONLY';
-            if (/^[{["]/.test(s)) {
-              let d;
-              try { d = JSON.parse(s); } catch { return 'MALFORMED_JSON'; }
-              if (typeof d === 'string') return shaped.test(d) ? 'JSON_STRING_SHAPE_ONLY' : pointer.test(d) ? 'JSON_POINTER_SHAPE' : 'JSON_OTHER';
-              if (!d || typeof d !== 'object' || Array.isArray(d)) return 'JSON_OTHER';
-              if (Object.hasOwn(d,'appid') && d.appid !== app) return 'JSON_APPID_MISMATCH';
-              if (Object.keys(d).sort().join(',') === 'app_secret,appid' && typeof d.app_secret === 'string' && shaped.test(d.app_secret)) return 'BOUND_JSON_SHAPE_ONLY';
-              if (Object.keys(d).some(n => /^(?:ref|reference|secret_ref|secret_id|vault_path|uri|secretRef|secretId)$/i.test(n))) return 'JSON_POINTER_SHAPE';
-              return 'JSON_OTHER';
+            if (value(s)) return 'RAW_KEY_SHAPE_UNVERIFIED';
+            if (/^(?:<[^<>]+>|redacted|placeholder|change[-_ ]?me|\*+)$/i.test(s)) return 'PLACEHOLDER_SHAPE';
+            if (/^(?:[a-z][a-z0-9+.-]*:\/\/|arn:|(?:vault|op|kms|ssm|ref|secret|github|env|file):|\$\{\{|@(?:vault|ref|file)\b)/i.test(s)) return 'REFERENCE_SHAPE_NOT_RESOLVED';
+            if (/^[“‘][a-fA-F0-9]{32}[”’]$/.test(s) || /^(['"])[a-fA-F0-9]{32}\1$/.test(s)) return 'EXACT_QUOTED_KEY_SHAPE_UNVERIFIED';
+            const env = /^(?:export[ \t]+)?(?:WECHAT_MINIPROGRAM_APP_SECRET|WECHAT_APP_SECRET|APP_SECRET|APPSECRET)[ \t]*=[ \t]*(['"]?)([a-fA-F0-9]{32})\1[ \t]*$/i;
+            if (env.test(s)) return 'EXACT_ENV_WRAPPER_UNVERIFIED';
+            const w = /^(?:appid|APP_ID)\s*=\s*(['"]?)(wx[0-9a-f]{16})\1\s*[\r\n]+\s*(?:WECHAT_MINIPROGRAM_APP_SECRET|APPSECRET|APP_SECRET)\s*=\s*(['"]?)([a-fA-F0-9]{32})\3$/i.exec(s);
+            if (w) return w[2] === app ? 'EXACT_BOUND_ENV_UNVERIFIED' : 'APPID_MISMATCH';
+            if (/^[{[]/.test(s)) {
+              let j; try { j = JSON.parse(s); } catch { return 'UNPARSEABLE_JSON'; }
+              if (!j || typeof j !== 'object' || Array.isArray(j)) return 'OTHER_JSON';
+              const idx = Object.keys(j);
+              const a = idx.find(x => /^(?:appid|app_id)$/i.test(x));
+              const v = idx.find(x => /^(?:appsecret|app_secret|secret)$/i.test(x));
+              if (a !== undefined && j[a] !== app) return 'APPID_MISMATCH';
+              if (idx.length === 2 && a !== undefined && v !== undefined && value(j[v])) return 'EXACT_BOUND_JSON_UNVERIFIED';
+              if (idx.some(x => /^(?:ref|reference|secret_id|secret_ref|uri|vault_path)$/i.test(x))) return 'JSON_REFERENCE_SHAPE_NOT_RESOLVED';
+              return 'OTHER_JSON';
             }
-            if (/[\r\n]/.test(s)) return 'OTHER_MULTILINE';
-            return 'UNRECOGNIZED';
+            if (/^[A-Za-z0-9+/]+={0,2}$/.test(s) || /^[A-Za-z0-9_-]+={0,2}$/.test(s)) {
+              if (value(decode(s))) return 'EXACT_BASE64_WRAPPER_UNVERIFIED';
+            }
+            if (/[^\x09\x0a\x0d\x20-\x7e]/.test(s)) return 'NON_ASCII_NOT_A_SUPPORTED_FORMAT';
+            if (/[\r\n]/.test(s)) return 'MULTILINE_NOT_A_SUPPORTED_FORMAT';
+            if (/^[a-zA-Z0-9]+$/.test(s)) return 'PLAIN_ALNUM_NOT_A_SUPPORTED_KEY';
+            return 'ASCII_NOT_A_SUPPORTED_FORMAT';
           }
-          process.stdout.write('F17_DIAG_' + classify(raw, app) + '\n');
+          function decodeCanonical(s) {
+            if (s.length < 42 || s.length > 46) return '';
+            const b = Buffer.from(s,'base64url');
+            try {
+              const canon = s.replace(/-/g,'+').replace(/_/g,'/');
+              const actual = b.toString('base64');
+              return canon === actual || canon === actual.replace(/=+$/,'') ? b.toString('latin1') : '';
+            } finally { b.fill(0); }
+          }
+          process.stdout.write('F17_RECOVERY_' + recoverability(raw, app, decodeCanonical) + '\n');
           JS
