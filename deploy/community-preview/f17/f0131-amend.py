@@ -44,5 +44,7 @@ def main():
     ensure(all(not name.startswith('/') and '..' not in name.split('/') and re.fullmatch('[0-9a-f]{64}',digest) for name,digest in files.items()),'UNSAFE_MANIFEST')
     expected=amend(root,files,candidate)
     digest=sha(json.dumps(expected,sort_keys=True,separators=(',',':')).encode())
+    if os.getenv('F0131_PREPARED_MAP'):
+        with pathlib.Path(os.environ['F0131_PREPARED_MAP']).open('x') as out:out.write(json.dumps(expected,sort_keys=True,separators=(',',':')))
     print(json.dumps(dict(status='F0131_VERIFIED_ONLY',version=VERSION,base_archive_sha256=ARCH,source_count=60,changed=[FILE],prepared_tree_sha256=digest,network_calls=0,upload_allowed=False,run_id=os.getenv('GITHUB_RUN_ID'))))
 if __name__=='__main__':main()
