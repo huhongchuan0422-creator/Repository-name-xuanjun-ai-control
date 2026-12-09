@@ -1,0 +1,91 @@
+name: F 0.13.10 preview through the original Shanghai artifact carrier
+on:
+  push:
+    branches: [codex/f-r4-shanghai-v1-intake-20261210]
+    paths: [.github/workflows/f-01310-shanghai-preview-carrier.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: f17-wx-development-0130-single
+  cancel-in-progress: false
+jobs:
+  carrier:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      digest: ${{ steps.pack.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - id: pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          git archive --format=zip -o "$RUNNER_TEMP/f-01310-control.zip" "$GITHUB_SHA" -- scripts/f-01310-shanghai-preview.cjs scripts/community_mini_key.cjs deploy/community-preview/f17/f-01310-preview-sealed.json
+          echo "digest=$(sha256sum "$RUNNER_TEMP/f-01310-control.zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f-01310-control-${{ github.run_id }}
+          path: ${{ runner.temp }}/f-01310-control.zip
+          retention-days: 1
+  preview:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    needs: carrier
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 8
+    steps:
+      - name: Pin original Shanghai V1
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(hostname -s)" = iZvt5t8tlrm8oiZ
+          test "$(id -un)" = githubrunner
+          test "$(id -u)" -ne 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: f-01310-control-${{ github.run_id }}
+          path: ${{ runner.temp }}/f-01310-intake-${{ github.run_id }}
+      - name: Verify same-store preview package and apply fixes
+        shell: bash
+        env:
+          ZIP_SHA: ${{ needs.carrier.outputs.digest }}
+        run: |
+          set -euo pipefail
+          umask 077
+          base="$HOME/.f17-intake-738aa53e-20261206"
+          stage="$base/f-01310-preview-48374323021"
+          original="$base/f-r4-release-48370244954"
+          dir="$RUNNER_TEMP/f-01310-intake-$GITHUB_RUN_ID"
+          export F_CONTROL_DIR="$dir"
+          test "$(sha256sum "$dir/f-01310-control.zip" | cut -d' ' -f1)" = "$ZIP_SHA"
+          /usr/bin/python3 -I -B - <<'PY'
+          import os,stat,zipfile
+          from pathlib import Path
+          root=Path(os.environ['F_CONTROL_DIR'])
+          expected={'scripts/f-01310-shanghai-preview.cjs','scripts/community_mini_key.cjs','deploy/community-preview/f17/f-01310-preview-sealed.json'}
+          with zipfile.ZipFile(root/'f-01310-control.zip') as z:
+              src=[x for x in z.infolist() if not x.is_dir()]
+              assert len(src)==len(expected) and {x.filename for x in src}==expected
+              for entry in src:
+                  assert not stat.S_ISLNK(entry.external_attr >> 16) and entry.file_size <= 160000
+                  output=root/entry.filename
+                  output.parent.mkdir(parents=True,exist_ok=True)
+                  output.write_bytes(z.read(entry))
+          PY
+          node="$HOME/actions-runner/externals/node20/bin/node"
+          mkdir -m 700 -- "$stage"
+          "$node" "$dir/scripts/f-01310-shanghai-preview.cjs" unseal "$stage" "$dir/deploy/community-preview/f17/f-01310-preview-sealed.json" "$base/f-01310-preview-key-48374323021/recipient.key"
+          "$node" "$dir/scripts/f-01310-shanghai-preview.cjs" prepare "$stage" "$original"
+          ln -s -- "$original/sdk" "$stage/sdk"
+      - name: Generate the corrected preview only
+        shell: bash
+        env:
+          WECHAT_MINIPROGRAM_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
+          WECHAT_MINIPROGRAM_PRIVATE_KEY: ${{ secrets.WECHAT_MINIPROGRAM_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          "$HOME/actions-runner/externals/node20/bin/node" "$RUNNER_TEMP/f-01310-intake-$GITHUB_RUN_ID/scripts/f-01310-shanghai-preview.cjs" preview "$HOME/.f17-intake-738aa53e-20261206/f-01310-preview-48374323021"
