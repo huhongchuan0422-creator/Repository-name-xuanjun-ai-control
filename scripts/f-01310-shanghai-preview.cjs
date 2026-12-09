@@ -7,7 +7,7 @@ const zlib = require('node:zlib');
 const { normalizeUploadKey } = require('./community_mini_key.cjs');
 
 const BASE = 'c5a4f648b38d6c6e12fbafbf9b955bdc9370d0c4d7b4ab4a84e29d73d354b25d';
-const TREE = 'bb78d12e41ad47bddc4bcbaf103d8e3f2cf9baae31d649061ac0fa6a3a48ebae';
+const TREE = 'a3593a0d0bb6121a3ccfccee46f26095055bac7b0e96f6c203ee70fae06bf95a';
 const APPID_PIN = 'd8f3512a938702c7b77f75749d485cdd3c548dfb0725adecf955b10747f6d0f2';
 const OVERLAY = ['pages/checkout/index.js', 'pages/checkout/index.wxml'];
 const sha = value => crypto.createHash('sha256').update(value).digest('hex');
@@ -125,7 +125,7 @@ async function preview(stage) {
     check(!Object.keys(compiled).filter(name => name.endsWith('.js'))
       .some(name => /require\s*\([^)]*\.json/.test(String(compiled[name]))), 'F_R4_RUNTIME_JSON_REQUIRE');
     await ci.preview({ ...execution, desc: 'F 0.13.10 amount-only preview', pagePath: 'pages/checkout/index',
-      searchQuery: 'scene=' + encodeURIComponent(params.scene), qrcodeFormat: 'image', qrcodeOutputDest: imagePath });
+      searchQuery: 'scene=' + encodeURIComponent(params.scene) + '&f_checkout=1', qrcodeFormat: 'image', qrcodeOutputDest: imagePath });
   } finally {
     [console.log, console.error, console.warn, process.stdout.write, process.stderr.write] = restore;
   }
