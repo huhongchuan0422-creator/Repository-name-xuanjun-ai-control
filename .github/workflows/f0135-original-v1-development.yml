@@ -1,0 +1,181 @@
+name: F 0.13.5 original Shanghai V1 development only
+on:
+  push:
+    branches: [codex/f0135-store-photos-media-progress-20261209]
+    paths: [.github/workflows/f0135-original-v1-development.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: f17-wx-development-0130-single
+  cancel-in-progress: false
+jobs:
+  carrier:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      digest: ${{ steps.archive.outputs.digest }}
+      sdk_digest: ${{ steps.sdk.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - id: archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          git archive --format=zip --output="$RUNNER_TEMP/f17-control-only.zip" "$GITHUB_SHA" -- deploy/community-preview/f17/profile.json deploy/community-preview/f17/verify.py scripts/community_mini_preview.cjs scripts/community_mini_key.cjs scripts/f0135-development-upload.cjs scripts/f0135-revision-fence.cjs deploy/community-preview/f17/f0135-amend.py deploy/community-preview/f17/profile.index.js
+          echo "digest=$(sha256sum "$RUNNER_TEMP/f17-control-only.zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f17-control-only-${{ github.run_id }}
+          path: ${{ runner.temp }}/f17-control-only.zip
+          retention-days: 1
+      - id: sdk
+        name: Prepare original official WeChat SDK in Hosted runner without app credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/f17-sdk-bundle"
+          npm install --prefix "$RUNNER_TEMP/f17-sdk" --no-audit --no-fund --omit=optional miniprogram-ci@2.1.31
+          tar -czf "$RUNNER_TEMP/f17-sdk-bundle/sdk.tar.gz" -C "$RUNNER_TEMP/f17-sdk" node_modules
+          echo "digest=$(sha256sum "$RUNNER_TEMP/f17-sdk-bundle/sdk.tar.gz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          cd "$RUNNER_TEMP/f17-sdk-bundle"
+          split -b 8m -d -a 2 sdk.tar.gz sdk.part.
+          rm -f -- sdk.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f17-wechat-sdk-${{ github.run_id }}
+          path: ${{ runner.temp }}/f17-sdk-bundle/sdk.part.*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+  one-development-upload:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    needs: carrier
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 10
+    steps:
+      - name: Pin original Shanghai CI
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(hostname -s)" = iZvt5t8tlrm8oiZ
+          test "$(id -un)" = githubrunner
+          test "$(id -u)" -ne 0
+          echo F17_ORIGINAL_DOMESTIC_RUNNER_PASS
+      - uses: actions/download-artifact@v4
+        with:
+          name: f17-control-only-${{ github.run_id }}
+          path: ${{ runner.temp }}/f17-download-${{ github.run_id }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: f17-wechat-sdk-${{ github.run_id }}
+          path: ${{ runner.temp }}/f17-sdk-parts-${{ github.run_id }}
+      - name: Verify original package, AppID and compiler
+        shell: bash
+        env:
+          F17_SDK_SHA: ${{ needs.carrier.outputs.sdk_digest }}
+          F17_CARRIER: ${{ needs.carrier.outputs.digest }}
+          WECHAT_MINIPROGRAM_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d "$RUNNER_TEMP/f17-direct-$GITHUB_RUN_ID.XXXXXX")
+          export F17_DIRECT_DIR="$dir"
+          printf 'F17_DIRECT_DIR=%s\n' "$dir" >> "$GITHUB_ENV"
+          /usr/bin/python3 -I -B - <<'PY'
+          import hashlib, os, stat, re, zipfile
+          from pathlib import Path
+          p=Path(os.environ['RUNNER_TEMP'])/('f17-download-'+os.environ['GITHUB_RUN_ID'])/'f17-control-only.zip'
+          expected=os.environ['F17_CARRIER']
+          if not re.fullmatch(r'[0-9a-f]{64}',expected) or not p.is_file() or p.stat().st_size>1048576 or hashlib.sha256(p.read_bytes()).hexdigest()!=expected:
+              raise SystemExit('F17_CONTROL_CARRIER_MISMATCH')
+          allow={'deploy/community-preview/f17/profile.json','deploy/community-preview/f17/verify.py','scripts/community_mini_preview.cjs','scripts/community_mini_key.cjs','scripts/f0135-development-upload.cjs','scripts/f0135-revision-fence.cjs','deploy/community-preview/f17/f0135-amend.py','deploy/community-preview/f17/profile.index.js'}
+          with zipfile.ZipFile(p) as z:
+              files=[i for i in z.infolist() if not i.is_dir()]
+              if len(files)!=len(allow) or {i.filename for i in files}!=allow or any(stat.S_ISLNK(i.external_attr>>16) or i.file_size>262144 for i in files) or z.testzip():
+                  raise SystemExit('F17_CONTROL_BAD_MEMBERS')
+              for i in files:
+                  out=Path(os.environ['F17_DIRECT_DIR'])/i.filename
+                  out.parent.mkdir(parents=True,exist_ok=True);out.write_bytes(z.read(i))
+          PY
+          original="$HOME/.f17-intake-738aa53e-20261206/F-0.13.0-isolated-staged-review.zip"
+          test ! -L "$original"
+          test "$(stat -c '%U:%a' "$original")" = githubrunner:600
+          export F17_ORIGINAL_ARCHIVE_PATH="$original"
+          export F17_RECEIPT="$dir/intake.json"
+          /usr/bin/python3 -I -B "$dir/deploy/community-preview/f17/verify.py"
+          /usr/bin/python3 -I -B - <<'PY'
+          import hashlib,json,os,stat,zipfile
+          from pathlib import Path
+          dir=Path(os.environ['F17_DIRECT_DIR'])
+          p=Path(os.environ['F17_ORIGINAL_ARCHIVE_PATH'])
+          pin='738aa53ec26452eda3c38c1ce9b124fb55a9b1ea9f8ff3a5e3e4d2256b1d3b70'
+          if hashlib.sha256(p.read_bytes()).hexdigest()!=pin:
+              raise SystemExit('F17_EXACT_SOURCE_DISAPPEARED')
+          with zipfile.ZipFile(p) as z:
+              record=next(n for n in z.namelist() if n.rsplit('/',1)[-1]=='F-PREPARED-MANIFEST.json')
+              prefix=record[:-len('F-PREPARED-MANIFEST.json')]+'source/'
+              files=json.loads(z.read(record))['files']
+              for name,expected in files.items():
+                  zi=z.getinfo(prefix+name)
+                  data=z.read(zi)
+                  if stat.S_ISLNK(zi.external_attr>>16) or hashlib.sha256(data).hexdigest()!=expected:
+                      raise SystemExit('F17_SOURCE_READBACK_MISMATCH')
+                  out=dir/'product'/name
+                  out.parent.mkdir(parents=True,exist_ok=True);out.write_bytes(data)
+          PY
+          node="$HOME/actions-runner/externals/node20/bin/node"
+          parts="$RUNNER_TEMP/f17-sdk-parts-$GITHUB_RUN_ID"
+          cat "$parts"/sdk.part.* > "$dir/wechat-sdk.tar.gz"
+          test "$(sha256sum "$dir/wechat-sdk.tar.gz" | cut -d' ' -f1)" = "$F17_SDK_SHA"
+          mkdir "$dir/wechat-sdk"
+          tar --no-same-owner --no-same-permissions -xzf "$dir/wechat-sdk.tar.gz" -C "$dir/wechat-sdk"
+          module="$dir/wechat-sdk/node_modules/miniprogram-ci"
+          "$node" -e 'const p=require(process.argv[1]); if(p.version!=="2.1.31")process.exit(2)' "$module/package.json"
+          echo F17_SAME_RUN_OFFICIAL_SDK_VERIFIED
+          if ! test -x "$node" || ! test -f "$module/package.json"; then
+            echo 'F17_ORIGINAL_COMPILER_CACHE_MISSING'; exit 2
+          fi
+          "$node" --check "$dir/scripts/f0135-development-upload.cjs"
+          {
+            printf 'F17_INTAKE_RECEIPT=%s/intake.json\n' "$dir"
+            printf 'F17_PROJECT_DIR=%s/product\n' "$dir"
+            printf 'F17_ORIGINAL_MINI_CI=%s\n' "$module"
+            printf 'F17_ORIGINAL_NODE=%s\n' "$node"
+            printf 'F17_UPLOAD_RECEIPT=%s/f17-direct-upload-%s.json\n' "$RUNNER_TEMP" "$GITHUB_RUN_ID"
+          } >> "$GITHUB_ENV"
+      - name: Verify exact F 0.13.5 amendment without uploading
+        shell: bash
+        run: |
+          set -euo pipefail
+          node="$F17_ORIGINAL_NODE"
+          "$node" --check "$F17_DIRECT_DIR/deploy/community-preview/f17/profile.index.js"
+          export F0135_PREPARED_MAP="$F17_DIRECT_DIR/prepared-map.json"
+          /usr/bin/python3 -I -B "$F17_DIRECT_DIR/deploy/community-preview/f17/f0135-amend.py" "$HOME/.f17-intake-738aa53e-20261206/F-0.13.0-isolated-staged-review.zip" "$F17_PROJECT_DIR" "$F17_DIRECT_DIR/deploy/community-preview/f17/profile.index.js" > "$F17_DIRECT_DIR/prepared-receipt.json"
+          "$node" --check "$F17_PROJECT_DIR/pages/merchant-join/index.js"
+          "$node" --check "$F17_PROJECT_DIR/session.js"
+      - name: Upload F 0.13.5 development once, no review or release
+        shell: bash
+        env:
+          WECHAT_MINIPROGRAM_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
+          WECHAT_MINIPROGRAM_PRIVATE_KEY: ${{ secrets.WECHAT_MINIPROGRAM_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          export F0135_PREPARED_RECEIPT="$F17_DIRECT_DIR/prepared-receipt.json"
+          export F0135_PREPARED_MAP="$F17_DIRECT_DIR/prepared-map.json"
+          "$F17_ORIGINAL_NODE" "$F17_DIRECT_DIR/scripts/f0135-development-upload.cjs"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: f0135-development-sanitized-receipt-${{ github.run_id }}
+          path: ${{ runner.temp }}/f17-direct-upload-${{ github.run_id }}.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Remove only this job temporary copies
+        if: always()
+        shell: bash
+        run: |
+          case "$F17_DIRECT_DIR" in "$RUNNER_TEMP/f17-direct-$GITHUB_RUN_ID."*) rm -rf -- "$F17_DIRECT_DIR";; esac
