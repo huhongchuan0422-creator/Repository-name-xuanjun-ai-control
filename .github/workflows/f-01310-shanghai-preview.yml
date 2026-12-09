@@ -1,0 +1,48 @@
+name: F 0.13.10 WeChat amount-only same-store preview
+on:
+  push:
+    branches: [codex/f-r4-shanghai-v1-intake-20261210]
+    paths: [.github/workflows/f-01310-shanghai-preview.yml]
+permissions:
+  contents: read
+concurrency:
+  group: f17-wx-development-0130-single
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 10
+    steps:
+      - name: Verify original Shanghai V1
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(hostname -s)" = iZvt5t8tlrm8oiZ
+          test "$(id -un)" = githubrunner
+          test "$(id -u)" -ne 0
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Apply only the two checkout corrections to the verified R4 tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          node="$HOME/actions-runner/externals/node20/bin/node"
+          base="$HOME/.f17-intake-738aa53e-20261206"
+          original="$base/f-r4-release-48370244954"
+          stage="$base/f-01310-preview-48374323021"
+          mkdir -m 700 -- "$stage"
+          "$node" scripts/f-01310-shanghai-preview.cjs unseal "$stage" deploy/community-preview/f17/f-01310-preview-sealed.json "$base/f-01310-preview-key-48374323021/recipient.key"
+          "$node" scripts/f-01310-shanghai-preview.cjs prepare "$stage" "$original"
+          ln -s -- "$original/sdk" "$stage/sdk"
+      - name: Build and obtain the corrected same-store preview only
+        shell: bash
+        env:
+          WECHAT_MINIPROGRAM_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
+          WECHAT_MINIPROGRAM_PRIVATE_KEY: ${{ secrets.WECHAT_MINIPROGRAM_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          "$HOME/actions-runner/externals/node20/bin/node" scripts/f-01310-shanghai-preview.cjs preview "$HOME/.f17-intake-738aa53e-20261206/f-01310-preview-48374323021"
