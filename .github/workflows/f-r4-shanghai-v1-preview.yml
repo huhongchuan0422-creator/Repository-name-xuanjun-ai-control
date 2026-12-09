@@ -1,0 +1,83 @@
+name: F R4 official WeChat same-store preview
+on:
+  push:
+    branches: [codex/f-r4-shanghai-v1-intake-20261210]
+    paths: [.github/workflows/f-r4-shanghai-v1-preview.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: f17-wx-development-0130-single
+  cancel-in-progress: false
+jobs:
+  sdk:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    outputs:
+      digest: ${{ steps.package.outputs.digest }}
+    steps:
+      - id: package
+        name: Package the original official CI SDK without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/f-r4-sdk-parts"
+          npm install --prefix "$RUNNER_TEMP/f-r4-sdk" --no-audit --no-fund --omit=optional miniprogram-ci@2.1.31
+          tar -czf "$RUNNER_TEMP/f-r4-sdk.tar.gz" -C "$RUNNER_TEMP/f-r4-sdk" node_modules
+          echo "digest=$(sha256sum "$RUNNER_TEMP/f-r4-sdk.tar.gz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          split -b 8m -d -a 2 "$RUNNER_TEMP/f-r4-sdk.tar.gz" "$RUNNER_TEMP/f-r4-sdk-parts/sdk.part."
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f-r4-official-sdk-${{ github.run_id }}
+          path: ${{ runner.temp }}/f-r4-sdk-parts/sdk.part.*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+  preview:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    needs: sdk
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 12
+    steps:
+      - name: Verify original Shanghai CI host and identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(hostname -s)" = iZvt5t8tlrm8oiZ
+          test "$(id -un)" = githubrunner
+          test "$(id -u)" -ne 0
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: f-r4-official-sdk-${{ github.run_id }}
+          path: ${{ runner.temp }}/f-r4-sdk-parts-${{ github.run_id }}
+      - name: Unseal and verify the exact 60-file R4 client
+        shell: bash
+        env:
+          PACKAGE_SHA: ${{ needs.sdk.outputs.digest }}
+        run: |
+          set -euo pipefail
+          umask 077
+          node="$HOME/actions-runner/externals/node20/bin/node"
+          base="$HOME/.f17-intake-738aa53e-20261206"
+          stage="$base/f-r4-release-48370244954"
+          mkdir -m 700 -- "$stage"
+          "$node" scripts/f-r4-shanghai-ci.cjs unseal "$stage" deploy/community-preview/f17/f-r4-shanghai-sealed.json "$base/r4-transport-48370244954/recipient.key"
+          /usr/bin/python3 -I -B deploy/community-preview/f17/prepare-r4-shanghai.py "$base/F-0.13.0-isolated-staged-review.zip" "$stage/project" deploy/community-preview/f17 "$stage/overlay"
+          cat "$RUNNER_TEMP/f-r4-sdk-parts-$GITHUB_RUN_ID"/sdk.part.* > "$stage/sdk.tar.gz"
+          test "$(sha256sum "$stage/sdk.tar.gz" | cut -d' ' -f1)" = "$PACKAGE_SHA"
+          mkdir -m 700 -- "$stage/sdk"
+          tar --no-same-owner --no-same-permissions -xzf "$stage/sdk.tar.gz" -C "$stage/sdk"
+          rm -f -- "$stage/sdk.tar.gz"
+      - name: Generate official same-store preview and seal its return
+        shell: bash
+        env:
+          WECHAT_MINIPROGRAM_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
+          WECHAT_MINIPROGRAM_PRIVATE_KEY: ${{ secrets.WECHAT_MINIPROGRAM_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          "$HOME/actions-runner/externals/node20/bin/node" scripts/f-r4-shanghai-ci.cjs preview "$HOME/.f17-intake-738aa53e-20261206/f-r4-release-48370244954"
