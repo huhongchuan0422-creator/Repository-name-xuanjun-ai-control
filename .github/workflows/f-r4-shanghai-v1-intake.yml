@@ -1,0 +1,40 @@
+name: F R4 Shanghai V1 intake
+on:
+  push:
+    branches: [codex/f-r4-shanghai-v1-intake-20261210]
+    paths: [.github/workflows/f-r4-shanghai-v1-intake.yml]
+permissions:
+  contents: read
+concurrency:
+  group: f17-wx-development-0130-single
+  cancel-in-progress: false
+jobs:
+  verify-intake:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 3
+    steps:
+      - name: Verify original Shanghai V1 identity and R4 source availability
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(hostname -s)" = iZvt5t8tlrm8oiZ
+          test "$(id -un)" = githubrunner
+          test "$(id -u)" -ne 0
+          echo F_R4_ORIGINAL_SHANGHAI_RUNNER_VERIFIED
+          test -x "$HOME/actions-runner/externals/node20/bin/node"
+          test -r "$HOME/.f17-intake-738aa53e-20261206/F-0.13.0-isolated-staged-review.zip"
+          echo F_R4_ORIGINAL_CI_AND_BASE_READABLE
+          set +e
+          result="$(timeout 20s env GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code https://github.com/huhongchuan0422-creator/community-private-hosted-build.git refs/heads/codex/f-r4-shanghai-preflight 2>/dev/null)"
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            echo "::error::F_R4_PRIVATE_INTAKE_UNREADABLE exit=$status"
+            exit 1
+          fi
+          if [ "${result%%[[:space:]]*}" != 296f567fa98fcf5366eaa529b188645d39007da3 ]; then
+            echo "::error::F_R4_PRIVATE_INTAKE_BRANCH_MISMATCH"
+            exit 1
+          fi
+          echo F_R4_FIXED_PRIVATE_INTAKE_REACHABLE
