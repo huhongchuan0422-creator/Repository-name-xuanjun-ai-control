@@ -1,0 +1,35 @@
+name: Read back existing F R4 official preview
+on:
+  push:
+    branches: [codex/f-r4-shanghai-v1-intake-20261210]
+    paths: [.github/workflows/f-r4-shanghai-v1-preview-readback.yml]
+permissions:
+  contents: read
+concurrency:
+  group: f17-wx-development-0130-single
+  cancel-in-progress: false
+jobs:
+  retrieve-existing-preview:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 4
+    steps:
+      - shell: bash
+        run: |
+          set -euo pipefail
+          test "$(hostname -s)" = iZvt5t8tlrm8oiZ
+          test "$(id -un)" = githubrunner
+          test "$(id -u)" -ne 0
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify and seal the already returned WeChat image
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          stage="$HOME/.f17-intake-738aa53e-20261206/f-r4-release-48370244954"
+          test -f "$stage/preview.png" && test ! -L "$stage/preview.png"
+          printf 'F_R4_ORIGINAL_PREVIEW_MIME '
+          file -b --mime-type "$stage/preview.png"
+          "$HOME/actions-runner/externals/node20/bin/node" scripts/f-r4-shanghai-ci.cjs recover-preview "$stage"
