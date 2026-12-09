@@ -72,6 +72,19 @@ function deliverPreview(params, image) {
   for (const [index, chunk] of chunks.entries()) console.log(`F_R4_PREVIEW_PAYLOAD ${index + 1}/${chunks.length} ${chunk}`);
 }
 
+function releasePreview(stage, imagePath, previewProof, params) {
+  const image = fs.readFileSync(imagePath);
+  const png = image.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'));
+  const jpeg = image.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'));
+  check(image.length >= 64 && image.length <= 1048576 && (png || jpeg), 'F_R4_WECHAT_PREVIEW_IMAGE_INVALID');
+  check(!fs.existsSync(previewProof), 'F_R4_PREVIEW_ALREADY_PRESENT');
+  deliverPreview(params, image);
+  saveJson(previewProof, { tree: TREE, image_sha256: sha(image), run: process.env.GITHUB_RUN_ID });
+  fs.unlinkSync(imagePath);
+  fs.unlinkSync(path.join(stage, 'preview-params.json'));
+  console.log(`F_R4_WECHAT_PREVIEW_CREATED ${sha(image)}`);
+}
+
 async function run(operation, stage, gate) {
   check(['preview', 'upload'].includes(operation), 'F_R4_INVALID_OPERATION');
   const projectPath = path.join(stage, 'project');
@@ -96,7 +109,7 @@ async function run(operation, stage, gate) {
   }
 
   const restore = [console.log, console.error, console.warn, process.stdout.write, process.stderr.write];
-  let image, result, marker;
+  let result, marker;
   try {
     console.log = console.error = console.warn = () => {};
     process.stdout.write = process.stderr.write = () => true;
@@ -112,8 +125,6 @@ async function run(operation, stage, gate) {
     if (operation === 'preview') {
       result = await ci.preview({ ...execution, desc: 'F R4 same-store preview', pagePath: 'pages/checkout/index',
         searchQuery: 'scene=' + encodeURIComponent(params.scene), qrcodeFormat: 'image', qrcodeOutputDest: imagePath });
-      image = fs.readFileSync(imagePath);
-      check(image.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')), 'F_R4_WECHAT_PREVIEW_NOT_PNG');
     } else {
       const fence = path.join(path.dirname(stage), 'f-r4-c5a4f648-development-upload-attempted');
       try { fs.mkdirSync(fence, { mode: 0o700 }); }
@@ -130,11 +141,7 @@ async function run(operation, stage, gate) {
     [console.log, console.error, console.warn, process.stdout.write, process.stderr.write] = restore;
   }
   if (operation === 'preview') {
-    deliverPreview(params, image);
-    saveJson(previewProof, { tree: TREE, image_sha256: sha(image), run: process.env.GITHUB_RUN_ID });
-    fs.unlinkSync(imagePath);
-    fs.unlinkSync(path.join(stage, 'preview-params.json'));
-    console.log(`F_R4_WECHAT_PREVIEW_CREATED ${sha(image)}`);
+    releasePreview(stage, imagePath, previewProof, params);
   } else {
     console.log(`F_R4_DEVELOPMENT_VERSION_UPLOADED ${VERSION} ${TREE}`);
   }
@@ -143,6 +150,11 @@ async function run(operation, stage, gate) {
 async function main() {
   const [operation, stage, value, key] = process.argv.slice(2);
   if (operation === 'unseal') unseal(stage, value, key);
+  else if (operation === 'recover-preview') {
+    verifyProject(path.join(stage, 'project'));
+    releasePreview(stage, path.join(stage, 'preview.png'), path.join(stage, 'preview-proof.json'),
+      readJson(path.join(stage, 'preview-params.json')));
+  }
   else await run(operation, stage, value);
 }
 
