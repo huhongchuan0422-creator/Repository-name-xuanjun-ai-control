@@ -16,7 +16,7 @@ async function run(){
  const save=()=>fs.writeFileSync(output,JSON.stringify(receipt,null,2)+'\n',{mode:0o600});
  let locked=false, calls=0,privateKey;
  try {
-  check(process.env.GITHUB_REPOSITORY==='huhongchuan0422-creator/Repository-name-xuanjun-ai-control'&&process.env.GITHUB_REF==='refs/heads/dots/f0132-merchant-entry-v1-20261208'&&process.env.GITHUB_ACTOR_ID==='332398908'&&process.env.GITHUB_EVENT_NAME==='push'&&process.env.GITHUB_RUN_ATTEMPT==='1','F17_WRONG_EXPLICIT_RUN');
+  check(process.env.GITHUB_REPOSITORY==='huhongchuan0422-creator/Repository-name-xuanjun-ai-control'&&process.env.GITHUB_REF==='refs/heads/codex/f0132-submit-preflight-20261209'&&process.env.GITHUB_ACTOR_ID==='332398908'&&process.env.GITHUB_EVENT_NAME==='push'&&process.env.GITHUB_RUN_ATTEMPT==='1','F17_WRONG_EXPLICIT_RUN');
   const v=JSON.parse(fs.readFileSync(process.env.F17_INTAKE_RECEIPT,'utf8'));
   check(v.archive_import==='PASS'&&v.app_id_match==='PASS'&&v.verified_source_count===60&&v.archive_sha256===SHA&&v.run_id===process.env.GITHUB_RUN_ID,'F17_ORIGINAL_INTAKE_FAILED');
   const proof=JSON.parse(fs.readFileSync(process.env.F0132_PREPARED_RECEIPT,'utf8'));
