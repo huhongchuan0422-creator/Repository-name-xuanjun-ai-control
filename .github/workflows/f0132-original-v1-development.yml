@@ -1,7 +1,7 @@
 name: F 0.13.2 original Shanghai V1 development only
 on:
   push:
-    branches: [dots/f0132-merchant-entry-v1-20261208]
+    branches: [codex/f0132-submit-preflight-20261209]
     paths: [.github/workflows/f0132-original-v1-development.yml]
 permissions:
   contents: read
