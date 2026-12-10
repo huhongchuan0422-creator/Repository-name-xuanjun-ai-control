@@ -92,6 +92,7 @@ jobs:
           const TREE = '3bdff3f03176cd979a195a8a981f1e6009d5fd65500e39059ac2b6bb48c7161d';
           const saveJson = (name, value) => fs.writeFileSync(name, JSON.stringify(value) + '\n', { mode: 0o600, flag: 'wx' });
 
+          let phase = 'stage';
           async function preview(stage) {
             const projectPath = path.join(stage, 'project');
             const appid = process.env.WECHAT_MINIPROGRAM_APPID || '';
@@ -106,15 +107,18 @@ jobs:
             try {
               console.log = console.error = console.warn = () => {};
               process.stdout.write = process.stderr.write = () => true;
+              phase = 'ci-import';
               const ci = require(ciRoot);
               const project = new ci.Project({ appid, type: 'miniProgram', projectPath, privateKey,
                 ignores: ['**/*.test.cjs', 'node_modules/**/*'] });
               const setting = { es6: true, es7: true, minify: true };
               const execution = { project, setting, robot: 1, threads: 1, onProgressUpdate: () => {} };
+              phase = 'compile';
               const compiled = await ci.getCompiledResult(execution);
               check(compiled && Object.keys(compiled).some(name => name.endsWith('app.js')), 'F_R4_OFFICIAL_COMPILE_FAILED');
               check(!Object.keys(compiled).filter(name => name.endsWith('.js'))
                 .some(name => /require\s*\([^)]*\.json/.test(String(compiled[name]))), 'F_R4_RUNTIME_JSON_REQUIRE');
+              phase = 'provider-preview';
               await ci.preview({ ...execution, desc: 'F 0.13.14 home session and showcase verification',
               pagePath: 'pages/home/index', qrcodeFormat: 'image', qrcodeOutputDest: path.join(stage, 'preview.jpg') });
           } finally {
@@ -136,6 +140,7 @@ jobs:
             }
             fs.symlinkSync(fs.realpathSync(path.join(original, 'sdk')), path.join(stage, 'sdk'));
             await preview(stage);
+            phase = 'preview-receipt';
             fs.writeFileSync(path.join(stage, 'preview-params.json'), '{}', { mode: 0o600, flag: 'wx' });
             releasePreview(stage, path.join(stage, 'preview.jpg'), path.join(stage, 'preview-proof.json'),
               { receiver: 'LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQklqQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FROEFNSUlCQ2dLQ0FRRUEyTzJ3WHVEY3FnTGwyZFVwUVgzbwp4WmRFUXZlczJCajMraVhrZ0RUb1J2VjdGVHlwS0QwTFh4Ty9MOE8xUHphRzA3ajVBYzNvVkN5RHI2bjNvSTl6CllTY2oyYkRvd0lkcmM1SDVGcTViSVkvaXV5UUdvYTMxMU0vTEF3T3RhbG5MZkhhMGkzMjYwSkNtTWFXZ1c5UWsKOFViMmVmRFJSN3dzd0NrVFZkSytJcjY3WHNyMU80c0RTMjEvaWdicUNWc0w4Q3lRUE1oQWhranBuVC9ndkNuVgpvZU9Edkk5WGUxN2Q2S3REa2dhUmlkT1FHSVNsNUxzM3RpbnJWaXNVVnNvVmM3MWw0UXJIY0lmOFBUcTdqeUNvCnppQnRWNVlzNTFjclJ1WHVTYUFvaS9uSHFJTnpibGExWE4wb2ZFWStsKzZGT3dVZGxIUU1jaUJOVVpSYm1lSmQKdFFJREFRQUIKLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg==' });
@@ -143,6 +148,9 @@ jobs:
           }
           main().catch(error => {
             console.error(/^F_R4_[A-Z0-9_]+$/.test(error?.message) ? error.message : 'F_01314_HOME_PREVIEW_FAILED');
+            const rawCodes = [error?.errCode, error?.code, error?.cause?.code];
+            const safeCode = rawCodes.find(code => Number.isInteger(code) || ['ECONNRESET','ETIMEDOUT','ECONNREFUSED','EPIPE','EAI_AGAIN','ENOTFOUND','EACCES','ENOENT'].includes(code));
+            console.error('F_01314_PREVIEW_DIAGNOSTIC', phase, safeCode ?? 'NO_CODE');
             process.exitCode = 1;
           });
           NODE
