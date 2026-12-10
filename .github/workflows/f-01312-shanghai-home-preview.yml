@@ -1,0 +1,143 @@
+name: F 0.13.12 private home preview
+on:
+  push:
+    branches: [codex/f-r4-shanghai-v1-intake-20261210]
+    paths: [.github/workflows/f-01312-shanghai-home-preview.yml]
+permissions:
+  contents: read
+concurrency:
+  group: f17-wx-development-0130-single
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 12
+    steps:
+      - name: Verify original Shanghai CI host and identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(hostname -s)" = iZvt5t8tlrm8oiZ
+          test "$(id -un)" = githubrunner
+          test "$(id -u)" -ne 0
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Generate a private home preview of the frozen F 0.13.12 client tree
+        shell: bash
+        env:
+          WECHAT_MINIPROGRAM_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
+          WECHAT_MINIPROGRAM_PRIVATE_KEY: ${{ secrets.WECHAT_MINIPROGRAM_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          base="$HOME/.f17-intake-738aa53e-20261206"
+          original="$base/f-01311-preview-48436473815"
+          stage="$base/f-01312-home-preview-$GITHUB_RUN_ID"
+          script="$RUNNER_TEMP/f-01312-home-preview-$GITHUB_RUN_ID.cjs"
+          cat > "$script" <<'NODE'
+          'use strict';
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const crypto = require('node:crypto');
+          const { normalizeUploadKey } = require(path.join(process.env.GITHUB_WORKSPACE, 'scripts/community_mini_key.cjs'));
+          const APPID_PIN = 'd8f3512a938702c7b77f75749d485cdd3c548dfb0725adecf955b10747f6d0f2';
+          const sha = value => crypto.createHash('sha256').update(value).digest('hex');
+          const readJson = name => JSON.parse(fs.readFileSync(name, 'utf8'));
+          const check = (condition, code) => { if (!condition) throw Error(code); };
+          
+          function verifyProject(projectPath, expected) {
+            function list(dir, base = '') {
+              return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+                const name = base + entry.name;
+                if (entry.isDirectory()) return list(path.join(dir, entry.name), name + '/');
+                check(entry.isFile() && /^[A-Za-z0-9_./-]+$/.test(name), 'F_R4_UNSAFE_PROJECT_TREE');
+                return [name];
+              });
+            }
+            const names = list(projectPath).sort();
+            check(names.length === 60, 'F_R4_WRONG_SOURCE_COUNT');
+            const map = Object.fromEntries(names.map(name => [name, sha(fs.readFileSync(path.join(projectPath, name)))]));
+            check(sha(JSON.stringify(map)) === expected, 'F_R4_TARGET_TREE_MISMATCH');
+          }
+          
+          function deliverPreview(params, image) {
+            const key = crypto.randomBytes(32);
+            const nonce = crypto.randomBytes(12);
+            const cipher = crypto.createCipheriv('aes-256-gcm', key, nonce);
+            cipher.setAAD(Buffer.from('F-R4-shanghai-v1-preview'));
+            const data = Buffer.concat([cipher.update(image), cipher.final(), cipher.getAuthTag()]);
+            const recipient = crypto.createPublicKey({ key: b64(params.receiver), format: 'der', type: 'spki' });
+            const envelope = JSON.stringify({ version: 1,
+              key: crypto.publicEncrypt({ key: recipient, oaepHash: 'sha256' }, key).toString('base64'),
+              nonce: nonce.toString('base64'), sealed: data.toString('base64') });
+            const chunks = Buffer.from(envelope).toString('base64').match(/.{1,1800}/g);
+            for (const [index, chunk] of chunks.entries()) console.log(`F_R4_PREVIEW_PAYLOAD ${index + 1}/${chunks.length} ${chunk}`);
+          }
+          
+          function releasePreview(stage, imagePath, previewProof, params) {
+            const image = fs.readFileSync(imagePath);
+            const png = image.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'));
+            const jpeg = image.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'));
+            check(image.length >= 64 && image.length <= 1048576 && (png || jpeg), 'F_R4_WECHAT_PREVIEW_IMAGE_INVALID');
+            check(!fs.existsSync(previewProof), 'F_R4_PREVIEW_ALREADY_PRESENT');
+            deliverPreview(params, image);
+            saveJson(previewProof, { tree: TREE, image_sha256: sha(image), run: process.env.GITHUB_RUN_ID });
+            fs.unlinkSync(imagePath);
+            fs.unlinkSync(path.join(stage, 'preview-params.json'));
+            console.log(`F_R4_WECHAT_PREVIEW_CREATED ${sha(image)}`);
+          }
+          const b64 = value => Buffer.from(value, 'base64');
+          const TREE = '182c790745299e88787dd7693ccb6e27c1c253389deab71f187e7397eb74f682';
+          const saveJson = (name, value) => fs.writeFileSync(name, JSON.stringify(value) + '\n', { mode: 0o600, flag: 'wx' });
+
+          async function preview(stage) {
+            const projectPath = path.join(stage, 'project');
+            const appid = process.env.WECHAT_MINIPROGRAM_APPID || '';
+            check(/^wx[0-9a-f]{16}$/.test(appid) && sha(appid) === APPID_PIN
+              && readJson(path.join(projectPath, 'project.config.json')).appid === appid, 'F_R4_WRONG_APPID');
+            verifyProject(projectPath, '182c790745299e88787dd7693ccb6e27c1c253389deab71f187e7397eb74f682');
+            const ciRoot = path.join(stage, 'sdk', 'node_modules', 'miniprogram-ci');
+            check(readJson(path.join(ciRoot, 'package.json')).version === '2.1.31', 'F_R4_WRONG_OFFICIAL_CI');
+            const privateKey = normalizeUploadKey(process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY);
+            delete process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY;
+            const restore = [console.log, console.error, console.warn, process.stdout.write, process.stderr.write];
+            try {
+              console.log = console.error = console.warn = () => {};
+              process.stdout.write = process.stderr.write = () => true;
+              const ci = require(ciRoot);
+              const project = new ci.Project({ appid, type: 'miniProgram', projectPath, privateKey,
+                ignores: ['**/*.test.cjs', 'node_modules/**/*'] });
+              const setting = { es6: true, es7: true, minify: true };
+              const execution = { project, setting, robot: 1, threads: 1, onProgressUpdate: () => {} };
+              const compiled = await ci.getCompiledResult(execution);
+              check(compiled && Object.keys(compiled).some(name => name.endsWith('app.js')), 'F_R4_OFFICIAL_COMPILE_FAILED');
+              check(!Object.keys(compiled).filter(name => name.endsWith('.js'))
+                .some(name => /require\s*\([^)]*\.json/.test(String(compiled[name]))), 'F_R4_RUNTIME_JSON_REQUIRE');
+              await ci.preview({ ...execution, desc: 'F 0.13.12 merchant workbench verification',
+              pagePath: 'pages/home/index', qrcodeFormat: 'image', qrcodeOutputDest: path.join(stage, 'preview.jpg') });
+          } finally {
+              [console.log, console.error, console.warn, process.stdout.write, process.stderr.write] = restore;
+            }
+          }
+          
+          async function main() {
+            const [original, stage] = process.argv.slice(2);
+            verifyProject(path.join(original, 'project'), 'b1c8ce3d8fdfa3237f4001f57aa32d3e599afc5da4ed952dcfa692ab1cc337e0');
+            fs.mkdirSync(stage, { mode: 0o700 });
+            fs.cpSync(path.join(original, 'project'), path.join(stage, 'project'), { recursive: true });
+            fs.writeFileSync(path.join(stage, 'project', 'f-collection-code.js'), Buffer.from('J3VzZSBzdHJpY3QnOwoKY29uc3QgRl9DQVNISUVSX0VOVFJZID0gJ2h0dHBzOi8vdWsud2Vud2Vud2VueWl5aXlpLndvcmsvY29tbXVuaXR5LWYtMDEzMC9nby8nOwoKZnVuY3Rpb24gbWF0Y2hlc0NvbGxlY3Rpb25FbnRyeShwYWNrZXQsIHNjZW5lKSB7CiAgaWYgKHBhY2tldC5raW5kID09PSAnUkVMRUFTRV9NSU5JX0NPTExFQ1RJT05fQ09ERScpIHsKICAgIHJldHVybiBwYWNrZXQucGFnZSA9PT0gJ3BhZ2VzL2NoZWNrb3V0L2luZGV4JyAmJgogICAgICAhT2JqZWN0LnByb3RvdHlwZS5oYXNPd25Qcm9wZXJ0eS5jYWxsKHBhY2tldCwgJ2ZpeGVkX3VybCcpICYmCiAgICAgICFPYmplY3QucHJvdG90eXBlLmhhc093blByb3BlcnR5LmNhbGwocGFja2V0LCAnbG9jYXRvcicpOwogIH0KICByZXR1cm4gcGFja2V0LmtpbmQgPT09ICdTRUxGX0hPU1RFRF9DQVNISUVSX0VOVFJZX1FSJyAmJiAvXnd4bl9bYS1mMC05XXsyOH0kLy50ZXN0KHNjZW5lKSAmJgogICAgdHlwZW9mIHBhY2tldC5sb2NhdG9yID09PSAnc3RyaW5nJyAmJiAvXmZ4W2EtZjAtOV17MjR9JC8udGVzdChwYWNrZXQubG9jYXRvcikgJiYKICAgIHBhY2tldC5maXhlZF91cmwgPT09IEZfQ0FTSElFUl9FTlRSWSArIHBhY2tldC5sb2NhdG9yICYmIHBhY2tldC5taW1lID09PSAnaW1hZ2UvcG5nJyAmJgogICAgcGFja2V0LmFwcHJvdmFsX3ZlcmlmaWVkID09PSB0cnVlICYmIHR5cGVvZiBwYWNrZXQucGF5YWJsZSA9PT0gJ2Jvb2xlYW4nICYmCiAgICB0eXBlb2YgcGFja2V0LnBheW1lbnRfcHJvZHVjdF9hZG1pdHRlZCA9PT0gJ2Jvb2xlYW4nICYmICghcGFja2V0LnBheWFibGUgfHwgcGFja2V0LnBheW1lbnRfcHJvZHVjdF9hZG1pdHRlZCk7Cn0KCi8vIFdvcmtiZW5jaCBvbmx5LiBUaGUgYXV0aG9yaXplZCBtZXJjaGFudCgpIGFkYXB0ZXIgb3ducyB0aGUgc2Vzc2lvbiBhbmQKLy8gd29ya3NwYWNlLiBUaGUgcmVzcG9uc2UgZG9lcyBub3QgaXRzZWxmIGdyYW50IGFjY2VzcyBvciBjb25maXJtIHBheW1lbnQuCmFzeW5jIGZ1bmN0aW9uIHJlYWRPd25Db2xsZWN0aW9uQ29kZSh7IG1lcmNoYW50LCByZWFkQ29udGV4dCwgdmVyaWZ5Qnl0ZXMgfSkgewogIGNvbnN0IGNvbnRleHQgPSByZWFkQ29udGV4dCgpOwogIGlmICghY29udGV4dCB8fCAhY29udGV4dC5zY2VuZSB8fCAhY29udGV4dC53b3Jrc3BhY2UpIHJldHVybiB7IHN0YXRlOiAnVU5CT1VORCcgfTsKICBsZXQgcGFja2V0OwogIHRyeSB7CiAgICBwYWNrZXQgPSBhd2FpdCBtZXJjaGFudChjb250ZXh0LnNjZW5lLCAnY29sbGVjdGlvbl9jb2RlJywgeyB3b3Jrc3BhY2U6IGNvbnRleHQud29ya3NwYWNlIH0pOwogIH0gY2F0Y2ggKF8pIHsgcmV0dXJuIHsgc3RhdGU6ICdVTkJPVU5EJyB9OyB9CiAgaWYgKHJlYWRDb250ZXh0KCkgIT09IGNvbnRleHQgfHwgIXBhY2tldCB8fCBwYWNrZXQuc2NlbmUgIT09IGNvbnRleHQuc2NlbmUgfHwKICAgICAgcGFja2V0LnBheW1lbnRfY29tcGxldGVkICE9PSBmYWxzZSB8fCAhbWF0Y2hlc0NvbGxlY3Rpb25FbnRyeShwYWNrZXQsIGNvbnRleHQuc2NlbmUpIHx8CiAgICAgICFbJ2ltYWdlL3BuZycsICdpbWFnZS9qcGVnJ10uaW5jbHVkZXMocGFja2V0Lm1pbWUpIHx8CiAgICAgIHR5cGVvZiBwYWNrZXQuc2hhMjU2ICE9PSAnc3RyaW5nJyB8fCAhL15bMC05YS1mXXs2NH0kLy50ZXN0KHBhY2tldC5zaGEyNTYpIHx8CiAgICAgIHR5cGVvZiBwYWNrZXQuY29udGVudF9iYXNlNjQgIT09ICdzdHJpbmcnIHx8IHBhY2tldC5jb250ZW50X2Jhc2U2NC5sZW5ndGggPCA0NCB8fAogICAgICBwYWNrZXQuY29udGVudF9iYXNlNjQubGVuZ3RoID4gMTMzMzMzNiB8fCBwYWNrZXQuY29udGVudF9iYXNlNjQubGVuZ3RoICUgNCAhPT0gMCB8fAogICAgICAhL15bQS1aYS16MC05Ky9dKz17MCwyfSQvLnRlc3QocGFja2V0LmNvbnRlbnRfYmFzZTY0KSB8fAogICAgICAhKHBhY2tldC5taW1lID09PSAnaW1hZ2UvcG5nJyA/IHBhY2tldC5jb250ZW50X2Jhc2U2NC5zdGFydHNXaXRoKCdpVkJPUncwS0dnbycpIDoKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgcGFja2V0LmNvbnRlbnRfYmFzZTY0LnN0YXJ0c1dpdGgoJy85ai8nKSkgfHwKICAgICAgdHlwZW9mIHZlcmlmeUJ5dGVzICE9PSAnZnVuY3Rpb24nKSByZXR1cm4geyBzdGF0ZTogJ1VOQk9VTkQnIH07CiAgdHJ5IHsKICAgIGlmIChhd2FpdCB2ZXJpZnlCeXRlcyhwYWNrZXQuY29udGVudF9iYXNlNjQsIHBhY2tldC5zaGEyNTYsIHBhY2tldC5taW1lKSAhPT0gdHJ1ZSB8fAogICAgICAgIHJlYWRDb250ZXh0KCkgIT09IGNvbnRleHQpIHJldHVybiB7IHN0YXRlOiAnVU5CT1VORCcgfTsKICB9IGNhdGNoIChfKSB7IHJldHVybiB7IHN0YXRlOiAnVU5CT1VORCcgfTsgfQogIHJldHVybiB7IHN0YXRlOiAnVkVSSUZJRURfQ09MTEVDVElPTl9FTlRSWV9OT1RfUkVDRUlQVCcsIGltYWdlOiBwYWNrZXQuY29udGVudF9iYXNlNjQsIG1pbWU6IHBhY2tldC5taW1lIH07Cn0KCm1vZHVsZS5leHBvcnRzID0geyByZWFkT3duQ29sbGVjdGlvbkNvZGUgfTsK', 'base64'));
+            fs.symlinkSync(fs.realpathSync(path.join(original, 'sdk')), path.join(stage, 'sdk'));
+            await preview(stage);
+            fs.writeFileSync(path.join(stage, 'preview-params.json'), '{}', { mode: 0o600, flag: 'wx' });
+            releasePreview(stage, path.join(stage, 'preview.jpg'), path.join(stage, 'preview-proof.json'),
+              { receiver: 'MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAt1vOOgk/MVfdAnsCpJt3OUtsQJXsYi8vn4IUQXSyzUGXl+pi9wh8aK0FTacqHnS/BXOzN57bh0QSWHvRkSNM3djpnniMJrVrI6E205pMybZRauzVDTaGb9ljpaJ1mNSVcCktZxfVEi0Wuk16vukShkh2y5SbHfP+Mttor+ltK8tgBMx8z6TWBvhEKXaPAAo5ZsmzP/ghEgj4fsRoCsuKimSovOoc7sBH0bqTHw/x8Yku/yq50kMVBlwUE18KXrNHllPwXAYZMFwJM1gFuGII6k8rf363DOetw/XLBkZdlIqqUglKZpo4g65iSguAYca7Upas0sB86NulKmITrbsEQFiR8fxaNv0QsbubMsavL/fxpIUI2OoPbVaeXOxDm5aCgOUv35DZf9RlGc+fYVt5jv45jFTjX/LYqzYi8AGjWpi4dOidN4OftrV033qGeCVbLZTXanNNDZxfjnLDtUTIPf0N0OjZ0URkNiR3di5l8Xw9tldW4dESgd8XXotbHC6rAgMBAAE=' });
+            console.log('F_01312_PRIVATE_HOME_PREVIEW_READY 182c790745299e88787dd7693ccb6e27c1c253389deab71f187e7397eb74f682');
+          }
+          main().catch(error => {
+            console.error(/^F_R4_[A-Z0-9_]+$/.test(error?.message) ? error.message : 'F_01312_HOME_PREVIEW_FAILED');
+            process.exitCode = 1;
+          });
+          NODE
+          "$HOME/actions-runner/externals/node20/bin/node" "$script" "$original" "$stage"
