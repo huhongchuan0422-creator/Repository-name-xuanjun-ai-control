@@ -1,0 +1,84 @@
+name: Recover the existing F 0.13.14 private preview
+on:
+  push:
+    branches: [codex/f-r4-shanghai-v1-intake-20261210]
+    paths: [.github/workflows/f-01314-shanghai-preview-receipt.yml]
+permissions:
+  contents: read
+jobs:
+  receipt:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 5
+    steps:
+      - name: Verify original Shanghai host and recover the sealed preview receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(hostname -s)" = iZvt5t8tlrm8oiZ
+          test "$(id -un)" = githubrunner
+          test "$(id -u)" -ne 0
+          stage="$HOME/.f17-intake-738aa53e-20261206/f-01314-home-preview-48496207226"
+          test -O "$stage" && test -O "$stage/preview.jpg" && test ! -L "$stage/preview.jpg"
+          "$HOME/actions-runner/externals/node20/bin/node" - "$stage" <<'NODE'
+          'use strict';
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const crypto = require('node:crypto');
+          const sha = value => crypto.createHash('sha256').update(value).digest('hex');
+          const check = (condition, code) => { if (!condition) throw Error(code); };
+          function verifyProject(projectPath, expected) {
+            function list(dir, base = '') {
+              return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+                const name = base + entry.name;
+                if (entry.isDirectory()) return list(path.join(dir, entry.name), name + '/');
+                check(entry.isFile() && /^[A-Za-z0-9_./-]+$/.test(name), 'F_R4_UNSAFE_PROJECT_TREE');
+                return [name];
+              });
+            }
+            const names = list(projectPath).sort();
+            check(names.length === 69, 'F_R4_WRONG_SOURCE_COUNT');
+            const map = Object.fromEntries(names.map(name => [name, sha(fs.readFileSync(path.join(projectPath, name)))]));
+            check(sha(JSON.stringify(map)) === expected, 'F_R4_TARGET_TREE_MISMATCH');
+          }
+          
+          function deliverPreview(params, image) {
+            const key = crypto.randomBytes(32);
+            const nonce = crypto.randomBytes(12);
+            const cipher = crypto.createCipheriv('aes-256-gcm', key, nonce);
+            cipher.setAAD(Buffer.from('F-R4-shanghai-v1-preview'));
+            const data = Buffer.concat([cipher.update(image), cipher.final(), cipher.getAuthTag()]);
+            const recipient = crypto.createPublicKey({ key: b64(params.receiver), format: 'der', type: 'spki' });
+            const envelope = JSON.stringify({ version: 1,
+              key: crypto.publicEncrypt({ key: recipient, oaepHash: 'sha256' }, key).toString('base64'),
+              nonce: nonce.toString('base64'), sealed: data.toString('base64') });
+            const chunks = Buffer.from(envelope).toString('base64').match(/.{1,1800}/g);
+            for (const [index, chunk] of chunks.entries()) console.log(`F_R4_PREVIEW_PAYLOAD ${index + 1}/${chunks.length} ${chunk}`);
+          }
+          
+          function releasePreview(stage, imagePath, previewProof, params) {
+            const image = fs.readFileSync(imagePath);
+            const png = image.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'));
+            const jpeg = image.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'));
+            check(image.length >= 64 && image.length <= 1048576 && (png || jpeg), 'F_R4_WECHAT_PREVIEW_IMAGE_INVALID');
+            check(!fs.existsSync(previewProof), 'F_R4_PREVIEW_ALREADY_PRESENT');
+            deliverPreview(params, image);
+            saveJson(previewProof, { tree: TREE, image_sha256: sha(image), run: '48496207226' });
+            fs.unlinkSync(imagePath);
+            fs.unlinkSync(path.join(stage, 'preview-params.json'));
+            console.log(`F_R4_WECHAT_PREVIEW_CREATED ${sha(image)}`);
+          }
+          const b64 = value => Buffer.from(value, 'base64');
+          const TREE = '3bdff3f03176cd979a195a8a981f1e6009d5fd65500e39059ac2b6bb48c7161d';
+          const saveJson = (name, value) => fs.writeFileSync(name, JSON.stringify(value) + '\n', { mode: 0o600, flag: 'wx' });
+          const stage = process.argv[2];
+          try {
+            verifyProject(path.join(stage, 'project'), TREE);
+            releasePreview(stage, path.join(stage, 'preview.jpg'), path.join(stage, 'preview-proof.json'), { receiver: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2O2wXuDcqgLl2dUpQX3oxZdEQves2Bj3+iXkgDToRvV7FTypKD0LXxO/L8O1PzaG07j5Ac3oVCyDr6n3oI9zYScj2bDowIdrc5H5Fq5bIY/iuyQGoa311M/LAwOtalnLfHa0i3260JCmMaWgW9Qk8Ub2efDRR7wswCkTVdK+Ir67Xsr1O4sDS21/igbqCVsL8CyQPMhAhkjpnT/gvCnVoeODvI9Xe17d6KtDkgaRidOQGISl5Ls3tinrVisUVsoVc71l4QrHcIf8PTq7jyCoziBtV5Ys51crRuXuSaAoi/nHqINzbla1XN0ofEY+l+6FOwUdlHQMciBNUZRbmeJdtQIDAQAB' });
+            console.log('F_01314_PRIVATE_HOME_PREVIEW_READY 3bdff3f03176cd979a195a8a981f1e6009d5fd65500e39059ac2b6bb48c7161d');
+          } catch (error) {
+            console.error(/^F_R4_[A-Z0-9_]+$/.test(error?.message) ? error.message : 'F_01314_RECEIPT_RECOVERY_FAILED');
+            process.exitCode = 1;
+          }
+          NODE
