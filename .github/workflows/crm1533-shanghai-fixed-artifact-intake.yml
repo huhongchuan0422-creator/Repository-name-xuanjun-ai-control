@@ -1,0 +1,43 @@
+name: CRM1533 Shanghai fixed artifact intake
+on:
+  push:
+    branches: [codex/crm1533-fixed-artifact-intake]
+    paths: [.github/workflows/crm1533-shanghai-fixed-artifact-intake.yml]
+permissions:
+  actions: read
+concurrency:
+  group: crm1533-shanghai-fixed-artifact-intake
+  cancel-in-progress: false
+jobs:
+  intake:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.ref == 'refs/heads/codex/crm1533-fixed-artifact-intake'
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 8
+    steps:
+      - name: Stage the original CI artifact without installing
+        shell: bash
+        env:
+          ARTIFACT_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(id -un)" = githubrunner
+          test "$(hostname)" = iZvt5t8tlrm8oiZ
+          directory="$HOME/.cache/xuanjun-crm1533-intake"
+          mkdir -p -- "$directory"
+          test ! -L "$directory" && test -O "$directory"
+          target="$directory/pr122-customer-center-49482bd.zip"
+          expected=68c6d293818143320f4c8c08b5d79889ec1bc1cfd6c7ac837d1cb8c66b2307f5
+          if [[ ! -e "$target" ]]; then
+            temporary="$(mktemp "$directory/.artifact.XXXXXXXX")"
+            trap 'rm -f -- "$temporary"' EXIT
+            curl --fail --silent --show-error --location --max-time 120 --proto '=https' --proto-redir '=https' \
+              --header "Authorization: Bearer $ARTIFACT_TOKEN" \
+              --header 'Accept: application/vnd.github+json' \
+              --output "$temporary" \
+              'https://api.github.com/repos/huhongchuan0422-creator/Repository-name-xuanjun-ai-control/actions/artifacts/15916474389/zip'
+            printf '%s  %s\n' "$expected" "$temporary" | sha256sum --check --status
+            mv --no-clobber -- "$temporary" "$target"
+          fi
+          test -f "$target" && test ! -L "$target"
+          printf '%s  %s\n' "$expected" "$target" | sha256sum --check
