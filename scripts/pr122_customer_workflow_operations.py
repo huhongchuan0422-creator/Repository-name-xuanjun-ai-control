@@ -21,6 +21,27 @@ from scripts.pr122_account_admission import readonly_probe as probe
 PROBE_RECEIPT=Path('/var/lib/xuanjun-customer-channel/readonly-admission-20261017/result.json')
 
 
+def require_absent_probe():
+    for path in (PROBE_RECEIPT.parent, bootstrap.CONTROL/'OWNER_EXECUTE_INTENT.json',
+                 PROBE_RECEIPT.parent.parent/'READONLY_ADMISSION_TRUST.json'):
+        try: os.lstat(path)
+        except FileNotFoundError: continue
+        raise Denied('PROBE_ORIGINAL_TRANSACTION_PRESENT')
+
+
+def live_check(value):
+    need(value['state']=='READONLY_OBSERVED_ACCOUNT_CREATION_HOLD' and value['hostname']==account.HOST
+         and value['account']==account.ACCOUNT and value['mutations']==0 and value['creation_authorized'] is False
+         and value['approved_payload_sha256']==probe.APPROVED_SHA and value['receipt']['state']=='ABSENT'
+         and value['fixture_preconditions_satisfied'] is True and value['absence_snapshot_stable'] is True
+         and value['canonical_lock']['named_inode_stable'] is True
+         and value['canonical_lock']['acquired_at_observation'] is True
+         and value['target_package_identity']['actual_digest_matches'] is True,
+         'LIVE_PROBE_UNPROVEN')
+    return {key:value[key] for key in ('hostname','account','approved_payload_sha256','observed_at_utc')} | {
+        'observation_sha256':digest(canonical(value))}
+
+
 class OriginalOperations:
     def __init__(self,release,folder,plan,inputs):
         need(type(inputs) is dict and set(inputs)=={'schema','stages'} and inputs['schema']==1
@@ -70,6 +91,10 @@ class OriginalOperations:
 
     def _observe(self,stage):
         if stage=='PROBE':
+            if self.input(stage)=={'mode':'SIGNED_LIVE_READONLY'}:
+                record=self._record(stage,'PROBE_VERIFIED')
+                need(record['metadata']['approved_payload_sha256']==probe.APPROVED_SHA,'LIVE_PROBE_DRIFT')
+                return self._cp(canonical(record),record['metadata'])
             value=resume.read_private(PROBE_RECEIPT);raw=PROBE_RECEIPT.read_bytes()
             need(set(self.input(stage))=={'receipt_sha256'} and digest(raw)==self.input(stage)['receipt_sha256'],
                  'PROBE_EXACT_EXISTING_RECEIPT')
@@ -157,7 +182,19 @@ class OriginalOperations:
 
     def execute(self,stage,lease):
         lease.assert_active()
-        if stage=='PROBE':raise Denied('HOLD:EXISTING_SUCCESSFUL_PROBE_PIN_REQUIRED')
+        if stage=='PROBE':
+            if self.input(stage)!={'mode':'SIGNED_LIVE_READONLY'}:
+                raise Denied('HOLD:EXISTING_SUCCESSFUL_PROBE_PIN_REQUIRED')
+            preparation._guard(lease,stage,probe)
+            need(all(row['adopt_receipt_sha256'] is None for row in self.plan['workflow_contract']['stages']),
+                 'FRESH_PROBE_FIRST_INSTALL_ONLY')
+            require_absent_probe()
+            ns=probe.load_approved(Path(account.__file__).read_bytes())
+            metadata=live_check(probe.run(ns))
+            preparation._guard(lease,stage,probe)
+            require_absent_probe()
+            lease.record_stage(stage,'PROBE_VERIFIED',metadata)
+            return self._observe(stage)
         if stage=='ACCOUNT':preparation.account_once(lease)
         elif stage=='RUNTIME':runtime_stage.rebuild_runtime(lease)
         elif stage=='POLICY_RESTORE':preparation.restore_policy(lease)

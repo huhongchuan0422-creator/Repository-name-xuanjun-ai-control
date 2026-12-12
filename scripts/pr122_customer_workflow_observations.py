@@ -135,7 +135,7 @@ def collect(folder, *, wheel_directory='/root/pr122-runtime-wheels', artifact_zi
             artifact_id=None, ci_run_id=None, release_module=None, runtime_module=None,
             account_module=None, bootstrap_module=None, channel_module=None,
             probe_receipt=None, platform=None, venv_tree=None, stdlib=None, native=None,
-            reports=None):
+            reports=None, fresh_probe=False):
     release_module = release_module or release
     runtime_module = runtime_module or runtime
     account_module = account_module or account
@@ -214,7 +214,12 @@ def collect(folder, *, wheel_directory='/root/pr122-runtime-wheels', artifact_zi
         if static is None: raise Denied('STATIC_PLAN_UNPROVEN')
         return {'static_plan': json.loads(json.dumps(static))}
 
-    producers = {'PROBE': lambda: {'receipt_sha256': probe_sha}, 'ACCOUNT': account_input,
+    # A fresh check is explicitly selected before signing, never on a failed read.
+    if fresh_probe:
+        if probe_receipt is not None or probe_sha is not None or any(r['section']=='probe' for r in reports):
+            raise Denied('FRESH_PROBE_CONFLICT')
+        operations.require_absent_probe()
+    producers = {'PROBE': lambda: ({'mode':'SIGNED_LIVE_READONLY'} if fresh_probe else {'receipt_sha256': probe_sha}), 'ACCOUNT': account_input,
                  'RUNTIME': runtime_input, 'POLICY_RESTORE': policy_input,
                  'CHANNEL_REBIND': channel_input,
                  'CUSTOMER_APPLY': customer_input}
@@ -251,10 +256,11 @@ def main():
     ap.add_argument('--artifact-zip')
     ap.add_argument('--artifact-id', type=int)
     ap.add_argument('--ci-run', type=int)
+    ap.add_argument('--fresh-probe', action='store_true')
     a = ap.parse_args()
     reports = []
     value = collect(a.source, wheel_directory=a.wheel_directory, artifact_zip_sha256=a.artifact_zip,
-                    artifact_id=a.artifact_id, ci_run_id=a.ci_run, reports=reports)
+                    artifact_id=a.artifact_id, ci_run_id=a.ci_run, reports=reports, fresh_probe=a.fresh_probe)
     for row in reports: print('OBSERVATION_HOLD ' + json.dumps(row, sort_keys=True), file=sys.stderr)
     print(json.dumps(value, sort_keys=True))
 

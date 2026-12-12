@@ -117,7 +117,11 @@ def validate_inputs(plan,inputs,manifest,raw):
         need(type(value) is dict and digest(canonical(value))==row['input_sha256']
              and row['implementation_sha256']==files[IMPLEMENTATIONS[name]]['sha256'],'REQUEST_STAGE_BINDING')
     s=inputs['stages'];probe=s['PROBE']
-    need(set(probe)=={'receipt_sha256'} and hex64(probe['receipt_sha256'])
+    if probe=={'mode':'SIGNED_LIVE_READONLY'}:
+        need(all(row['adopt_receipt_sha256'] is None for row in plan['workflow_contract']['stages']),
+             'FRESH_PROBE_FIRST_INSTALL_ONLY')
+    else:
+        need(set(probe)=={'receipt_sha256'} and hex64(probe['receipt_sha256'])
          and plan['workflow_contract']['stages'][0]['adopt_receipt_sha256']==probe['receipt_sha256'],'REQUEST_EXISTING_PROBE_REQUIRED')
     a=s['ACCOUNT']
     need(set(a)=={'account','argv_sha256','platform_sha256'} and a['account']==account.ACCOUNT

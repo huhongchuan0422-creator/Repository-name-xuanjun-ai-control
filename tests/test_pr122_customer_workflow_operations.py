@@ -532,3 +532,52 @@ class OriginalOperationsTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+import unittest
+from unittest.mock import Mock,patch
+from scripts import pr122_customer_workflow_operations as o
+from scripts.pr122_customer_core import Denied
+from pathlib import Path
+
+class LiveProbe(unittest.TestCase):
+ def setUp(self):
+  self.v=dict(state='READONLY_OBSERVED_ACCOUNT_CREATION_HOLD',hostname=o.account.HOST,account=o.account.ACCOUNT,
+    mutations=0,creation_authorized=False,approved_payload_sha256=o.probe.APPROVED_SHA,observed_at_utc='synthetic',
+    receipt={'state':'ABSENT'},fixture_preconditions_satisfied=True,absence_snapshot_stable=True,
+    canonical_lock=dict(named_inode_stable=True,acquired_at_observation=True),target_package_identity=dict(actual_digest_matches=True))
+  self.lease=Mock(spec=["assert_active","record_stage","stage_contract"])
+  self.lease.data={'stage_records':[]}
+  self.lease.stage_contract.return_value={'adopt_receipt_sha256':None}
+  self.lease.record_stage.side_effect=lambda s,p,m:self.lease.data['stage_records'].append(dict(stage=s,phase=p,metadata=m))
+  self.ops=o.OriginalOperations(None,None,{'source_commit':'a'*40},{'schema':1,'stages':{s:{'mode':'SIGNED_LIVE_READONLY'} for s in o.STAGES}})
+  self.ops.attach(self.lease)
+  self.ops.plan['workflow_contract']={'stages':[{'adopt_receipt_sha256':None} for _ in o.STAGES]}
+ def test_hash(self):
+  self.assertEqual(o.probe.load_approved(Path(o.account.__file__).read_bytes())['ACCOUNT'],o.account.ACCOUNT)
+  with self.assertRaises(ValueError):o.probe.load_approved(b'drift')
+ def test_unproven(self):
+  for key,value in [('mutations',1),('creation_authorized',True),('hostname','other'),('receipt',{'state':'UNKNOWN'}),('fixture_preconditions_satisfied',False),('absence_snapshot_stable',False),('target_package_identity',{'actual_digest_matches':False})]:
+   with self.assertRaises(Denied):o.live_check(self.v|{key:value})
+ def test_conflict(self):
+  for i in range(3):
+   with patch.object(o.os,'lstat',side_effect=[FileNotFoundError]*i+[Mock()]),self.assertRaises(Denied):o.require_absent_probe()
+  with patch.object(o.os,'lstat',side_effect=PermissionError),self.assertRaises(PermissionError):o.require_absent_probe()
+ def test_no_silent_fallback(self):
+  self.ops.inputs['PROBE']={'receipt_sha256':'a'*64}
+  with self.assertRaises(Denied):self.ops.execute('PROBE',self.lease)
+ def test_no_mixed(self):
+  self.ops.plan['workflow_contract']['stages'][1]['adopt_receipt_sha256']='c'*64
+  with patch.object(o.preparation,'_guard'),self.assertRaises(Denied):self.ops.execute('PROBE',self.lease)
+ def test_lease(self):
+  with patch.object(o.preparation,'_guard',side_effect=Denied('X')),self.assertRaises(Denied):self.ops.execute('PROBE',self.lease)
+  self.lease.record_stage.assert_not_called()
+ def test_roundtrip(self):
+  with patch.object(o.preparation,'_guard') as guard,patch.object(o,'require_absent_probe'),patch.object(o.probe,'run',return_value=self.v) as run:
+   cp=self.ops.execute('PROBE',self.lease)
+   self.assertTrue(self.ops.verify('PROBE',cp))
+   self.assertEqual(guard.call_count,2)
+   self.assertEqual(run.call_count,1)
+   self.lease.data['stage_records'][0]['metadata']['observation_sha256']='0'*64
+   self.assertFalse(self.ops.verify('PROBE',cp))
+
