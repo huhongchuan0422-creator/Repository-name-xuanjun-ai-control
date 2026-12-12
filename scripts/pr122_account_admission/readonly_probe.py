@@ -6,7 +6,7 @@ import stat
 import datetime
 import re
 
-APPROVED_SHA = '0baaf83bcb171168d0e44431fe27f595f059cbc92a25740dbbf6b048287d932c'
+APPROVED_SHA = 'b7fa3654094484ab80bcec5b36df211ccd44375d8f3d6e6244e380b4b726bd8c'
 TOOLS = ('/usr/sbin/useradd', '/usr/sbin/nologin', '/usr/bin/passwd', '/usr/bin/sudo')
 HOOKS = ('/etc/shadow-maint/useradd-pre.d', '/etc/shadow-maint/useradd-post.d', '/etc/useradd.d')
 BOOLS = ('fixed_useradd_flags_supported', 'no_account_creation_hooks', 'no_supplementary_group_defaults')

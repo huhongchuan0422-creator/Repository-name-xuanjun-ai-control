@@ -197,8 +197,19 @@ def archive_binding(folder,manifest,manifest_raw):
     return digest(raw)
 
 def github(path):
-    token=private_path(CONFIG/'github-readonly-token');st=token.stat();need(st.st_uid==0 and not st.st_mode&0o077,'GITHUB_READONLY_CREDENTIAL')
-    req=urllib.request.Request('https://api.github.com/repos/'+REPO+'/'+path,headers={'Authorization':'Bearer '+token.read_text().strip(),'Accept':'application/vnd.github+json','User-Agent':'PR122-Customer-Controlled-Release'})
+    headers={'Accept':'application/vnd.github+json','User-Agent':'PR122-Customer-Controlled-Release'}
+    credential=CONFIG/'github-readonly-token'
+    try:
+        credential.lstat()
+    except FileNotFoundError:
+        import re
+        need(re.fullmatch(r'(?:issues/comments/[0-9]+|actions/(?:artifacts|runs)/[0-9]+|git/commits/[a-f0-9]{40})',path),
+             'UNEXPECTED_PUBLIC_METADATA_PATH')
+    else:
+        token=private_path(credential);st=token.stat()
+        need(st.st_uid==0 and not st.st_mode&0o077,'GITHUB_READONLY_CREDENTIAL')
+        headers['Authorization']='Bearer '+token.read_text().strip()
+    req=urllib.request.Request('https://api.github.com/repos/'+REPO+'/'+path,headers=headers)
     from scripts.pr122_customer_providers import NoRedirect
     with urllib.request.build_opener(NoRedirect()).open(req,timeout=15) as r:
         raw=r.read(2_000_001);need(len(raw)<=2_000_000,'GITHUB_RESPONSE_LIMIT');return json.loads(raw)

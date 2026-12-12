@@ -52,6 +52,17 @@ def collect_fixture(adapter):
                 result['paths'][parent] = metadata(adapter, parent)
             verified = safe(result['paths'][parent], directory=True)
         result['paths'][path] = metadata(adapter, path) if verified else {'state': 'UNKNOWN'}
+    boxes = ('/var/mail/' + ACCOUNT, '/var/spool/mail/' + ACCOUNT)
+    if all(result['paths'][p]['state'] == 'UNKNOWN' for p in boxes):
+        check = getattr(adapter, 'mail_spool_state', None)
+        if callable(check):
+            try:
+                state = check()
+            except (OSError, KeyError):
+                state = 'UNKNOWN'
+            if state in ('ABSENT', 'PRESENT'):
+                for p in boxes:
+                    result['paths'][p] = {'state': state}
     return result
 
 def metadata(adapter, path):
@@ -197,6 +208,35 @@ class OS:
     getpwnam = staticmethod(pwd.getpwnam)
     getgrnam = staticmethod(grp.getgrnam)
     lstat = staticmethod(os.lstat)
+
+    def mail_spool_state(self):
+        """Check just the service mailbox, without following a writable entry."""
+        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+        with contextlib.ExitStack() as stack:
+            def directory(parent, name):
+                fd = os.open(name, flags, dir_fd=parent)
+                stack.callback(os.close, fd)
+                return fd
+            root = directory(None, '/var')
+            spool = directory(root, 'spool')
+            for fd in (root, spool):
+                st = os.fstat(fd)
+                if st.st_uid or st.st_gid or st.st_mode & 0o7022:
+                    return 'UNKNOWN'
+            alias = os.stat('mail', dir_fd=root, follow_symlinks=False)
+            if (not stat.S_ISLNK(alias.st_mode) or alias.st_uid or alias.st_gid
+                    or os.readlink('mail', dir_fd=root) not in ('spool/mail', '/var/spool/mail')):
+                return 'UNKNOWN'
+            box = directory(spool, 'mail')
+            st = os.fstat(box)
+            if (st.st_uid or st.st_gid != grp.getgrnam('mail').gr_gid
+                    or stat.S_IMODE(st.st_mode) not in (0o755, 0o775)):
+                return 'UNKNOWN'
+            try:
+                os.stat(ACCOUNT, dir_fd=box, follow_symlinks=False)
+            except FileNotFoundError:
+                return 'ABSENT'
+            return 'PRESENT'
 
     @contextlib.contextmanager
     def lock_existing(self, path):
