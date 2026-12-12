@@ -189,7 +189,7 @@ def restore(backup_file,target,backup_key,keys,active_key):
 
 def main():
     runtime_actions=('serve','worker','geo-worker')
-    ap=argparse.ArgumentParser();ap.add_argument('action',choices=(*runtime_actions,'publisher','import-authority','import-geo-authority','import-identity-mapping','import-change-authority','issue-preview-delivery','integrity','backup','restore-isolated'));ap.add_argument('--input');ap.add_argument('--output');args=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('action',choices=(*runtime_actions,'publisher','import-authority','import-geo-authority','reconcile-geo-search','import-identity-mapping','import-change-authority','issue-preview-delivery','integrity','backup','restore-isolated'));ap.add_argument('--input');ap.add_argument('--output');args=ap.parse_args()
     if os.geteuid()!=0 and args.action not in runtime_actions:raise SystemExit('HOLD: PROTECTED_OPERATOR_REQUIRED')
     if os.uname().nodename!=HOST:raise SystemExit('HOLD: WRONG_HOST')
     config=None
@@ -275,6 +275,9 @@ def main():
             result={'geo_search':run_scheduled(c) if selected==FULL else {'state':'NOT_CONNECTED'}}
         elif args.action=='import-authority':
             result=c.import_authority(json.loads(private_path(args.input).read_bytes()),base64.b64decode(config['authority_verify_key'],validate=True))
+        elif args.action=='reconcile-geo-search':
+            from scripts.pr122_customer_geo_search import reconcile_without_receipt
+            result=reconcile_without_receipt(c,json.loads(private_path(args.input).read_bytes()))
         elif args.action=='import-geo-authority':
             from scripts.pr122_customer_geo import import_authority as import_geo_authority
             result=import_geo_authority(c,json.loads(private_path(args.input).read_bytes()),base64.b64decode(config['authority_verify_key'],validate=True))

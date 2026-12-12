@@ -29,6 +29,11 @@ CREATE TABLE IF NOT EXISTS geo_search_reservations(
     project TEXT NOT NULL, run_id TEXT NOT NULL, budget_ref TEXT NOT NULL, calls INTEGER NOT NULL,
     PRIMARY KEY(project,run_id)
 );
+CREATE TABLE IF NOT EXISTS geo_search_reconciliations(
+    project TEXT NOT NULL, run_id TEXT NOT NULL, question_id TEXT NOT NULL,
+    evidence_sha256 TEXT NOT NULL, recorded_at INTEGER NOT NULL,
+    PRIMARY KEY(project,run_id,question_id)
+);
 CREATE TABLE IF NOT EXISTS geo_observations(
     project TEXT NOT NULL, observation_id TEXT NOT NULL, source_ref TEXT NOT NULL,
     question_id TEXT NOT NULL, payload BLOB NOT NULL, actor TEXT NOT NULL,
@@ -235,9 +240,11 @@ class Geo:
         plan = json.loads(self.c.decrypt(row['payload'],'geo-search-run:'+project_id+':'+run_id))
         planned_ids = [question['id'] for question in plan['execution_plan']['questions']]
         received_ids = [receipt['question_id'] for receipt in receipts]
+        skipped_ids = {item['question_id'] for item in self.c.db.execute(
+            'SELECT question_id FROM geo_search_reconciliations WHERE project=? AND run_id=?',(project_id,run_id))}
         return {'run_id':run_id,'state':row['state'],'created_at':row['created_at'],
                 'planned_questions':len(planned_ids), 'receipts':len(receipts),'question_ids':received_ids,
-                'reconciliation_question_id':next((qid for qid in planned_ids if qid not in received_ids),None)
+                'reconciliation_question_id':next((qid for qid in planned_ids if qid not in received_ids and qid not in skipped_ids),None)
                 if row['state']=='UNKNOWN' else None}
 
     def brand(self, project):

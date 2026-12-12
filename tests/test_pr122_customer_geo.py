@@ -316,7 +316,7 @@ class GeoTests(unittest.TestCase):
    self.c.geo.command(self.owner,{**cmd,'idempotency_key':'synthetic-worker-third'})
 
  def test_scheduled_worker_preserves_receipts_after_interruption(self):
-  from scripts.pr122_customer_geo_search import SearchCatalog,run_scheduled
+  from scripts.pr122_customer_geo_search import SearchCatalog,reconcile_without_receipt,run_scheduled
   qset='interruption-v1'
   questions=[{'id':f'q-{i}','language':'zh-CN','prompt':f'Question {i}'} for i in range(1,4)]
   raw=canonical({'schema_version':1,'question_set_id':qset,'questions':questions})
@@ -352,6 +352,14 @@ class GeoTests(unittest.TestCase):
                    (run['run_id'],3,['q-1']))
   self.assertEqual(latest['reconciliation_question_id'],'q-2')
   self.assertEqual(calls,['Question 1','Question 2'])
+  data={'project_id':self.scope['project_id'],'run_id':run['run_id'],
+        'question_id':'q-2','evidence_sha256':'a'*64}
+  with self.assertRaises(Conflict):
+   reconcile_without_receipt(self.c,{**data,'question_id':'q-3'})
+  self.assertEqual(reconcile_without_receipt(self.c,data)['state'],'QUEUED')
+  self.assertEqual(run_scheduled(self.c)['state'],'PARTIAL')
+  self.assertEqual(calls,['Question 1','Question 2','Question 3'])
+  self.assertEqual(self.c.geo.latest_search(self.scope['project_id'])['question_ids'],['q-1','q-3'])
 
  def test_original_factory_full_handler_snapshot_command_and_readback(self):
   self.admit();status,snap=self.wire('geo/snapshot',self.scope);self.assertEqual(status,200);self.assertEqual(snap['tenant_id'],'tenant-a')

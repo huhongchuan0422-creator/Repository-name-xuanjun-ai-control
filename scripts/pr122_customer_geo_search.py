@@ -2,8 +2,9 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
-from scripts.pr122_customer_core import Denied, Unavailable, canonical, identifier, private_path
+from scripts.pr122_customer_core import Conflict, Denied, Unavailable, canonical, identifier, private_path
 from scripts.pr122_customer_providers import post_json
 
 RESPONSES_ENDPOINT = 'https://api.openai.com/v1/responses'
@@ -146,6 +147,29 @@ def run_scheduled(center):
         return drain_one(center)
 
 
+def reconcile_without_receipt(center, data):
+    """Record operator reconciliation without treating missing evidence as a receipt."""
+    if type(data) is not dict or set(data)!={'project_id','run_id','question_id','evidence_sha256'}:
+        raise ValueError('GEO_SEARCH_RECONCILIATION_FIELDS')
+    project,run_id,question_id = (identifier(data[key]) for key in ('project_id','run_id','question_id'))
+    digest = data['evidence_sha256']
+    if type(digest) is not str or not re.fullmatch(r'[0-9a-f]{64}',digest):
+        raise ValueError('GEO_SEARCH_RECONCILIATION_EVIDENCE')
+    with center.tx():
+        latest = center.geo.latest_search(project)
+        if (not latest or latest['run_id']!=run_id or latest['state']!='UNKNOWN'
+            or latest['reconciliation_question_id']!=question_id):
+            raise Conflict('GEO_SEARCH_RECONCILIATION_STATE')
+        center.db.execute('INSERT INTO geo_search_reconciliations VALUES(?,?,?,?,?)',
+                          (project,run_id,question_id,digest,center.now()))
+        skip_count = center.db.execute('SELECT count(*) FROM geo_search_reconciliations WHERE project=? AND run_id=?',
+                                       (project,run_id)).fetchone()[0]
+        state = 'PARTIAL' if latest['receipts']+skip_count==latest['planned_questions'] else 'QUEUED'
+        center.db.execute('UPDATE geo_search_runs SET state=? WHERE project=? AND run_id=?',(state,project,run_id))
+        center.audit(project,'system','GEO_SEARCH_RECONCILED_NO_RECEIPT',run_id)
+    return {'run_id':run_id,'question_id':question_id,'state':state}
+
+
 def drain_one(center):
     """Consume one queued question and commit its receipt and queue state together."""
     geo = center.geo
@@ -163,7 +187,9 @@ def drain_one(center):
             'SELECT question_id,payload FROM geo_search_receipts WHERE project=? AND run_id=?',
             (subject,run_id)).fetchall()
         recorded_ids = {row['question_id'] for row in recorded}
-        pending = [item for item in plan['questions'] if item['id'] not in recorded_ids]
+        skipped_ids = {row['question_id'] for row in center.db.execute(
+            'SELECT question_id FROM geo_search_reconciliations WHERE project=? AND run_id=?',(subject,run_id))}
+        pending = [item for item in plan['questions'] if item['id'] not in recorded_ids and item['id'] not in skipped_ids]
         question = pending[0]
         center.db.execute("UPDATE geo_search_runs SET state='RUNNING' WHERE project=? AND run_id=?",
                           (subject,run_id))
@@ -185,7 +211,7 @@ def drain_one(center):
         if len(pending)==1:
             results = [receipt,*(json.loads(center.decrypt(row['payload'],aad_prefix+row['question_id']))
                                  for row in recorded)]
-            complete = all(item['provider_state']=='completed' and item['answers']
+            complete = not skipped_ids and all(item['provider_state']=='completed' and item['answers']
                            and any(call.get('status')=='completed' for call in item['search_calls'])
                            for item in results)
             state = 'COMPLETED' if complete else 'PARTIAL'
