@@ -100,11 +100,11 @@ def render(c,uid,project,page_key,version):
     # Server-generated context is outside source code; it is never a client claim.
     body=body.replace('</body>',footer+'</body>',1) if '</body>' in body else body+footer
     def hashes(items):return ' '.join("'sha256-"+base64.b64encode(bytes.fromhex(digest(x.encode()))).decode()+"'" for x in items)
-    scoped='https://wenwenwenyiyiyi.work'+PREFIX+project+'/'
-    csp="default-src 'none'; script-src "+scoped+" https://wenwenwenyiyiyi.work/customer/center/feedback.js "+hashes(parser.scripts)+"; style-src "+scoped+" https://wenwenwenyiyiyi.work/customer/center/feedback.css "+hashes(parser.styles)+"; img-src "+scoped+"; connect-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; worker-src 'none'"
+    scoped='https://xuanjunai.xin'+PREFIX+project+'/'
+    csp="default-src 'none'; script-src "+scoped+" https://xuanjunai.xin/customer/center/feedback.js "+hashes(parser.scripts)+"; style-src "+scoped+" https://xuanjunai.xin/customer/center/feedback.css "+hashes(parser.styles)+"; img-src "+scoped+"; connect-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; worker-src 'none'"
     # Feedback is same-origin API only. Preview code is trusted application code
     # (same privilege as customer app.js), never customer-supplied documents.
-    csp=csp.replace("connect-src 'none'","connect-src https://wenwenwenyiyiyi.work/customer/center/api/")
+    csp=csp.replace("connect-src 'none'","connect-src https://xuanjunai.xin/customer/center/api/")
     return body.encode(),TYPES['.html'],csp
 
 
