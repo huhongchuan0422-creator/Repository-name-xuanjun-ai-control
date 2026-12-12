@@ -1,16 +1,33 @@
 """TEST ONLY: original temporary Center and original HTTP handler over stdio.
 No socket, live DB, credentials, source material, provider or production command.
 """
-import json,sys
+import hashlib,json,sys
 from tests.test_pr122_customer_geo_versions import VersionTests
 from tests.test_pr122_customer_geo import Wire
 from scripts import pr122_customer_http as http,pr122_customer_ops as ops
 from scripts.pr122_customer_core import canonical
+from scripts.pr122_customer_geo_search import SearchCatalog,drain_one
 
 fixture=VersionTests('test_original_import_factory_http_snapshot_hit_without_new_ledger')
 fixture.setUp()
 fixture.seed();fixture.admit(version_document_id=fixture.document_id)
 revision=1
+catalog=None
+
+def synthetic_response(url,body,headers):
+ assert body['input']=='Which official page explains the example service?'
+ return {'id':'synthetic-browser-search','model':'synthetic-search-model','status':'completed',
+         'usage':{'input_tokens':20,'output_tokens':12},'output':[
+          {'type':'web_search_call','status':'completed','action':{'sources':[]}},
+          {'type':'message','role':'assistant','content':[
+           {'type':'output_text','text':'The example service is described on its official about page.',
+            'annotations':[{'type':'url_citation','url':'https://example.invalid/about',
+                            'title':'Example about'}]}]}]}
+
+def factory():
+ center=fixture.factory()
+ center.geo.search_catalog=catalog
+ return center
 
 def reply(data):
  print(json.dumps(data),flush=True)
@@ -25,6 +42,25 @@ try:
   if command.get('control')=='stats':
    row=fixture.c.db.execute('SELECT revision FROM geo_brand WHERE project=?',('project-a',)).fetchone()
    reply({'brand_revision':row[0] if row else 0,'commands':fixture.c.db.execute('SELECT count(*) FROM geo_commands').fetchone()[0]});continue
+  if command.get('control')=='enable-search-fixture':
+   revision+=1
+   qset='synthetic-v1'
+   bank=canonical({'schema_version':1,'question_set_id':qset,'questions':[
+    {'id':'synthetic-search-question','language':'zh-CN','prompt':'Which official page explains the example service?'}]})
+   source=fixture.root/'geo-browser-bank.json'
+   source.write_bytes(bank);source.chmod(0o600)
+   profile={'id':'synthetic-search','label':'隔离搜索方案'}
+   fixture.admit(revision=revision,version_document_id=fixture.document_id,sampling_profiles=[profile],
+                sampling_question_sets={qset:hashlib.sha256(bank).hexdigest()})
+   catalog=SearchCatalog({
+    'profiles':{profile['id']:{'model':'synthetic-search-model','budget_ref':'synthetic-browser-budget',
+                             'max_questions':1,'max_calls':1,'max_output_tokens':100}},
+    'question_sets':{qset:str(source)},'markets':{'not fixed':None},'api_key':'synthetic-only',
+   },transport=synthetic_response)
+   fixture.c.geo.search_catalog=catalog
+   reply({'controlled':'synthetic-search-enabled'});continue
+  if command.get('control')=='drain-search-fixture':
+   reply(drain_one(fixture.c));continue
   options=command['options'];url=command['url']
   if not url.startswith('/customer/center/api/') or '?' in url:raise ValueError('TEST_ROUTE_REQUIRED')
   body=(options.get('body') or '').encode();method=options.get('method','GET')
@@ -35,7 +71,7 @@ try:
    headers['Cookie']=http.COOKIE+'='+fixture.users['owner']['token']
   request=(method+' '+url+' HTTP/1.1'+chr(13)+chr(10)+(chr(13)+chr(10)).join(k+': '+v for k,v in headers.items())+chr(13)+chr(10)+chr(13)+chr(10)).encode()+body
   wire=Wire(request)
-  http.App(fixture.factory,ops.Providers({}),'https://wenwenwenyiyiyi.work','.',
+  http.App(factory,ops.Providers({}),'https://wenwenwenyiyiyi.work','.',
            source_identity=lambda *_:'isolated-geo-browser').handler()(wire,('synthetic',0),object())
   head,raw=wire.output.getvalue().split(bytes([13,10,13,10]),1)
   response={'status':int(head.split(b' ')[1]),'body':json.loads(raw)}

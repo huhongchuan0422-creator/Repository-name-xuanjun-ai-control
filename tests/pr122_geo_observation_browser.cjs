@@ -142,6 +142,36 @@ async function check(browser, width) {
   assert.equal(await separate.evaluate(()=>sessionStorage.getItem('xj_csrf')),null);
   assert.equal(await separate.locator('.livebadge').textContent(),'真实服务未核实');
   console.log('Center login, same-tab GEO write/readback, and new-tab protection passed at viewport '+width);
+
+  async function control(name){
+   await requests;
+   child.stdin.write(JSON.stringify({control:name})+'\n');
+   return read();
+  }
+  assert.equal((await control('enable-search-fixture')).controlled,'synthetic-search-enabled');
+  await page.goto(origin+'/geo-v4/live.html?project=project-a');
+  await page.locator('#geo-runtime-guard').waitFor({state:'detached'});
+  await settings.locator('summary').click();
+  await settings.locator('[name="profile_id"]').selectOption('synthetic-search');
+  await settings.getByRole('button',{name:'保存采样设置'}).click();
+  await settings.getByText('采样设置已保存。',{exact:true}).waitFor();
+  const start=brand.getByRole('button',{name:'开始 AI 诊断'});
+  await start.click();
+  await brand.getByText(/已有诊断任务等待执行或回执/).waitFor();
+  assert.equal(await start.isDisabled(),true);
+  assert.equal((await control('drain-search-fixture')).state,'COMPLETED');
+  if(width<600)await page.getByRole('button',{name:'打开导航'}).click();
+  await page.locator('#nav button[onclick="go(\'diagnosis\')"]').click();
+  const runPanel=page.locator('#geo-search-receipts');
+  await runPanel.locator('summary').click();
+  await runPanel.getByRole('button',{name:'刷新运行状态'}).click();
+  await runPanel.getByText(/搜索回执已齐/).waitFor();
+  await runPanel.getByRole('button',{name:'查看本题原回答'}).click();
+  await runPanel.getByText('已读取本题原回答。',{exact:true}).waitFor();
+  assert.match(await runPanel.locator('pre').textContent(),/The example service is described/);
+  assert.equal(await runPanel.getByRole('link',{name:'Example about'}).getAttribute('href'),'https://example.invalid/about');
+  assert.deepEqual(errors,[]);
+  console.log('GEO automatic queue, synthetic worker, and source readback passed at viewport '+width);
  } finally {
   await context.close();
   child.stdin.end();

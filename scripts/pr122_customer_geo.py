@@ -183,12 +183,14 @@ class Geo:
 
     def latest_search(self, project_id):
         row = self.c.db.execute(
-            '''SELECT runs.run_id,runs.state,runs.created_at,
-                      (SELECT COUNT(*) FROM geo_search_receipts
-                       WHERE project=runs.project AND run_id=runs.run_id) AS receipts
-               FROM geo_search_runs AS runs WHERE runs.project=? ORDER BY runs.rowid DESC LIMIT 1''',
+            'SELECT run_id,state,created_at FROM geo_search_runs WHERE project=? ORDER BY rowid DESC LIMIT 1',
             (project_id,)).fetchone()
-        return dict(row) if row else None
+        if not row:
+            return None
+        receipts = self.c.db.execute(
+            'SELECT question_id FROM geo_search_receipts WHERE project=? AND run_id=? ORDER BY rowid',
+            (project_id,row['run_id'])).fetchall()
+        return {**dict(row),'receipts':len(receipts),'question_ids':[r['question_id'] for r in receipts]}
 
     def brand(self, project):
         row = self.c.db.execute('SELECT revision,payload FROM geo_brand WHERE project=?',
@@ -327,6 +329,75 @@ class Geo:
             aad = 'geo-search-receipt:'+p['id']+':'+run_id+':'+question_id
             return 200, {'run_id':run_id,'question_id':question_id,
                          'receipt':json.loads(self.c.decrypt(row['payload'],aad))}
+
+    def compare_search(self, uid, body):
+        fields = {'project_id','tenant_id','customer_id','before_run_id','after_run_id'}
+        if type(body) is not dict or set(body) != fields:
+            raise ValueError('GEO_SEARCH_COMPARE_FIELDS')
+        ids = [identifier(body[name]) for name in ('before_run_id','after_run_id')]
+        with self.c.tx():
+            project, _ = self.subject(uid,body)
+            if not self.entitlement(project)['enabled']:
+                raise Denied('GEO_ENTITLEMENT_REQUIRED')
+            rows = [self.c.db.execute(
+                'SELECT rowid,state,payload FROM geo_search_runs WHERE project=? AND run_id=?',
+                (project['id'],run_id)).fetchone() for run_id in ids]
+            if any(row is None for row in rows):
+                return 404, {'error':'GEO_SEARCH_RUN_NOT_FOUND'}
+            if rows[0]['rowid']>=rows[1]['rowid']:
+                raise ValueError('GEO_SEARCH_COMPARE_ORDER')
+            if any(row['state'] not in ('COMPLETED','PARTIAL') for row in rows):
+                raise Conflict('GEO_SEARCH_COMPARE_INCOMPLETE')
+            plans = [json.loads(self.c.decrypt(row['payload'],'geo-search-run:'+project['id']+':'+run_id))
+                     for row,run_id in zip(rows,ids)]
+            def scope(plan):
+                execution = plan['execution_plan']
+                return (plan['brand_website'],plan['settings'],plan['question_set_sha256'],
+                        execution['profile']['model'],execution['profile']['max_output_tokens'],
+                        execution['location'],execution['questions'])
+            if scope(plans[0])!=scope(plans[1]):
+                raise Conflict('GEO_SEARCH_COMPARE_SCOPE_CHANGED')
+            try:
+                host = urlsplit(plans[0]['brand_website']).hostname
+            except ValueError:
+                host = None
+            if not host:
+                raise Conflict('GEO_SEARCH_COMPARE_WEBSITE_REQUIRED')
+            def read(run_id):
+                result = {}
+                for row in self.c.db.execute(
+                    'SELECT question_id,payload FROM geo_search_receipts WHERE project=? AND run_id=?',
+                    (project['id'],run_id)):
+                    qid = row['question_id']
+                    aad = 'geo-search-receipt:'+project['id']+':'+run_id+':'+qid
+                    item = json.loads(self.c.decrypt(row['payload'],aad))
+                    if (item.get('provider_state')!='completed' or not item.get('model')
+                        or not any(call.get('status')=='completed' for call in item.get('search_calls',[]))
+                        or not any((part.get('text') or '').strip() for part in item.get('answers',[]))):
+                        continue
+                    match = False
+                    for part in item['answers']:
+                        for citation in part.get('annotations',[]):
+                            url = citation.get('url')
+                            if citation.get('type')!='url_citation' or not isinstance(url,str):
+                                continue
+                            try:
+                                parsed = urlsplit(url)
+                                match = match or (parsed.scheme in ('http','https') and parsed.hostname==host
+                                                  and not parsed.username and not parsed.password)
+                            except ValueError:
+                                continue
+                    result[qid] = (item['model'],match)
+                return result
+            before,after = [read(run_id) for run_id in ids]
+            questions = [q['id'] for q in plans[0]['execution_plan']['questions']]
+            paired = [qid for qid in questions if qid in before and qid in after and before[qid][0]==after[qid][0]]
+            return 200, {'before_run_id':ids[0],'after_run_id':ids[1],
+                         'status':'READY' if paired else 'INSUFFICIENT',
+                         'planned_questions':len(questions),'paired_questions':len(paired),
+                         'paired_question_ids':paired,
+                         'before_same_host':sum(before[qid][1] for qid in paired),
+                         'after_same_host':sum(after[qid][1] for qid in paired)}
 
     def import_observation(self, uid, project, form):
         fields = {'question_id', 'question', 'question_set', 'entry_point', 'model', 'language',
@@ -468,6 +539,8 @@ class Geo:
             return self.observation(uid,body)
         if operation == 'geo/search-receipt':
             return self.search_receipt(uid,body)
+        if operation == 'geo/search-compare':
+            return self.compare_search(uid,body)
         if operation == 'geo/snapshot':
             return 200, self.snapshot(uid,body)
         if operation == 'geo/command-status':

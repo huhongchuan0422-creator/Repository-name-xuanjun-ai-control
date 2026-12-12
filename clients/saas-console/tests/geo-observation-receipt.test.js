@@ -61,3 +61,13 @@ test('readback must echo the observation identifier before returning evidence',a
  const record=await valid.observation({...subject,observation_id:observationId});
  assert.equal(record.evidence.online,null);
 });
+
+test('search readback must match the requested run and question',async()=>{
+ const query={...subject,run_id:'geo-example-run',question_id:'example-question'};
+ const service=transport(async(url,{body})=>{
+  assert.ok(url.endsWith('/geo/search-receipt'));
+  assert.deepEqual(JSON.parse(body),query);
+  return Response.json({run_id:query.run_id,question_id:'different',receipt:{answers:[]}});
+ });
+ await assert.rejects(service.searchReceipt(query),{message:'GEO_SEARCH_RECEIPT_MISMATCH'});
+});

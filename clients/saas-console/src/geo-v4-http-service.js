@@ -37,6 +37,20 @@ export function makeGeoHttpService({
    if(result.observation_id!==body.observation_id||result.method!=='MANUAL'||!result.evidence)throw new ApiFailure('GEO_OBSERVATION_RECEIPT_MISMATCH');
    return result;
   },
+  async searchReceipt(body){
+   const result=await request('search-receipt',body,false);
+   if(result.run_id!==body.run_id||result.question_id!==body.question_id||!result.receipt){
+    throw new ApiFailure('GEO_SEARCH_RECEIPT_MISMATCH');
+   }
+   return result.receipt;
+  },
+  async compareSearch(body){
+   const result=await request('search-compare',body,false);
+   if(result.before_run_id!==body.before_run_id||result.after_run_id!==body.after_run_id){
+    throw new ApiFailure('GEO_SEARCH_COMPARE_RECEIPT_MISMATCH');
+   }
+   return result;
+  },
   async snapshot(body,{actorId}={}){
    const result=await request('snapshot',body,false);
    if(result.tenant_id!==body.tenant_id||result.project_id!==body.project_id||result.customer_id!==body.customer_id)throw new ApiFailure('GEO_SNAPSHOT_SUBJECT_MISMATCH');

@@ -240,10 +240,11 @@ class GeoTests(unittest.TestCase):
             {'type':'web_search_call','status':'completed','action':{'sources':[]}},
             {'type':'message','role':'assistant','content':[
              {'type':'output_text','text':'Synthetic answer','annotations':[
-              {'type':'url_citation','url':'https://example.invalid/about'}]}]}]}
+              {'type':'url_citation','url':'https://example.invalid/about' if len(calls)==1
+               else 'https://example.invalid.elsewhere.invalid/about'}]}]}]}
   self.c.geo.search_catalog=SearchCatalog({
    'profiles':{profile['id']:{'model':'synthetic-model','budget_ref':'synthetic-budget',
-                            'max_questions':1,'max_output_tokens':100,'max_calls':1}},
+                            'max_questions':1,'max_output_tokens':100,'max_calls':2}},
    'question_sets':{qset:str(source)},'markets':{'not fixed':None},'api_key':'synthetic-only',
   },transport=transport)
   self.c.geo.command(self.owner,self.cmd)
@@ -259,8 +260,16 @@ class GeoTests(unittest.TestCase):
   self.assertEqual(answer['receipt']['answers'][0]['annotations'][0]['url'],'https://example.invalid/about')
   self.assertEqual(answer['receipt']['usage']['input_tokens'],20)
   with self.assertRaises(Denied):self.c.geo.search_receipt(self.other,query)
+  second=self.c.geo.command(self.owner,{**cmd,'idempotency_key':'synthetic-worker-again'})
+  self.assertEqual(drain_one(self.c),{'run_id':second['run_id'],'state':'COMPLETED'})
+  compare={**self.scope,'before_run_id':run['run_id'],'after_run_id':second['run_id']}
+  status,comparison=self.c.geo.compare_search(self.owner,compare)
+  self.assertEqual(status,200)
+  self.assertEqual(comparison['paired_questions'],1)
+  self.assertEqual((comparison['before_same_host'],comparison['after_same_host']),(1,0))
+  with self.assertRaises(Denied):self.c.geo.compare_search(self.other,compare)
   with self.assertRaisesRegex(Unavailable,'GEO_SEARCH_BUDGET_EXHAUSTED'):
-   self.c.geo.command(self.owner,{**cmd,'idempotency_key':'synthetic-worker-again'})
+   self.c.geo.command(self.owner,{**cmd,'idempotency_key':'synthetic-worker-third'})
 
  def test_original_factory_full_handler_snapshot_command_and_readback(self):
   self.admit();status,snap=self.wire('geo/snapshot',self.scope);self.assertEqual(status,200);self.assertEqual(snap['tenant_id'],'tenant-a')

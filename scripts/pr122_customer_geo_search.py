@@ -96,7 +96,7 @@ class SearchCatalog:
         search_calls = [item for item in outputs if item.get('type')=='web_search_call']
         answers = [part for item in outputs if item.get('type')=='message' and item.get('role')=='assistant'
                    for part in item.get('content',[]) if part.get('type')=='output_text']
-        return {'response_id':response['id'],'model':response.get('model'),
+        return {'response_id':response['id'],'model':response.get('model'),'question':question['prompt'],
                 'provider_state':response.get('status'),'usage':response.get('usage'),
                 'search_calls':search_calls,'answers':answers,
                 'budget_ref':profile['budget_ref']}

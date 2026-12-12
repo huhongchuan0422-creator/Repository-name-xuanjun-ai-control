@@ -140,7 +140,7 @@ function maskUnboundDemo(doc,v){
  if(!v.results)maskRegions(doc,['.reportbanner','.comparison','.rowline'],'真实效果数据未接入或数据不足');
  if(!v.results||!v.next_round)maskRegions(doc,['.callnext'],v.results?'下一轮资格与任务创建状态未接入':'真实效果数据未接入或数据不足');
  for(const el of doc.querySelectorAll('select')){
-  if(!v.scope&&!el.closest?.('#geo-manual-evidence,#geo-sampling-settings'))el.disabled=true;
+  if(!v.scope&&!el.closest?.('#geo-manual-evidence,#geo-sampling-settings,#geo-search-receipts'))el.disabled=true;
  }
 }
 function bindDiagnosis(doc,d){
@@ -426,6 +426,144 @@ function hydrateSampling(window,document,getRuntime,refresh){
  });
 }
 
+function hydrateSearchComparison(window,document,getRuntime){
+ const r=getRuntime(),run=r?.snapshot?.diagnosis_run;
+ const active=document.querySelector('#nav button.active')?.textContent?.trim()||'';
+ const anchor=/效果/.test(active)?document.querySelector('.pagetop'):null;
+ const existing=document.querySelector('#geo-search-comparison');
+ if(!anchor||!run||typeof r.service?.compareSearch!=='function'){
+  existing?.remove();
+  return;
+ }
+ const key=JSON.stringify([r.me?.user_id,r.project.tenant,r.project.id,run.run_id]);
+ if(existing?.dataset.scope===key)return;
+ existing?.remove();
+ const card=document.createElement('section');
+ card.id='geo-search-comparison';
+ card.className='card section';
+ card.dataset.scope=key;
+ const title=document.createElement('h2');
+ title.textContent='两轮同题答复对照';
+ const form=document.createElement('form');
+ for(const [name,label,value] of [['before_run_id','前一轮运行号',''],['after_run_id','后一轮运行号',run.run_id]]){
+  const field=document.createElement('label'),input=document.createElement('input');
+  input.name=name;
+  input.required=true;
+  input.pattern='geo_[a-f0-9]{32}';
+  input.value=value;
+  field.append(label+' ',input);
+  form.append(field,document.createElement('br'));
+ }
+ const submit=document.createElement('button'),status=document.createElement('p');
+ submit.type='submit';
+ submit.textContent='核对两轮';
+ status.setAttribute('role','status');
+ form.append(submit,status);
+ card.append(title,form);
+ anchor.insertAdjacentElement('afterend',card);
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(submit.disabled)return;
+  const fields=new window.FormData(form);
+  submit.disabled=true;
+  status.textContent='正在比较同一范围的问题。';
+  try{
+   const result=await r.service.compareSearch({project_id:r.project.id,tenant_id:r.project.tenant,
+    customer_id:r.project.customer||null,before_run_id:fields.get('before_run_id'),after_run_id:fields.get('after_run_id')});
+   const current=getRuntime();
+   if(!card.isConnected||current?.me?.user_id!==r.me?.user_id||current?.project?.id!==r.project.id
+    ||current.project.tenant!==r.project.tenant||current.project.customer!==r.project.customer)return;
+   status.textContent=result.status==='READY'
+    ?'可比 '+result.paired_questions+' / '+result.planned_questions+' 题。前一轮有 '+result.before_same_host
+     +' 题出现官网同域引用，后一轮有 '+result.after_same_host+' 题。引用正文与发布影响待核。'
+    :'两轮没有同时具备有效搜索回执的同题样本。';
+  }catch(error){
+   status.textContent=error?.status===409?'两轮尚未完成或采样条件不同，暂无法比较。'
+    :'无法读取对应轮次，请核对运行号和项目权限。';
+  }finally{submit.disabled=false}
+ });
+}
+
+function hydrateSearchReceipts(window,document,getRuntime,refresh){
+ const anchor=document.querySelector('#issuelist');
+ const r=getRuntime(),run=r?.snapshot?.diagnosis_run;
+ const existing=document.querySelector('#geo-search-receipts');
+ if(!anchor||!run||typeof r.service?.searchReceipt!=='function'){
+  existing?.remove();
+  return;
+ }
+ const key=JSON.stringify([r.me?.user_id,r.project.tenant,r.project.id,run.run_id,run.state,run.question_ids]);
+ if(existing?.dataset.scope===key)return;
+ const wasOpen=Boolean(existing?.open);
+ existing?.remove();
+ const panel=document.createElement('details');
+ panel.id='geo-search-receipts';
+ panel.dataset.scope=key;
+ panel.open=wasOpen;
+ const summary=document.createElement('summary');
+ summary.textContent='AI 搜索逐题回执';
+ const stateLabel={QUEUED:'等待执行',RUNNING:'正在搜索',COMPLETED:'搜索回执已齐',
+  PARTIAL:'部分题目证据不足',STOPPED_AUTHORITY:'权限变化，已停止',UNKNOWN:'有请求结果待查'};
+ const description=document.createElement('p');
+ description.textContent=(stateLabel[run.state]||'运行状态待查')+' · '+run.run_id;
+ const reload=document.createElement('button');
+ reload.type='button';
+ reload.textContent='刷新运行状态';
+ reload.addEventListener('click',()=>refresh());
+ const select=document.createElement('select'),label=document.createElement('label');
+ label.append('题号 ',select);
+ for(const id of run.question_ids||[])select.add(new window.Option(id,id));
+ label.hidden=!select.options.length;
+ const read=document.createElement('button');
+ read.type='button';
+ read.textContent='查看本题原回答';
+ read.hidden=!select.options.length;
+ const status=document.createElement('p'),body=document.createElement('pre'),links=document.createElement('ul');
+ status.setAttribute('role','status');
+ body.style.whiteSpace='pre-wrap';
+ body.style.overflowWrap='anywhere';
+ links.setAttribute('aria-label','本题原始来源');
+ panel.append(summary,description,reload,label,read,status,body,links);
+ anchor.insertAdjacentElement('afterend',panel);
+ read.addEventListener('click',async()=>{
+  const id=select.value;
+  if(!id||read.disabled)return;
+  read.disabled=true;
+  status.textContent='正在读取本题结果。';
+  body.textContent='';
+  links.replaceChildren();
+  try{
+   const answer=await r.service.searchReceipt({project_id:r.project.id,tenant_id:r.project.tenant,
+    customer_id:r.project.customer||null,run_id:run.run_id,question_id:id});
+   const current=getRuntime();
+   if(!panel.isConnected||current?.me?.user_id!==r.me?.user_id||current.project?.id!==r.project.id
+    ||current.project.tenant!==r.project.tenant||current.project.customer!==r.project.customer
+    ||select.value!==id)return;
+   const parts=Array.isArray(answer.answers)?answer.answers:[];
+   body.textContent=[answer.question,...parts.map(part=>part.text)].filter(Boolean).join('\n\n');
+   status.textContent=answer.provider_state==='completed'&&parts.length
+    ?'已读取本题原回答。':'回执已读取，本题没有完整回答。';
+   const seen=new Set();
+   for(const part of parts)for(const annotation of part.annotations||[]){
+    if(annotation.type!=='url_citation'||typeof annotation.url!=='string'||seen.has(annotation.url))continue;
+    let url;
+    try{url=new window.URL(annotation.url)}catch{continue}
+    if(!['http:','https:'].includes(url.protocol)||url.username||url.password)continue;
+    seen.add(annotation.url);
+    const row=document.createElement('li'),link=document.createElement('a');
+    link.href=url.href;
+    link.textContent=annotation.title||url.href;
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    row.append(link);
+    links.append(row);
+   }
+  }catch(error){
+   status.textContent=error?.status===403?'无权查看本题回执。':'未能读取本题回执，请刷新运行状态。';
+  }finally{read.disabled=false}
+ });
+}
+
 function hydrateManualEvidence(window,document,getRuntime,refresh){
  const list=document.querySelector('#issuelist');
  if(!list)return;
@@ -610,7 +748,7 @@ export function installGeoActionGuards(window,document,getRuntime,refresh){
  for(const [name,type] of Object.entries(ACTIONS))window[name]=run(type);
  window.issueDetail=i=>{const r=getRuntime(),x=buildGeoView(r).diagnosis?.items?.[i];if(!x||typeof window.drawer!=='function')return blocked();window.drawer('<div class="eyebrow">诊断详情</div><h1>'+safe(x.title||'诊断项')+'</h1><div class="evidencebox"><h3>为什么值得处理</h3><p>'+safe(x.cause||'诊断依据未接入')+'</p><p>'+safe(x.evidence||'证据数据未接入')+'</p></div><h3>用户会怎样问</h3><div class="quotebox">'+safe(x.question||'问题样本未接入')+'</div><h3>对应页面</h3><div class="evidencebox">'+safe(x.page||'页面未接入')+'</div>');};
  window.sampleScope=()=>{const x=buildGeoView(getRuntime()).scope;if(!x||typeof window.drawer!=='function')return blocked();window.drawer('<div class="eyebrow">数据范围与口径</div><h1>同范围，才比较。</h1><div class="evidencebox">'+safe(x.summary||'范围说明未接入')+'</div>')};
- const hydrateButtons=()=>{for(const b of document.querySelectorAll('button')){const t=b.textContent?.trim()||'';const type=t.includes('接受计划')?'ADVANCE_OPTIMIZATION':t==='刷新诊断'?'REFRESH_DIAGNOSIS':null;if(type)b.onclick=canAction(getRuntime(),type)?run(type):blocked};hydrateBrandStart(window,document,getRuntime,refresh);hydrateManualEvidence(window,document,getRuntime,refresh);hydrateSampling(window,document,getRuntime,refresh)};
+ const hydrateButtons=()=>{for(const b of document.querySelectorAll('button')){const t=b.textContent?.trim()||'';const type=t.includes('接受计划')?'ADVANCE_OPTIMIZATION':t==='刷新诊断'?'REFRESH_DIAGNOSIS':null;if(type)b.onclick=canAction(getRuntime(),type)?run(type):blocked};hydrateBrandStart(window,document,getRuntime,refresh);hydrateManualEvidence(window,document,getRuntime,refresh);hydrateSampling(window,document,getRuntime,refresh);hydrateSearchReceipts(window,document,getRuntime,refresh);hydrateSearchComparison(window,document,getRuntime)};
  hydrateButtons();return{blocked,run,hydrateButtons,cancelLate:()=>{epoch++}};
 }
 
