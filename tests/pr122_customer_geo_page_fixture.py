@@ -31,11 +31,17 @@ try:
   headers={'Host':'wenwenwenyiyiyi.work','Content-Length':str(len(body))}
   headers.update(options.get('headers',{}))
   if method=='POST':headers['Origin']='https://wenwenwenyiyiyi.work' # simulated same-origin browser
-  if options.get('credentials')=='same-origin':headers['Cookie']=http.COOKIE+'='+fixture.users['owner']['token']
+  if options.get('credentials')=='same-origin' and not command.get('browser_session'):
+   headers['Cookie']=http.COOKIE+'='+fixture.users['owner']['token']
   request=(method+' '+url+' HTTP/1.1'+chr(13)+chr(10)+(chr(13)+chr(10)).join(k+': '+v for k,v in headers.items())+chr(13)+chr(10)+chr(13)+chr(10)).encode()+body
   wire=Wire(request)
   http.App(fixture.factory,ops.Providers({}),'https://wenwenwenyiyiyi.work','.').handler()(wire,('synthetic',0),object())
   head,raw=wire.output.getvalue().split(bytes([13,10,13,10]),1)
-  reply({'status':int(head.split(b' ')[1]),'body':json.loads(raw)})
+  response={'status':int(head.split(b' ')[1]),'body':json.loads(raw)}
+  if command.get('browser_session'):
+   for field in head.split(bytes([13,10])):
+    if field.lower().startswith(b'set-cookie:'):
+     response['set_cookie']=field.split(b':',1)[1].strip().decode('ascii')
+  reply(response)
 finally:
  fixture.doCleanups()

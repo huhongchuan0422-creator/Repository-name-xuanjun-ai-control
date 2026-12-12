@@ -32,26 +32,38 @@ async function check(browser, width) {
  try {
   const hello = await read();
   assert.equal(hello.ready, true);
-  await context.addInitScript(csrf => sessionStorage.setItem('xj_csrf',csrf),hello.csrf);
   await context.route('**/*',async route => {
    const req=route.request(), url=new URL(req.url());
    if(url.origin!==origin)return route.abort();
    if(url.pathname.startsWith('/customer/center/api/')){
     const task=requests.then(async () => {
      const headers={};
-     for(const name of ['content-type','x-csrf-token']){
-      const value=req.headers()[name];
+     const browserHeaders=await req.allHeaders();
+     for(const name of ['content-type','x-csrf-token','cookie']){
+      const value=browserHeaders[name];
       if(value)headers[name]=value;
      }
-     child.stdin.write(JSON.stringify({url:url.pathname,options:{
+     child.stdin.write(JSON.stringify({url:url.pathname,browser_session:true,options:{
       method:req.method(), headers, body:req.postData(), credentials:'same-origin',
      }})+'\n');
      const value=await read();
-     await route.fulfill({status:value.status,json:value.body});
+     await route.fulfill({status:value.status,json:value.body,
+      headers:value.set_cookie?{'set-cookie':value.set_cookie}:{},
+     });
     });
     requests=task;
     await task;
     return;
+   }
+   const centerFiles={
+    '/customer/center/':['index.html','text/html'],
+    '/customer/center/app.js':['app.js','application/javascript'],
+    '/customer/center/app.css':['app.css','text/css'],
+   };
+   if(Object.hasOwn(centerFiles,url.pathname)){
+    const [name,contentType]=centerFiles[url.pathname];
+    const body=await readFile(path.join(root,'deploy','pr122-customer-center','ui',name));
+    return route.fulfill({contentType,body});
    }
    const relative=url.pathname.slice(1), contentType=files.get(relative);
    if(!contentType)return route.fulfill({status:404,body:''});
@@ -61,6 +73,13 @@ async function check(browser, width) {
   const page=await context.newPage();
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(origin+'/customer/center/');
+  const login=page.locator('#login');
+  await login.locator('[name="email"]').fill('owner@example.com');
+  await login.locator('[name="password"]').fill('correct-password-123');
+  await login.getByRole('button',{name:'登录',exact:true}).click();
+  await page.locator('#projects button').first().waitFor();
+  assert.ok(await page.evaluate(()=>sessionStorage.getItem('xj_csrf')));
   await page.goto(origin+'/geo-v4/live.html?project=project-a');
   await page.locator('#geo-runtime-guard').waitFor({state:'detached'});
   assert.equal(await page.locator('.livebadge').textContent(),'真实服务');
@@ -90,7 +109,12 @@ async function check(browser, width) {
   assert.ok(evidence.includes(fields.citations));
   assert.ok(evidence.includes('联网状态 未证实'));
   assert.deepEqual(errors,[]);
-  console.log('GEO manual observation saved and read back at viewport '+width);
+  const separate=await context.newPage();
+  await separate.goto(origin+'/geo-v4/live.html?project=project-a');
+  await separate.locator('#geo-runtime-guard').waitFor({state:'detached'});
+  assert.equal(await separate.evaluate(()=>sessionStorage.getItem('xj_csrf')),null);
+  assert.equal(await separate.locator('.livebadge').textContent(),'真实服务未核实');
+  console.log('Center login, same-tab GEO write/readback, and new-tab protection passed at viewport '+width);
  } finally {
   await context.close();
   child.stdin.end();
