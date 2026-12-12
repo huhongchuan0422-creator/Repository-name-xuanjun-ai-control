@@ -1,6 +1,7 @@
 """Protected GEO web-search execution. User settings never supply an endpoint or key."""
 import hashlib
 import json
+from pathlib import Path
 from scripts.pr122_customer_core import Denied, Unavailable, canonical, identifier, private_path
 from scripts.pr122_customer_providers import post_json
 
@@ -18,6 +19,20 @@ class SearchCatalog:
                 raise Denied('GEO_SEARCH_RUNTIME_CONFIG')
         self.config = config
         self.transport = transport
+        for profile_id in config['profiles']:
+            identifier(profile_id)
+            self.profile(profile_id)
+        for question_set, path in config['question_sets'].items():
+            identifier(question_set)
+            if type(path) is not str or not Path(path).is_absolute():
+                raise Denied('GEO_SEARCH_RUNTIME_QUESTION_PATH')
+        for market, location in config['markets'].items():
+            if type(market) is not str or not market.strip():
+                raise Denied('GEO_SEARCH_RUNTIME_MARKET')
+            if location is not None and (type(location) is not dict
+                    or set(location)-{'country','region','city','timezone'}
+                    or not all(isinstance(value,str) and value for value in location.values())):
+                raise Denied('GEO_SEARCH_RUNTIME_LOCATION')
 
     def profile(self, profile_id):
         p = self.config['profiles'].get(profile_id)
@@ -38,10 +53,6 @@ class SearchCatalog:
         if not isinstance(path,str) or market not in self.config['markets']:
             raise Unavailable('GEO_SEARCH_RUNTIME_SCOPE')
         location = self.config['markets'][market]
-        if location is not None and (type(location) is not dict
-                or set(location)-{'country','region','city','timezone'}
-                or not all(isinstance(value,str) and value for value in location.values())):
-            raise Denied('GEO_SEARCH_RUNTIME_LOCATION')
         with private_path(path).open('rb') as source:
             raw = source.read(1_000_001)
         if len(raw)>1_000_000 or hashlib.sha256(raw).hexdigest()!=question_set_sha256:

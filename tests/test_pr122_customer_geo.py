@@ -53,6 +53,21 @@ class GeoTests(unittest.TestCase):
   self.assertFalse(snap['entitlement']['enabled']);self.assertFalse(any(snap['actions'].values()))
   self.assertEqual(snap['diagnosis'],{'status':'NOT_CONNECTED'});self.assertNotIn('brand',snap)
   with self.assertRaises(Denied):self.c.geo.command(self.owner,self.cmd)
+
+ def test_geo_runtime_configuration_requires_matching_operator_provider(self):
+  geo_search={'profiles':{},'question_sets':{},'markets':{},'api_key':'synthetic-only'}
+  config={'keys':{'v1':base64.b64encode(self.key).decode()},'active_key':'v1',
+          'providers':{'geo_search':geo_search}}
+  self.assertTrue(ops.validate_runtime_contexts(config,config))
+  drift={**config,'providers':{'geo_search':{**geo_search,'api_key':'other-fixture'}}}
+  with self.assertRaisesRegex(Denied,'GEO_SEARCH_RUNTIME_BINDING'):
+   ops.validate_runtime_contexts(config,drift)
+  invalid={**config,'providers':{'geo_search':{**geo_search,'question_sets':{'qset':'relative.json'}}}}
+  with self.assertRaisesRegex(Denied,'GEO_SEARCH_RUNTIME_QUESTION_PATH'):
+   ops.validate_runtime_contexts(invalid,invalid)
+  login={**config,'deployment_profile':'OFFICIAL_LOGIN_ONLY_V1'}
+  with self.assertRaises(Denied):
+   ops.validate_runtime_contexts(login,login)
  def test_signed_grant_scope_replay_and_expiry(self):
   bad=self.grant();bad['signature']='0'*64
   with self.assertRaises(Denied):geo.import_authority(self.c,bad,self.auth)

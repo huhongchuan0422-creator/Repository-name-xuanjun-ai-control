@@ -39,6 +39,13 @@ def validate_runtime_contexts(config, runtime):
         boundary_from_config(config);boundary_from_config(runtime)
     if selected==LOGIN_ONLY and canonical(config['providers'])!=canonical(runtime['providers']):
         raise Denied('RUNTIME_PROVIDER_BINDING')
+    geo_admin = config.get('providers',{}).get('geo_search')
+    geo_runtime = runtime['providers'].get('geo_search')
+    if geo_admin is not None or geo_runtime is not None:
+        if selected!=FULL or canonical(geo_admin)!=canonical(geo_runtime):
+            raise Denied('GEO_SEARCH_RUNTIME_BINDING')
+        from scripts.pr122_customer_geo_search import SearchCatalog
+        SearchCatalog(geo_runtime)
     if 'mail_provider_config' in runtime or 'mail_provider_config' in config:
         # Login-scope 注册/邮箱激活 needs the bound issuance channel (README §172);
         # the field is a protected path string only, so the exact config/runtime
