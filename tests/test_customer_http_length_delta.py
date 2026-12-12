@@ -76,7 +76,7 @@ class LengthDelta(unittest.TestCase):
     def request(self, body=b'{}', headers=None, path='api/save', profile='FULL', length=None):
         self.center = CenterDouble()
         defaults = [
-            ('Host', 'wenwenwenyiyiyi.work'), ('Origin', 'https://wenwenwenyiyiyi.work'),
+            ('Host', 'xuanjunai.xin'), ('Origin', 'https://xuanjunai.xin'),
             ('Content-Type', 'application/json'), ('Cookie', '__Host-xj_customer=synthetic-session'),
             ('X-CSRF-Token', 'synthetic-csrf'),
         ]
@@ -88,7 +88,7 @@ class LengthDelta(unittest.TestCase):
         defaults += [('Content-Length', n) for n in length]
         wire = ('POST /customer/center/' + path + ' HTTP/1.1\r\n' + ''.join(k + ': ' + v + '\r\n' for k, v in defaults) + '\r\n').encode() + body
         transport = Transport(wire)
-        app = HTTP.App(lambda: self.center, object(), 'https://wenwenwenyiyiyi.work', '.', deployment_profile=profile)
+        app = HTTP.App(lambda: self.center, object(), 'https://xuanjunai.xin', '.', deployment_profile=profile)
         with patch.dict(sys.modules, MODULES):
             app.handler()(transport, ('127.0.0.1', 12345), object())
         head, result = transport.output.getvalue().split(b'\r\n\r\n', 1)

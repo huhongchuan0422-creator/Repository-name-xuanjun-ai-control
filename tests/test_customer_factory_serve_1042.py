@@ -8,7 +8,7 @@ from scripts import pr122_customer_ops as ops,pr122_customer_http as http
 CONNECT=sqlite3.connect
 class MemoryTransport:
  def __init__(self):
-  self.input=io.BytesIO(b'GET /customer/center/api/me HTTP/1.1\r\nHost: wenwenwenyiyiyi.work\r\n\r\n');self.output=io.BytesIO()
+  self.input=io.BytesIO(b'GET /customer/center/api/me HTTP/1.1\r\nHost: xuanjunai.xin\r\n\r\n');self.output=io.BytesIO()
  def makefile(self,*args,**kwargs):return self.input
  def sendall(self,data):self.output.write(data)
  def settimeout(self,value):pass

@@ -40,15 +40,15 @@ class IdentityIntegrationTests(CustomerTests):
             lambda: Center(self.root, {'v1': self.key}, 'v1',
                            clock=lambda: self.now, mail_ready=True,
                            scanner=lambda raw: True),
-            self.providers, 'https://wenwenwenyiyiyi.work',
+            self.providers, 'https://xuanjunai.xin',
             'deploy/pr122-customer-center/ui',
             source_identity=lambda connection, headers: 'memory-fixture')
 
     def request(self, operation, body=None, auth=None, extra_headers=None):
         raw = b'' if body is None else body if isinstance(body, bytes) else json.dumps(body).encode()
-        headers = {'Host': 'wenwenwenyiyiyi.work', 'Connection': 'close'}
+        headers = {'Host': 'xuanjunai.xin', 'Connection': 'close'}
         if body is not None:
-            headers.update({'Origin': 'https://wenwenwenyiyiyi.work',
+            headers.update({'Origin': 'https://xuanjunai.xin',
                             'Content-Type': 'application/json',
                             'Content-Length': str(len(raw))})
         if auth:
