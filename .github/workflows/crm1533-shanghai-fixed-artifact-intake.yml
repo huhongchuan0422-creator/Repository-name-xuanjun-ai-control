@@ -41,3 +41,302 @@ jobs:
           fi
           test -f "$target" && test ! -L "$target"
           printf '%s  %s\n' "$expected" "$target" | sha256sum --check
+      - name: Stage CRM1533 mail projection and synthetic tests only
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$HOME/.cache/xuanjun-crm1533-intake"
+          stage=$(mktemp -d mail-projection.XXXXXXXX)
+          cd "$stage"
+          cat > crm1533_prepare_first_config.py <<'PY_MAIL'
+          """Prepare the root-owned configuration pair consumed by the PR122 first-install plan."""
+
+          import argparse
+          import hashlib
+          import importlib.util
+          import json
+          import os
+          from pathlib import Path
+          import secrets
+          import stat
+          import tempfile
+          import time
+          import zipfile
+          from urllib.parse import urlsplit
+
+
+          MAIL_DIR = Path("/etc/xuanjun-customer-mail")
+          MAIL_BINDING = "mail-providers.login-only.json"
+          MAIL_SECRET = "directmail.json"
+
+
+          def project_directmail(binding, secret, destination):
+              """Use one validated DirectMail source for the SMTP pair and delivery worker."""
+              if (set(binding) != {"version", "endpoint_allowlist", "bindings"}
+                      or binding["version"] != 1 or len(binding["bindings"]) != 1):
+                  raise ValueError("DIRECTMAIL_SINGLE_BINDING_REQUIRED")
+              item = binding["bindings"][0]
+              if (set(item) != {"provider", "account_id", "transport", "endpoint", "quota_scope",
+                               "from_address", "secret_ref"}
+                      or item["provider"] != "AliyunDirectMail" or item["transport"] != "SMTP"
+                      or item["endpoint"] != "smtpdm.aliyun.com:465"
+                      or item["endpoint"] not in binding["endpoint_allowlist"]
+                      or item["from_address"] != "notify@xuanjunai.xin"
+                      or set(secret) != {"account_id", "provider", "readback"}
+                      or secret["account_id"] != item["account_id"] or secret["provider"] != item["provider"]):
+                  raise ValueError("DIRECTMAIL_BINDING_MISMATCH")
+              data = secret["readback"]
+              if (not {"username", "password", "limits"} <= set(data)
+                      or set(data) - {"username", "password", "limits", "pool_limits"}
+                      or data["username"] != item["from_address"]
+                      or not isinstance(data["password"], str) or not data["password"]):
+                  raise ValueError("DIRECTMAIL_READBACK_MISMATCH")
+              smtp = dict(host="smtpdm.aliyun.com", port=465, tls_mode="implicit_tls",
+                          username=data["username"], sender=item["from_address"], password=data["password"])
+              runtime = dict(binding, bindings=[dict(item, secret_ref="secretref://" + (destination / MAIL_SECRET).as_posix())])
+              return smtp, runtime
+
+
+          def load_directmail(path, expected_digest):
+              raw = protected_bytes(path)
+              if hashlib.sha256(raw).hexdigest() != expected_digest:
+                  raise ValueError("MAIL_BINDING_CHANGED")
+              binding = json.loads(raw)
+              ref = urlsplit(binding["bindings"][0]["secret_ref"])
+              source = Path(ref.path)
+              root = Path("/var/lib/xuanjun-customer-preflight")
+              if (ref.scheme != "secretref" or ref.netloc or ref.query or ref.fragment
+                      or not source.is_relative_to(root) or source.resolve(strict=True) != source
+                      or source.parent.stat().st_uid or source.parent.stat().st_mode & 0o077):
+                  raise ValueError("DIRECTMAIL_SOURCE_INVALID")
+              secret = json.loads(protected_bytes(source))
+              smtp, runtime = project_directmail(binding, secret, MAIL_DIR)
+              return smtp, runtime, secret
+
+
+          def publish_mail_inputs(destination, uid, gid, binding, secret, rename):
+              """Publish only after ACCOUNT exists. Never change the original root-only files."""
+              if uid <= 0 or gid <= 0 or os.path.lexists(destination):
+                  raise ValueError("NEW_NONROOT_MAIL_DIRECTORY_REQUIRED")
+              parent = destination.parent
+              if parent.resolve(strict=True) != parent or parent.stat().st_uid or parent.stat().st_mode & 0o022:
+                  raise ValueError("MAIL_PARENT_NOT_PROTECTED")
+              fd = os.open(parent, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
+              try:
+                  with tempfile.TemporaryDirectory(dir=parent, prefix=".crm-mail-") as temp:
+                      stage = Path(temp) / "private"
+                      stage.mkdir(mode=0o700)
+                      for name, value in ((MAIL_BINDING, binding), (MAIL_SECRET, secret)):
+                          path = stage / name
+                          write_private(path, json.dumps(value, allow_nan=False).encode())
+                          os.chmod(path, 0o600)
+                          os.chown(path, uid, gid)
+                      os.chown(stage, uid, gid)
+                      sfd = os.open(stage, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
+                      try:
+                          os.fsync(sfd)
+                      finally:
+                          os.close(sfd)
+                      rename(fd, str(stage.relative_to(parent)), destination.name)
+                      os.fsync(fd)
+              finally:
+                  os.close(fd)
+
+
+          def protected_bytes(path):
+              with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as stream:
+                  metadata = os.fstat(stream.fileno())
+                  if (not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != 0
+                          or metadata.st_nlink != 1 or stat.S_IMODE(metadata.st_mode) != 0o600
+                          or metadata.st_size > 65536):
+                      raise ValueError("UNPROTECTED_FIRST_INSTALL_INPUT")
+                  return stream.read(65537)
+
+
+          def write_private(path, data):
+              with path.open("xb") as stream:
+                  stream.write(data)
+                  stream.flush()
+                  os.fsync(stream.fileno())
+
+
+          def main():
+              parser = argparse.ArgumentParser(description=__doc__)
+              parser.add_argument("--artifact", required=True, type=Path)
+              parser.add_argument("--artifact-sha256", required=True)
+              parser.add_argument("--assessment", required=True, type=Path)
+              parser.add_argument("--manifest-sha256", required=True)
+              src = parser.add_mutually_exclusive_group(required=True)
+              src.add_argument("--smtp-input", type=Path)
+              src.add_argument("--directmail-binding", type=Path)
+              parser.add_argument("--binding-sha256")
+              parser.add_argument("--publish-mail-after-account", action="store_true")
+              parser.add_argument("--key-id", required=True)
+              parser.add_argument("--backup-key-ref", required=True)
+              parser.add_argument("--mail-provider-config", required=True)
+              parser.add_argument("--output", required=True, type=Path)
+              args = parser.parse_args()
+
+              if os.geteuid() != 0:
+                  raise SystemExit("ROOT_REQUIRED")
+              os.umask(0o077)
+              parent = args.output.parent.resolve(strict=True)
+              if (not parent.is_dir() or parent.stat().st_uid != 0
+                      or parent.stat().st_mode & 0o022
+                      or (not args.publish_mail_after_account and os.path.lexists(args.output))):
+                  raise SystemExit("PROTECTED_NEW_OUTPUT_REQUIRED")
+              assessment = json.loads(protected_bytes(args.assessment))
+              if os.uname().nodename != assessment["target"]:
+                  raise SystemExit("FIRST_INSTALL_TARGET_MISMATCH")
+              observation_path = Path(assessment["observation_ref"])
+              if not observation_path.resolve(strict=True).is_relative_to("/var/lib/xuanjun-customer-preflight"):
+                  raise SystemExit("IDENTITY_OBSERVATION_OUTSIDE_PREFLIGHT")
+              observation = protected_bytes(observation_path)
+              if args.directmail_binding:
+                  if args.mail_provider_config != str(MAIL_DIR / MAIL_BINDING):
+                      raise ValueError("DIRECTMAIL_RUNTIME_PATH_MISMATCH")
+                  smtp, binding, secret = load_directmail(args.directmail_binding, args.binding_sha256)
+              else:
+                  if args.publish_mail_after_account:
+                      raise ValueError("DIRECTMAIL_BINDING_REQUIRED")
+                  smtp = json.loads(protected_bytes(args.smtp_input))
+
+              with args.artifact.open("rb") as artifact:
+                  if hashlib.file_digest(artifact, "sha256").hexdigest() != args.artifact_sha256:
+                      raise SystemExit("APPROVED_ARTIFACT_DIGEST_MISMATCH")
+                  artifact.seek(0)
+                  with zipfile.ZipFile(artifact) as archive:
+                      source = archive.read("offline-config-preparation/tools/pr122_login_config_prepare.py")
+
+              module = importlib.util.module_from_spec(importlib.util.spec_from_loader("pr122_login_config_prepare", loader=None))
+              exec(compile(source, "pr122_login_config_prepare.py", "exec"), module.__dict__)
+              if args.publish_mail_after_account:
+                  import pwd
+                  account = pwd.getpwnam("xuanjun-customer")
+                  if args.output != Path("/etc/xuanjun-customer-center"):
+                      raise ValueError("PRODUCTION_PAIR_REQUIRED")
+                  admin = json.loads(protected_bytes(args.output / "config.json"))
+                  runtime = json.loads(protected_bytes(args.output / "runtime.json"))
+                  module.validate_pair(admin, runtime)
+                  if (runtime.get("mail_provider_config") != args.mail_provider_config
+                          or runtime["providers"]["smtp"] != smtp):
+                      raise ValueError("DIRECTMAIL_RUNTIME_BINDING_MISMATCH")
+                  publish_mail_inputs(MAIL_DIR, account.pw_uid, account.pw_gid, binding, secret,
+                                      module._rename_noreplace)
+                  print("CRM1533_RUNTIME_MAIL_PUBLISHED")
+                  return
+              admin, runtime = module.prepare_initial_pair(
+                  assessment, observation, manifest_sha256=args.manifest_sha256,
+                  now=time.time(), key_id=args.key_id, backup_key_ref=args.backup_key_ref,
+                  smtp=smtp, entropy_source=secrets.token_bytes,
+                  mail_provider_config=args.mail_provider_config,
+              )
+              module.validate_pair(admin, runtime)
+              staging = Path(tempfile.mkdtemp(prefix=".crm1533-config-", dir=parent))
+              try:
+                  write_private(staging / "config.json", module.canonical(admin))
+                  write_private(staging / "runtime.json", module.canonical(runtime))
+                  directory_fd = os.open(staging, os.O_RDONLY | os.O_DIRECTORY)
+                  try:
+                      os.fsync(directory_fd)
+                  finally:
+                      os.close(directory_fd)
+                  parent_fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
+                  try:
+                      module._rename_noreplace(parent_fd, staging.name, args.output.name)
+                      os.fsync(parent_fd)
+                  finally:
+                      os.close(parent_fd)
+              finally:
+                  if staging.exists():
+                      for name in ("config.json", "runtime.json"):
+                          (staging / name).unlink(missing_ok=True)
+                      staging.rmdir()
+              print("CRM1533_FIRST_CONFIG_PAIR_PREPARED")
+
+
+          if __name__ == "__main__":
+              main()
+          PY_MAIL
+          printf '%s  %s\n' 9488482d0252f6fca12451551e5ea37c4555544ddb1f0d9616d5fcd4b6ebc358 crm1533_prepare_first_config.py | sha256sum --check
+          cat > test_crm1533_mail_projection.py <<'PY_MAIL'
+          import copy
+          import os
+          from pathlib import Path
+          import tempfile
+          import unittest
+
+          import crm1533_prepare_first_config as cfg
+
+
+          class MailProjection(unittest.TestCase):
+              def setUp(self):
+                  self.item = dict(provider="AliyunDirectMail", transport="SMTP", account_id="fixture",
+                                   endpoint="smtpdm.aliyun.com:465", quota_scope="fixture",
+                                   from_address="notify@xuanjunai.xin", secret_ref="secretref:///private/test")
+                  self.binding = dict(version=1, endpoint_allowlist=[self.item["endpoint"]], bindings=[self.item])
+                  self.secret = dict(provider=self.item["provider"], account_id="fixture",
+                                     readback=dict(username=self.item["from_address"], password="synthetic-only",
+                                                   limits=dict(daily=2, monthly=3)))
+
+              def test_consistent_runtime_and_original_untouched(self):
+                  original = copy.deepcopy((self.binding, self.secret))
+                  smtp, runtime = cfg.project_directmail(self.binding, self.secret, cfg.MAIL_DIR)
+                  self.assertEqual(smtp["password"], self.secret["readback"]["password"])
+                  self.assertEqual((smtp["port"], smtp["tls_mode"]), (465, "implicit_tls"))
+                  self.assertEqual(runtime["bindings"][0]["secret_ref"],
+                                   "secretref:///etc/xuanjun-customer-mail/directmail.json")
+                  self.assertNotIn(smtp["password"], repr(runtime))
+                  self.assertEqual(original, (self.binding, self.secret))
+
+              def test_reject_cross_account_sender_or_secret(self):
+                  for field, value in (("account_id", "other"), ("provider", "other"),
+                                       ("from_address", "a@example.invalid"), ("endpoint", "other:465"),
+                                       ("transport", "HTTP")):
+                      with self.subTest(field=field), self.assertRaises(ValueError):
+                          cfg.project_directmail(dict(self.binding, bindings=[dict(self.item, **{field:value})]),
+                                                 self.secret, cfg.MAIL_DIR)
+                  for data in ({"password": ""}, {"username": "other"}, {"secret": "extra"}):
+                      with self.assertRaises(ValueError):
+                          cfg.project_directmail(self.binding, dict(self.secret, readback=dict(
+                              self.secret["readback"], **data)), cfg.MAIL_DIR)
+
+              def test_reject_multiple_and_never_overwrite(self):
+                  with self.assertRaises(ValueError):
+                      cfg.project_directmail(dict(self.binding, bindings=[self.item]*2), self.secret, cfg.MAIL_DIR)
+                  with tempfile.TemporaryDirectory() as d:
+                      for uid, path in ((1, Path(d)), (0, Path(d)/"new")):
+                          with self.assertRaises(ValueError):
+                              cfg.publish_mail_inputs(path, uid, 1, {}, {}, None)
+                      self.assertEqual(os.listdir(d), [])
+
+              @unittest.skipUnless(os.name == "posix" and os.geteuid() == 0, "isolated Linux root required")
+              def test_nonroot_loader_and_secretref(self):
+                  from scripts.community_mini_host_config import load_protected
+                  from scripts.community_mail_delivery import protected_secretref_resolver
+                  from tools.pr122_login_config_prepare import _rename_noreplace
+                  import pwd
+                  account = pwd.getpwnam("nobody")
+                  with tempfile.TemporaryDirectory() as d:
+                      os.chmod(d, 0o755)
+                      target = Path(d) / "fixture"
+                      _, binding = cfg.project_directmail(self.binding, self.secret, target)
+                      cfg.publish_mail_inputs(target, account.pw_uid, account.pw_gid, binding, self.secret,
+                                              _rename_noreplace)
+                      pid = os.fork()
+                      if pid == 0:
+                          try:
+                              os.setgroups([])
+                              os.setgid(account.pw_gid)
+                              os.setuid(account.pw_uid)
+                              item = load_protected(target / cfg.MAIL_BINDING)["bindings"][0]
+                              resolved = protected_secretref_resolver(item["secret_ref"], item["provider"],
+                                                                      item["account_id"])
+                              os._exit(0 if resolved == self.secret["readback"] else 2)
+                          except BaseException:
+                              os._exit(1)
+                      self.assertEqual(os.waitpid(pid, 0)[1], 0)
+          PY_MAIL
+          printf '%s  %s\n' 4116a0ba931acedb28484c9dc2e5ef6116247c8b10e1000cb8ffd6ab961e2fe0 test_crm1533_mail_projection.py | sha256sum --check
+          echo "CRM1533_MAIL_STAGE $stage"
