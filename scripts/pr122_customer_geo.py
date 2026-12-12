@@ -73,6 +73,22 @@ def search_signal(receipt, host):
                 return 'OFFICIAL_HOST_REVIEW'
     return 'NO_OFFICIAL_HOST_CITATION' if host else 'REGISTERED_HOST_UNAVAILABLE'
 
+def public_release(data, now):
+    fields = {'release_id','url','version_sha256','html_sha256','receipt_sha256','published_at','read_at'}
+    if type(data) is not dict or set(data) != fields:
+        raise ValueError('GEO_PUBLIC_RELEASE_FIELDS')
+    identifier(data['release_id'])
+    for name in ('version_sha256','html_sha256','receipt_sha256'):
+        if type(data[name]) is not str or not re.fullmatch(r'[a-f0-9]{64}',data[name]):
+            raise ValueError('GEO_PUBLIC_RELEASE_DIGEST')
+    if any(type(data[k]) is not int for k in ('published_at','read_at')) or not 0<data['published_at']<=data['read_at']<=now:
+        raise ValueError('GEO_PUBLIC_RELEASE_TIME')
+    url = safe_text(data['url'],2000)
+    parsed = urlsplit(url)
+    if parsed.scheme!='https' or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+        raise ValueError('GEO_PUBLIC_RELEASE_URL')
+    return data
+
 def install(center, search_catalog=None):
     center.db.executescript(DDL)
     center.geo = Geo(center,search_catalog)
@@ -89,10 +105,14 @@ def import_authority(center, document, key):
     if type(document['signature']) is not str or not hmac.compare_digest(hmac.new(key, canonical(data), hashlib.sha256).hexdigest(), document['signature']):
         raise Denied('GEO_AUTHORITY_SIGNATURE')
     fields = {'project_id', 'tenant_id', 'customer_id', 'revision', 'enabled', 'plan', 'valid_until', 'quota', 'remaining', 'source_ref'}
-    optional = {'version_document_id','sampling_profiles','sampling_default','sampling_question_sets'}
+    optional = {'version_document_id','sampling_profiles','sampling_default','sampling_question_sets','public_release'}
     if type(data) is not dict or not fields <= set(data) <= fields|optional:
         raise ValueError('GEO_AUTHORITY_FIELDS')
     if 'version_document_id' in data:identifier(data['version_document_id'])
+    if 'public_release' in data:
+        if 'version_document_id' not in data:
+            raise Denied('GEO_PUBLIC_RELEASE_VERSION_REQUIRED')
+        public_release(data['public_release'],center.now())
     profiles = data.get('sampling_profiles', [])
     if type(profiles) is not list or len(profiles) > 20:
         raise ValueError('GEO_SAMPLING_PROFILES')
@@ -157,7 +177,8 @@ class Geo:
         return {**{k:data[k] for k in missing}, 'enabled':enabled,
                 'sampling_profiles':data.get('sampling_profiles', []) if enabled else [],
                 'sampling_default':data.get('sampling_default') if enabled else None,
-                'sampling_question_sets':data.get('sampling_question_sets', {}) if enabled else {}}
+                'sampling_question_sets':data.get('sampling_question_sets', {}) if enabled else {},
+                'public_release':data.get('public_release') if enabled else None}
 
     def sampling(self, project, profiles):
         row = self.c.db.execute('SELECT revision,payload FROM geo_sampling WHERE project=?',
@@ -196,8 +217,8 @@ class Geo:
         plan = self.search_catalog.freeze(
             project_id=project['id'], tenant_id=project['tenant'], profile_id=settings['profile_id'],
             question_set=settings['question_set'], question_set_sha256=digest,
-            language=settings['language'], market=settings['market'])
-        return {'brand_revision':brand['revision'],'brand_website':brand['website'],
+            language=settings['language'], market=settings['market'], brand_website=brand['website'])
+        return {'brand_revision':brand['revision'],'brand_name':brand['name'],'brand_website':brand['website'],
                 'sampling_revision':sampling['revision'],'settings':settings,
                 'question_set_sha256':digest,'execution_plan':plan}
 
@@ -282,7 +303,8 @@ class Geo:
             actions['SAVE_BRAND'] = ent['enabled'] and role in ('OWNER','EDITOR')
             actions['IMPORT_OBSERVATION'] = actions['SAVE_BRAND']
             actions['SAVE_SAMPLING'] = actions['SAVE_BRAND']
-            result = {'tenant_id':p['tenant'], 'project_id':p['id'], 'customer_id':p['customer'], 'connection':'CONNECTED', 'entitlement':ent, 'actions':actions,
+            result = {'tenant_id':p['tenant'], 'project_id':p['id'], 'customer_id':p['customer'], 'connection':'CONNECTED',
+                      'entitlement':{k:ent[k] for k in ('enabled','plan','valid_until','quota','remaining','source_ref')}, 'actions':actions,
                       'approval_required':False, 'approval_state':'UNKNOWN'}
             if ent['enabled']:
                 result['sampling'] = self.sampling(p, ent['sampling_profiles'])
@@ -303,6 +325,10 @@ class Geo:
             if ent['enabled']:
                 from scripts.pr122_customer_geo_versions import accepted_version
                 result['versions'] = accepted_version(self.c,p)
+                release = self.bound_public_release(ent,result.get('brand'),result['versions'])
+                if release:
+                    result['versions']['publication_status'] = 'PUBLISHED'
+                    result['versions']['public_release'] = release
                 if role in ('OWNER', 'EDITOR'):
                     count = self.c.db.execute(
                         'SELECT COUNT(*) FROM geo_observations WHERE project=?', (p['id'],)
@@ -363,6 +389,17 @@ class Geo:
             return 200, {'run_id':run_id,'question_id':question_id,
                          'receipt':{**evidence,'source_review':search_signal(evidence,host)}}
 
+    def bound_public_release(self, entitlement, brand, accepted):
+        release = entitlement.get('public_release')
+        if not release or not brand or not brand.get('website') or accepted.get('status')!='READY':
+            return None
+        if accepted['source']['version_sha256']!=release['version_sha256']:
+            return None
+        try:
+            return release if urlsplit(brand['website']).hostname==urlsplit(release['url']).hostname else None
+        except ValueError:
+            return None
+
     def compare_search(self, uid, body):
         fields = {'project_id','tenant_id','customer_id','before_run_id','after_run_id'}
         if type(body) is not dict or set(body) != fields:
@@ -370,7 +407,8 @@ class Geo:
         ids = [identifier(body[name]) for name in ('before_run_id','after_run_id')]
         with self.c.tx():
             project, _ = self.subject(uid,body)
-            if not self.entitlement(project)['enabled']:
+            entitlement = self.entitlement(project)
+            if not entitlement['enabled']:
                 raise Denied('GEO_ENTITLEMENT_REQUIRED')
             rows = [self.c.db.execute(
                 'SELECT rowid,state,payload FROM geo_search_runs WHERE project=? AND run_id=?',
@@ -385,7 +423,8 @@ class Geo:
                      for row,run_id in zip(rows,ids)]
             def scope(plan):
                 execution = plan['execution_plan']
-                return (plan['brand_website'],plan['settings'],plan['question_set_sha256'],
+                brand_identity = ('name',plan['brand_name']) if 'brand_name' in plan else ('revision',plan['brand_revision'])
+                return (brand_identity,plan['brand_website'],plan['settings'],plan['question_set_sha256'],
                         execution['profile']['model'],execution['profile']['max_output_tokens'],
                         execution['location'],execution['questions'])
             if scope(plans[0])!=scope(plans[1]):
@@ -407,17 +446,27 @@ class Geo:
                     signal = search_signal(item,host)
                     if signal=='SEARCH_EVIDENCE_INCOMPLETE':
                         continue
-                    result[qid] = (item['model'],signal=='OFFICIAL_HOST_REVIEW')
+                    result[qid] = (item['model'],signal=='OFFICIAL_HOST_REVIEW',
+                                   item.get('requested_at'),item.get('received_at'))
                 return result
             before,after = [read(run_id) for run_id in ids]
             questions = [q['id'] for q in plans[0]['execution_plan']['questions']]
             paired = [qid for qid in questions if qid in before and qid in after and before[qid][0]==after[qid][0]]
+            from scripts.pr122_customer_geo_versions import accepted_version
+            release = self.bound_public_release(entitlement,{'website':plans[0]['brand_website']},
+                                                accepted_version(self.c,project))
+            # Queue time cannot establish when the provider actually searched.
+            released_between = bool(release and paired and all(
+                type(before[qid][3]) is int and before[qid][3]<release['published_at']
+                and type(after[qid][2]) is int and release['read_at']<=after[qid][2]
+                for qid in paired))
             return 200, {'before_run_id':ids[0],'after_run_id':ids[1],
                          'status':'READY' if paired else 'INSUFFICIENT',
                          'planned_questions':len(questions),'paired_questions':len(paired),
                          'paired_question_ids':paired,
                          'before_same_host':sum(before[qid][1] for qid in paired),
-                         'after_same_host':sum(after[qid][1] for qid in paired)}
+                         'after_same_host':sum(after[qid][1] for qid in paired),
+                         'public_release':release if released_between else None}
 
     def import_observation(self, uid, project, form):
         fields = {'question_id', 'question', 'question_set', 'entry_point', 'model', 'language',

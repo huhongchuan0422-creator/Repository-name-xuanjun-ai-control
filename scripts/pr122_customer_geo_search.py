@@ -47,7 +47,7 @@ class SearchCatalog:
         return p
 
     def freeze(self, *, project_id, tenant_id, profile_id, question_set, question_set_sha256,
-               language, market):
+               language, market, brand_website):
         profile = self.profile(profile_id)
         path = self.config['question_sets'].get(question_set)
         if not isinstance(path,str) or market not in self.config['markets']:
@@ -63,6 +63,10 @@ class SearchCatalog:
         bank = json.loads(raw)
         if bank.get('schema_version')!=1 or bank.get('question_set_id')!=question_set:
             raise Denied('GEO_SEARCH_QUESTION_SET')
+        if 'brand_website' in bank:
+            bank_website = bank['brand_website']
+            if type(bank_website) is not str or not bank_website or bank_website.rstrip('/')!=brand_website.rstrip('/'):
+                raise Denied('GEO_SEARCH_QUESTION_BRAND_WEBSITE_MISMATCH')
         questions = []
         ids = set()
         for row in bank['questions']:
@@ -150,7 +154,9 @@ def drain_one(center):
             state = 'STOPPED_AUTHORITY'
             break
         try:
-            receipt = geo.search_catalog.search(plan,question)
+            requested_at = center.now()
+            receipt = {**geo.search_catalog.search(plan,question),
+                       'requested_at':requested_at,'received_at':center.now()}
             with center.tx():
                 aad = 'geo-search-receipt:'+subject+':'+run_id+':'+question['id']
                 center.db.execute('INSERT INTO geo_search_receipts VALUES(?,?,?,?)',

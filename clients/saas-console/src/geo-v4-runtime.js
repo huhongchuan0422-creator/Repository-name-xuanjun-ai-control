@@ -271,6 +271,7 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
   SEARCH_EXECUTOR_NOT_CONNECTED:'采样范围已准备，自动搜索服务尚未接通。',
   GEO_SEARCH_RUN_ACTIVE:'已有诊断任务等待执行或回执。请核对原运行号。',
   GEO_QUESTION_SET_CONTENT_MISMATCH:'执行器读取的题库与登记版本不一致，请核对题库。',
+  GEO_SEARCH_QUESTION_BRAND_WEBSITE_MISMATCH:'题库登记的官网与当前项目不一致，请选用该品牌的题库。',
   GEO_QUESTION_SET_CONTENT_UNAVAILABLE:'执行器暂时读不到题库，请联系项目负责人。',
   GEO_SEARCH_RUNTIME_SCOPE:'搜索方案、题库或地区尚未在执行器开通。',
   GEO_SEARCH_RUNTIME_PROFILE:'该项目的搜索方案尚未在执行器开通。',
@@ -483,7 +484,9 @@ function hydrateSearchComparison(window,document,getRuntime){
     ||current.project.tenant!==r.project.tenant||current.project.customer!==r.project.customer)return;
    status.textContent=result.status==='READY'
     ?'可比 '+result.paired_questions+' / '+result.planned_questions+' 题。前一轮有 '+result.before_same_host
-     +' 题出现官网同域引用，后一轮有 '+result.after_same_host+' 题。引用正文与发布影响待核。'
+     +' 题出现官网同域引用，后一轮有 '+result.after_same_host+' 题。'
+     +(result.public_release?'两轮之间已核验发布回执 '+result.public_release.release_id+'。'
+       :'这两轮尚未绑定同一笔正式发布回执。')+' 引用正文与发布影响待核。'
     :'两轮没有同时具备有效搜索回执的同题样本。';
   }catch(error){
    status.textContent=error?.status===409?'两轮尚未完成或采样条件不同，暂无法比较。'

@@ -41,6 +41,24 @@ class VersionTests(unittest.TestCase):
   with self.assertRaises(Denied):import_authority(self.c,grant,self.auth)
   self.admit(version_document_id=self.document_id)
   self.assertEqual(self.wire('geo/snapshot',{**self.scope,'version_document_id':'attacker'})[0],400)
+ def test_public_release_requires_signed_matching_version_and_official_host(self):
+  self.seed();self.admit(version_document_id=self.document_id)
+  self.c.geo.command(self.owner,self.cmd)
+  version=self.version()
+  release={'release_id':'synthetic-release','url':'https://example.invalid/about',
+           'version_sha256':version['source']['version_sha256'],'html_sha256':'a'*64,
+           'receipt_sha256':'b'*64,'published_at':self.now-2,'read_at':self.now-1}
+  with self.assertRaises(Denied):
+   self.admit(revision=2,public_release=release)
+  self.admit(revision=2,version_document_id=self.document_id,
+             public_release={**release,'url':'https://near-example.invalid/about'})
+  self.assertEqual(self.version()['publication_status'],'UNKNOWN')
+  self.admit(revision=3,version_document_id=self.document_id,
+             public_release={**release,'version_sha256':'c'*64})
+  self.assertEqual(self.version()['publication_status'],'UNKNOWN')
+  self.admit(revision=4,version_document_id=self.document_id,public_release=release)
+  self.assertEqual(self.version()['publication_status'],'PUBLISHED')
+  self.assertEqual(self.version()['public_release'],release)
  def test_source_removal_does_not_reuse_history_or_other_document(self):
   self.seed();self.admit(version_document_id=self.document_id);self.assertEqual(self.version()['status'],'READY')
   self.seed(revision=2,documents=[source.doc(self,kind='ACCEPTED_VERSION',document_id='different-document')])

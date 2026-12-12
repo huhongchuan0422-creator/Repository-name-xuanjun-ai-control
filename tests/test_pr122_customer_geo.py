@@ -238,14 +238,15 @@ class GeoTests(unittest.TestCase):
  def test_search_worker_retains_answer_sources_and_usage_without_double_dispatch(self):
   from scripts.pr122_customer_geo_search import SearchCatalog,drain_one,RESPONSES_ENDPOINT
   qset='synthetic-v1'
-  raw=canonical({'schema_version':1,'question_set_id':qset,'questions':[
+  raw=canonical({'schema_version':1,'question_set_id':qset,'brand_website':'https://example.invalid/','questions':[
     {'id':'synthetic-question','language':'zh-CN','prompt':'Which service fits this need?'}]})
   source=self.root/'synthetic-bank.json'
   source.write_bytes(raw);source.chmod(0o600)
   profile={'id':'synthetic-search','label':'Synthetic search preset'}
   settings={'profile_id':profile['id'],'language':'zh-CN','market':'not fixed','question_set':qset}
-  self.admit(sampling_profiles=[profile],sampling_default=settings,
-             sampling_question_sets={qset:hashlib.sha256(raw).hexdigest()})
+  sampling_authority={'sampling_profiles':[profile],'sampling_default':settings,
+                      'sampling_question_sets':{qset:hashlib.sha256(raw).hexdigest()}}
+  self.admit(**sampling_authority)
   calls=[]
   def transport(url,body,headers):
    self.assertEqual(url,RESPONSES_ENDPOINT)
@@ -263,10 +264,17 @@ class GeoTests(unittest.TestCase):
                             'max_questions':1,'max_output_tokens':100,'max_calls':2}},
    'question_sets':{qset:str(source)},'markets':{'not fixed':None},'api_key':'synthetic-only',
   },transport=transport)
+  with self.assertRaisesRegex(Denied,'GEO_SEARCH_QUESTION_BRAND_WEBSITE_MISMATCH'):
+   self.c.geo.search_catalog.freeze(project_id=self.scope['project_id'],tenant_id=self.scope['tenant_id'],
+      profile_id=profile['id'],question_set=qset,question_set_sha256=hashlib.sha256(raw).hexdigest(),
+      language='zh-CN',market='not fixed',brand_website='https://another.example.invalid')
+  self.assertEqual(calls,[])
   self.c.geo.command(self.owner,self.cmd)
   cmd={**self.cmd,'type':'REFRESH_DIAGNOSIS','idempotency_key':'synthetic-worker',
        'form':{'brand_revision':1,'sampling_revision':0}}
   run=self.c.geo.command(self.owner,cmd)
+  self.now+=10
+  baseline_received_at=self.now
   self.assertEqual(drain_one(self.c),{'run_id':run['run_id'],'state':'COMPLETED'})
   self.assertEqual(drain_one(self.c),{'state':'IDLE'})
   self.assertEqual(len(calls),1)
@@ -275,9 +283,11 @@ class GeoTests(unittest.TestCase):
   self.assertEqual(status,200)
   self.assertEqual(answer['receipt']['answers'][0]['annotations'][0]['url'],'https://example.invalid/about')
   self.assertEqual(answer['receipt']['usage']['input_tokens'],20)
+  self.assertEqual(answer['receipt']['received_at'],baseline_received_at)
   self.assertEqual(answer['receipt']['source_review'],'OFFICIAL_HOST_REVIEW')
   with self.assertRaises(Denied):self.c.geo.search_receipt(self.other,query)
   second=self.c.geo.command(self.owner,{**cmd,'idempotency_key':'synthetic-worker-again'})
+  self.now+=10
   self.assertEqual(drain_one(self.c),{'run_id':second['run_id'],'state':'COMPLETED'})
   exhausted=self.c.geo.snapshot(self.owner,self.scope)
   self.assertFalse(exhausted['actions']['REFRESH_DIAGNOSIS'])
@@ -287,6 +297,20 @@ class GeoTests(unittest.TestCase):
   self.assertEqual(status,200)
   self.assertEqual(comparison['paired_questions'],1)
   self.assertEqual((comparison['before_same_host'],comparison['after_same_host']),(1,0))
+  self.assertIsNone(comparison['public_release'])
+  from tests import pr122_customer_change_fixture as versions
+  version_id='synthetic-baseline-release'
+  versions.seed(self,documents=[versions.doc(self,kind='ACCEPTED_VERSION',document_id=version_id)])
+  self.admit(revision=2,version_document_id=version_id,**sampling_authority)
+  accepted=self.c.geo.snapshot(self.owner,self.scope)['versions']
+  release={'release_id':'synthetic-release','url':'https://example.invalid/about',
+           'version_sha256':accepted['source']['version_sha256'],'html_sha256':'a'*64,
+           'receipt_sha256':'b'*64,'published_at':baseline_received_at-1,'read_at':self.now}
+  self.admit(revision=3,version_document_id=version_id,public_release=release,**sampling_authority)
+  self.assertIsNone(self.c.geo.compare_search(self.owner,compare)[1]['public_release'])
+  release={**release,'published_at':baseline_received_at+1}
+  self.admit(revision=4,version_document_id=version_id,public_release=release,**sampling_authority)
+  self.assertEqual(self.c.geo.compare_search(self.owner,compare)[1]['public_release'],release)
   with self.assertRaises(Denied):self.c.geo.compare_search(self.other,compare)
   with self.assertRaisesRegex(Unavailable,'GEO_SEARCH_BUDGET_EXHAUSTED'):
    self.c.geo.command(self.owner,{**cmd,'idempotency_key':'synthetic-worker-third'})
