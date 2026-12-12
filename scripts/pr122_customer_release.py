@@ -358,7 +358,7 @@ def apply(folder,comment):
             new=old.replace(ANCHOR,INCLUDE+ANCHOR);receipt['new_https_sha256']=digest(new);receipt['intent']='NGINX_INSTALL';save()
             temp=HTTPS.with_name('pr122-customer.temporary');secure_write(temp,new);os.chmod(temp,0o644);os.replace(temp,HTTPS);receipt['completed'].append('NGINX_INSTALLED');receipt['intent']=None;save()
             run(['/usr/sbin/nginx','-t']);run(['/usr/bin/systemctl','reload','nginx']);run(['/usr/bin/systemctl','enable','--now',UNITS[2],UNITS[4],UNITS[5]])
-            data=run(['/usr/bin/curl','--noproxy','*','--resolve','wenwenwenyiyiyi.work:443:127.0.0.1','--fail','--silent','--show-error','--max-time','15','https://wenwenwenyiyiyi.work/customer/center/'])
+            data=run(['/usr/bin/curl','--noproxy','*','--resolve','xuanjunai.xin:443:127.0.0.1','--fail','--silent','--show-error','--max-time','15','https://xuanjunai.xin/customer/center/'])
             need(digest(data)==digest(files['deploy/pr122-customer-center/ui/index.html']),'REAL_HTTPS_HTML')
             receipt['state']='HTTPS_SMOKE_PASS_AWAIT_14_REAL_ACCEPTANCE';receipt['completed'].append('HTTPS_SMOKE');save();attempts.finish(receipt['state']);return receipt
         except BaseException:

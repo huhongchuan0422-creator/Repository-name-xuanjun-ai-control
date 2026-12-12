@@ -333,7 +333,7 @@ def execute_steps(j,files):
     j.effect('NGINX_RELOAD',lambda:r.run(['/usr/bin/systemctl','reload','nginx']))
     j.effect('TRIGGERS_ENABLE',lambda:r.run(['/usr/bin/systemctl','enable','--now',*deployment.triggers(receipt['plan'],r.UNITS)]))
     def smoke():
-        data=r.run(['/usr/bin/curl','--noproxy','*','--resolve','wenwenwenyiyiyi.work:443:127.0.0.1','--fail','--silent','--show-error','--max-time','15','https://wenwenwenyiyiyi.work/customer/center/'])
+        data=r.run(['/usr/bin/curl','--noproxy','*','--resolve','xuanjunai.xin:443:127.0.0.1','--fail','--silent','--show-error','--max-time','15','https://xuanjunai.xin/customer/center/'])
         need(digest(data)==digest(files['deploy/pr122-customer-center/ui/index.html']),'REAL_HTTPS_HTML')
     j.readonly('HTTPS_SMOKE',smoke)
     receipt['completed']=['CODE_DIRECTORY','RUNTIME_STARTED','NGINX_INSTALLED','HTTPS_SMOKE']
