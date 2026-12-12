@@ -34,6 +34,11 @@ def collect_fixture(adapter):
             return 'UNKNOWN'
         return 'PRESENT'
     result = {'host': adapter.host, 'uid': adapter.uid, 'euid': adapter.euid, 'account': absence(adapter.getpwnam), 'group': absence(adapter.getgrnam), 'paths': {}}
+    result['paths'] = observe_paths(adapter)
+    return result
+
+def observe_paths(adapter):
+    result = {'paths': {}}
     for path in DIRECTORIES + EXECUTABLES:
         parent = path.rsplit('/', 1)[0] or '/'
         if path != '/' and (not safe(result['paths'].get(parent), directory=True)):
@@ -63,7 +68,12 @@ def collect_fixture(adapter):
             if state in ('ABSENT', 'PRESENT'):
                 for p in boxes:
                     result['paths'][p] = {'state': state}
-    return result
+    return result['paths']
+
+def mail_spool_absent(adapter):
+    paths = observe_paths(adapter)
+    return all(paths[p]['state'] == 'ABSENT' for p in (
+        '/var/mail/' + ACCOUNT, '/var/spool/mail/' + ACCOUNT))
 
 def metadata(adapter, path):
     try:
@@ -349,7 +359,7 @@ class OS:
                 rows = read_public_config(path).splitlines()
                 no_subids = no_subids and (not any((row.split(':', 1)[0] in (ACCOUNT, str(account.pw_uid)) for row in rows)))
         no_sudo = self.sudo_denied()
-        return {'name': account.pw_name, 'uid': account.pw_uid, 'gid': account.pw_gid, 'primary_group': group.gr_name, 'group_gid': group.gr_gid, 'home': account.pw_dir, 'shell': account.pw_shell, 'supplementary_groups': [g.gr_gid for g in grp.getgrall() if ACCOUNT in g.gr_mem], 'password_locked': locked, 'home_absent': not os.path.lexists('/nonexistent') and (not os.path.lexists('/home/xuanjun-customer')), 'mail_spool_absent': not os.path.lexists('/var/mail/xuanjun-customer') and (not os.path.lexists('/var/spool/mail/xuanjun-customer')), 'no_subids': no_subids, 'no_sudo_grants': no_sudo}
+        return {'name': account.pw_name, 'uid': account.pw_uid, 'gid': account.pw_gid, 'primary_group': group.gr_name, 'group_gid': group.gr_gid, 'home': account.pw_dir, 'shell': account.pw_shell, 'supplementary_groups': [g.gr_gid for g in grp.getgrall() if ACCOUNT in g.gr_mem], 'password_locked': locked, 'home_absent': not os.path.lexists('/nonexistent') and (not os.path.lexists('/home/xuanjun-customer')), 'mail_spool_absent': mail_spool_absent(self), 'no_subids': no_subids, 'no_sudo_grants': no_sudo}
 
 def main(argv):
     need(argv == ['--apply'])
