@@ -26,7 +26,7 @@ from tests import test_pr122_customer_http as http_tests
 
 
 LOGIN = 'OFFICIAL_LOGIN_ONLY_V1'
-ORIGIN = 'https://wenwenwenyiyiyi.work'
+ORIGIN = 'https://xuanjunai.xin'
 ASSETS = Path(http.__file__).resolve().parent.parent / 'deploy/pr122-customer-center/ui'
 
 
@@ -135,7 +135,7 @@ class LoginProfileTests(unittest.TestCase):
         connection = HTTPConnection('127.0.0.1', self.server.server_port, timeout=2)
         try:
             connection.putrequest('POST', '/customer/center/api/save', skip_host=True)
-            connection.putheader('Host', 'wenwenwenyiyiyi.work')
+            connection.putheader('Host', 'xuanjunai.xin')
             connection.putheader('Origin', ORIGIN)
             connection.putheader('Content-Type', 'application/json')
             connection.putheader('Content-Length', '7000000')

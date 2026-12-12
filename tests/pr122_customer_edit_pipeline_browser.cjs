@@ -9,7 +9,7 @@ const {chromium,request}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   const lines=readline.createInterface({input:child.stdout});
   const first=await new Promise((resolve,reject)=>{lines.once('line',resolve);child.once('exit',()=>reject(Error('fixture stopped')));});
   const {api_port,render_port,case:caseId,before_sha256}=JSON.parse(first);
-  api=await request.newContext({baseURL:'http://127.0.0.1:'+api_port,extraHTTPHeaders:{Host:'wenwenwenyiyiyi.work',Origin:'https://wenwenwenyiyiyi.work'}});
+  api=await request.newContext({baseURL:'http://127.0.0.1:'+api_port,extraHTTPHeaders:{Host:'xuanjunai.xin',Origin:'https://xuanjunai.xin'}});
   const login=await api.post('/customer/center/api/login',{data:{email:'reviewer@example.com',password:'correct-password-123'}});
   assert.equal(login.status(),200);
   const session=await login.json();

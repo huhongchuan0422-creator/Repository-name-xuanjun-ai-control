@@ -21,7 +21,7 @@ stop = threading.Event()
 def factory():
     return Center(fixture.root, {'v1': fixture.key}, 'v1', clock=lambda: fixture.now, mail_ready=True, scanner=lambda b: True)
 
-api = HTTPServer(('127.0.0.1', 0), App(factory, Providers({}), 'https://wenwenwenyiyiyi.work', 'deploy/pr122-customer-center/ui', source_identity=lambda connection, headers: 'fixture-client').handler())
+api = HTTPServer(('127.0.0.1', 0), App(factory, Providers({}), 'https://xuanjunai.xin', 'deploy/pr122-customer-center/ui', source_identity=lambda connection, headers: 'fixture-client').handler())
 
 def worker():
     c = factory()

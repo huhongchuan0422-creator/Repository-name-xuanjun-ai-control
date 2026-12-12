@@ -24,7 +24,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix='pr122-proxy-') as folder:
             root=pathlib.Path(folder);root.chmod(0o755);sock=root/'app.sock';uid=pwd.getpwnam('www-data').pw_uid
             def factory():return Center(fixture.root,{'v1':fixture.key},'v1',clock=lambda:fixture.now,mail_ready=True,scanner=lambda b:True)
-            server=CustomerUnixServer(str(sock),App(factory,Providers({}),'https://wenwenwenyiyiyi.work','deploy/pr122-customer-center/ui',source_identity=TrustedNginxSource(uid)).handler());sock.chmod(0o666)
+            server=CustomerUnixServer(str(sock),App(factory,Providers({}),'https://xuanjunai.xin','deploy/pr122-customer-center/ui',source_identity=TrustedNginxSource(uid)).handler());sock.chmod(0o666)
             thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
             snippet=pathlib.Path('deploy/pr122-customer-center/locations.conf').read_text().replace('/run/xuanjun-customer-api/http.sock',str(sock))
             conf=root/'nginx.conf';conf.write_text('user www-data; pid '+str(root/'nginx.pid')+'; error_log '+str(root/'error.log')+' crit; events {} http { access_log off; server { listen 127.0.0.1:18796; '+snippet.replace('/var/log/nginx/xuanjun-customer-error.log',str(root/'proxy-errors.log'))+' } }')
@@ -33,7 +33,7 @@ def main():
             def request(source,addr,password=None):
                 c=http.client.HTTPConnection('127.0.0.1',18796,timeout=5,source_address=(source,0));body={'email':addr};op='request_reset'
                 if password:op='login';body['password']=password
-                c.request('POST','/customer/center/api/'+op,json.dumps(body),{'Host':'wenwenwenyiyiyi.work','Origin':'https://wenwenwenyiyiyi.work','Content-Type':'application/json','X-Xuanjun-Client-IP':'203.0.113.100','X-Forwarded-For':'198.51.100.200'})
+                c.request('POST','/customer/center/api/'+op,json.dumps(body),{'Host':'xuanjunai.xin','Origin':'https://xuanjunai.xin','Content-Type':'application/json','X-Xuanjun-Client-IP':'203.0.113.100','X-Forwarded-For':'198.51.100.200'})
                 r=c.getresponse();status=r.status;r.read();c.close();return status
             for _ in range(50):
                 try:

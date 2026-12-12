@@ -49,7 +49,7 @@ class OriginHttpTests(http_tests.HttpTests):
   from scripts.pr122_customer_http import App
   from scripts.pr122_customer_core import Center
   def factory():return Center(self.root,{'v1':self.key},'v1',clock=lambda:self.now,mail_ready=True,scanner=lambda b:True)
-  self.server.RequestHandlerClass=App(factory,Providers({}),'https://wenwenwenyiyiyi.work','deploy/pr122-customer-center/ui',source_identity=lambda c,h:normalize(h['X-Fixture-Origin'])).handler()
+  self.server.RequestHandlerClass=App(factory,Providers({}),'https://xuanjunai.xin','deploy/pr122-customer-center/ui',source_identity=lambda c,h:normalize(h['X-Fixture-Origin'])).handler()
  def test_40_anonymous_requests_cannot_consume_other_client_login(self):
   for i in range(40):self.assertEqual(self.request('api/request_reset',{'email':'unknown'+str(i)+'@example.com'},{'X-Fixture-Origin':'192.0.2.1'})[0],200)
   self.assertEqual(self.request('api/request_reset',{'email':'unknown40@example.com'},{'X-Fixture-Origin':'192.0.2.1'})[0],403)

@@ -35,8 +35,8 @@ class FactoryMail(unittest.TestCase):
    uid=c.db.execute('SELECT id FROM accounts').fetchone()[0];receipt=c.mail_receipt(uid,'VERIFY');self.assertEqual(receipt['state'],'ACCEPTED');self.assertNotIn('email',receipt);self.assertNotIn('token',receipt)
   finally:c.db.close()
  def test_full_http_handler_calls_configured_factory_and_original_mail(self):
-  body=json.dumps({'email':'http-synthetic@example.invalid','password':'SyntheticPassword123!'}).encode();wire=Wire(('POST /customer/center/api/register HTTP/1.1\r\nHost: wenwenwenyiyiyi.work\r\nOrigin: https://wenwenwenyiyiyi.work\r\nX-Xuanjun-Client-IP: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n'%len(body)).encode()+body)
-  http.App(lambda:ops.factory(self.config,mail_configuration=self.mail),object(),'https://wenwenwenyiyiyi.work','.',source_identity=TrustedNginxSource(1234)).handler()(wire,('synthetic',0),object())
+  body=json.dumps({'email':'http-synthetic@example.invalid','password':'SyntheticPassword123!'}).encode();wire=Wire(('POST /customer/center/api/register HTTP/1.1\r\nHost: xuanjunai.xin\r\nOrigin: https://xuanjunai.xin\r\nX-Xuanjun-Client-IP: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n'%len(body)).encode()+body)
+  http.App(lambda:ops.factory(self.config,mail_configuration=self.mail),object(),'https://xuanjunai.xin','.',source_identity=TrustedNginxSource(1234)).handler()(wire,('synthetic',0),object())
   head,result=wire.output.getvalue().split(b'\r\n\r\n',1);self.assertIn(b' 200 ',head.split(b'\r\n',1)[0]);self.assertEqual(json.loads(result)['status'],'CHECK_VERIFICATION_CHANNEL');self.assertEqual(len(self.transport.calls),1)
  def test_private_mail_config_binding_and_login_scope_acceptance(self):
   # The reviewed original scope (README §172) is login+邮箱激活 on the bound

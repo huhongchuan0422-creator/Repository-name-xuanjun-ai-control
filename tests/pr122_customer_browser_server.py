@@ -34,7 +34,7 @@ def publish_ready(c):
         envelope['signature']=hmac.new(fixture.auth,canonical(data),hashlib.sha256).hexdigest()
         import_snapshot(c,envelope,fixture.auth);published.add(job)
 
-server=HTTPServer(('127.0.0.1',0),App(factory,Providers({}),'https://wenwenwenyiyiyi.work','deploy/pr122-customer-center/ui',source_identity=lambda connection,headers:'fixture-client').handler())
+server=HTTPServer(('127.0.0.1',0),App(factory,Providers({}),'https://xuanjunai.xin','deploy/pr122-customer-center/ui',source_identity=lambda connection,headers:'fixture-client').handler())
 class Control(BaseHTTPRequestHandler):
     def log_message(self,*_):pass
     def do_POST(self):

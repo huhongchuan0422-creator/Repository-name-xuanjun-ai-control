@@ -8,8 +8,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  try{
   const lines=readline.createInterface({input:child.stdout});const first=await new Promise((resolve,reject)=>{lines.once('line',resolve);child.once('exit',()=>reject(Error('fixture stopped')));});
   const {port,initial_preview_url,control_port}=JSON.parse(first);browser=await chromium.launch({headless:true});const context=await browser.newContext({viewport:{width,height:900}});const errors=[];const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));
-  await context.route('https://wenwenwenyiyiyi.work/**',async route=>{const req=route.request(),url=new URL(req.url());const response=await context.request.fetch('http://127.0.0.1:'+port+url.pathname,{method:req.method(),headers:{...req.headers(),host:'wenwenwenyiyiyi.work'},data:req.postDataBuffer()||undefined,maxRedirects:0});await route.fulfill({response});});
-  const center='https://wenwenwenyiyiyi.work/customer/center/';
+  await context.route('https://xuanjunai.xin/**',async route=>{const req=route.request(),url=new URL(req.url());const response=await context.request.fetch('http://127.0.0.1:'+port+url.pathname,{method:req.method(),headers:{...req.headers(),host:'xuanjunai.xin'},data:req.postDataBuffer()||undefined,maxRedirects:0});await route.fulfill({response});});
+  const center='https://xuanjunai.xin/customer/center/';
   async function login(who){await page.goto(center);await page.locator('#login input[name=email]').fill(who+'@example.com');await page.locator('#login input[name=password]').fill('correct-password-123');await page.locator('#login button').first().click();await page.locator('#projects button').first().waitFor();}
   async function logout(){await page.locator('#logout').click();await page.locator('#login').waitFor();}
   await login('owner');await page.locator('#projects button').first().click();await page.locator('#materials .card').first().waitFor();

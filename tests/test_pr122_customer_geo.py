@@ -38,13 +38,13 @@ class GeoTests(unittest.TestCase):
   with patch.object(ops,'ROOT',self.root),patch.object(ops,'Center',side_effect=lambda *a,**kw:Center(*a,clock=lambda:self.now,**kw)):
    return ops.factory(config)
  def wire(self,operation,body,csrf=True,token=True,origin=True,method='POST',profile='FULL'):
-  raw=canonical(body);headers=['Host: wenwenwenyiyiyi.work','Content-Type: application/json','Content-Length: '+str(len(raw))]
-  if origin:headers.append('Origin: https://wenwenwenyiyiyi.work')
+  raw=canonical(body);headers=['Host: xuanjunai.xin','Content-Type: application/json','Content-Length: '+str(len(raw))]
+  if origin:headers.append('Origin: https://xuanjunai.xin')
   if token:headers.append('Cookie: '+http.COOKIE+'='+self.users['owner']['token'])
   if csrf:headers.append('X-CSRF-Token: '+self.users['owner']['csrf'])
   wire=Wire((method+' /customer/center/api/'+operation+' HTTP/1.1'+chr(13)+chr(10)+(chr(13)+chr(10)).join(headers)+chr(13)+chr(10)+chr(13)+chr(10)).encode()+raw)
   kw={} if profile=='FULL' else {'deployment_profile':profile}
-  http.App(self.factory,ops.Providers({}),'https://wenwenwenyiyiyi.work','.',**kw).handler()(wire,('synthetic',0),object())
+  http.App(self.factory,ops.Providers({}),'https://xuanjunai.xin','.',**kw).handler()(wire,('synthetic',0),object())
   head,body=wire.output.getvalue().split(bytes([13,10,13,10]),1)
   return int(head.split(b' ')[1]),json.loads(body) if body else None
  def test_no_grant_does_not_invent_entitlement_or_domain_facts(self):

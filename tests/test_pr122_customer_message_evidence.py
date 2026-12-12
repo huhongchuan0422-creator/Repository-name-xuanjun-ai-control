@@ -643,7 +643,7 @@ class MessageEvidenceHTTPTests(EvidenceFixture):
                            clock=lambda: self.now, mail_ready=True,
                            scanner=lambda raw: True,
                            evidence_context=self.context_callback),
-            self.providers, 'https://wenwenwenyiyiyi.work',
+            self.providers, 'https://xuanjunai.xin',
             'deploy/pr122-customer-center/ui',
             source_identity=lambda connection, headers: 'memory-fixture')
 

@@ -30,7 +30,7 @@ class PrivacyHTTPTests(unittest.TestCase):
                            scanner=lambda raw: True,
                            privacy_policy_context=self.policy_callback,
                            privacy_processing_context=self.processing_callback),
-            Providers({}), 'https://wenwenwenyiyiyi.work',
+            Providers({}), 'https://xuanjunai.xin',
             'deploy/pr122-customer-center/ui',
             source_identity=lambda connection, headers: 'privacy-memory-fixture')
 

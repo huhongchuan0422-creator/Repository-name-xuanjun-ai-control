@@ -257,7 +257,7 @@ def main():
                 from scripts.community_mail_delivery import drain_outbox
                 result={'mail':drain_outbox(c)}
             else:
-                result={'mail':drain_mail(c,p,'https://wenwenwenyiyiyi.work')}
+                result={'mail':drain_mail(c,p,'https://xuanjunai.xin')}
             if selected==FULL:result['message']=drain_message(c,p)
         elif args.action=='import-authority':
             result=c.import_authority(json.loads(private_path(args.input).read_bytes()),base64.b64decode(config['authority_verify_key'],validate=True))

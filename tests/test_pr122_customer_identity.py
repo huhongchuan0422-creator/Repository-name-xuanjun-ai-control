@@ -262,7 +262,7 @@ class IdentityHTTPTests(IdentityTests):
     def setUp(self):
         super().setUp()
         def factory():return Center(self.root, {'v1': self.key}, 'v1', clock=lambda: self.now)
-        self.app = App(factory, Providers({}), 'https://wenwenwenyiyiyi.work',
+        self.app = App(factory, Providers({}), 'https://xuanjunai.xin',
                        'deploy/pr122-customer-center/ui', identity_boundary=self.boundary)
         self.server = HTTPServer(('127.0.0.1', 0), self.app.handler())
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True);self.thread.start()
@@ -273,8 +273,8 @@ class IdentityHTTPTests(IdentityTests):
 
     def request(self, path, body, authenticated=False, origin=True):
         conn = http.client.HTTPConnection('127.0.0.1', self.server.server_port, timeout=5)
-        headers = {'Host': 'wenwenwenyiyiyi.work', 'Content-Type': 'application/json'}
-        if origin:headers['Origin'] = 'https://wenwenwenyiyiyi.work'
+        headers = {'Host': 'xuanjunai.xin', 'Content-Type': 'application/json'}
+        if origin:headers['Origin'] = 'https://xuanjunai.xin'
         if authenticated:
             headers.update(Cookie=COOKIE + '=' + self.users['owner']['token'])
             headers['X-CSRF-Token'] = self.users['owner']['csrf']

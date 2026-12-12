@@ -17,14 +17,14 @@ class HttpTests(CustomerTests):
   super().setUp()
   root=self.root;key=self.key;now=self.now
   def factory():return Center(root,{'v1':key},'v1',clock=lambda:now,mail_ready=True,scanner=lambda b:True)
-  self.server=HTTPServer(('127.0.0.1',0),App(factory,Providers({}),'https://wenwenwenyiyiyi.work','deploy/pr122-customer-center/ui',source_identity=lambda connection,headers:'fixture-client').handler())
+  self.server=HTTPServer(('127.0.0.1',0),App(factory,Providers({}),'https://xuanjunai.xin','deploy/pr122-customer-center/ui',source_identity=lambda connection,headers:'fixture-client').handler())
   self.thread=threading.Thread(target=self.server.serve_forever,daemon=True);self.thread.start()
   self.addCleanup(self.finish)
  def finish(self):self.server.shutdown();self.server.server_close();self.thread.join()
  def request(self,path,body=None,headers=None,method=None):
   c=http.client.HTTPConnection('127.0.0.1',self.server.server_port,timeout=5)
-  h={'Host':'wenwenwenyiyiyi.work',**(headers or {})}
-  if body is not None:h={'Origin':'https://wenwenwenyiyiyi.work','Content-Type':'application/json',**h}
+  h={'Host':'xuanjunai.xin',**(headers or {})}
+  if body is not None:h={'Origin':'https://xuanjunai.xin','Content-Type':'application/json',**h}
   c.request(method or ('POST' if body is not None else 'GET'),'/customer/center/'+path,json.dumps(body) if body is not None else None,h);r=c.getresponse();raw=r.read();out=(r.status,dict(r.getheaders()),raw);c.close();return out
  def auth_headers(self):return {'Cookie':COOKIE+'='+self.users['owner']['token'],'X-CSRF-Token':self.users['owner']['csrf']}
  def test_http_session_injection_csrf_origin_and_secure_cookie(self):
