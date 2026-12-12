@@ -4,13 +4,21 @@ No provider calls. Signed entitlement admission is protected operator-only.
 import hashlib
 import hmac
 import json
+import re
+from datetime import datetime, timezone
+from urllib.parse import urlsplit
 from scripts.pr122_customer_core import Denied, Conflict, Unavailable, canonical, identifier, safe_text
 
 ACTIONS = ('SAVE_BRAND', 'REFRESH_DIAGNOSIS', 'ADVANCE_OPTIMIZATION',
-           'ADD_VERSION_COMMENT', 'APPROVE_VERSION', 'CREATE_NEXT_ROUND')
+           'ADD_VERSION_COMMENT', 'APPROVE_VERSION', 'CREATE_NEXT_ROUND', 'IMPORT_OBSERVATION')
 DDL = '''
 CREATE TABLE IF NOT EXISTS geo_authority(project TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS geo_brand(project TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS geo_observations(
+    project TEXT NOT NULL, observation_id TEXT NOT NULL, source_ref TEXT NOT NULL,
+    question_id TEXT NOT NULL, payload BLOB NOT NULL, actor TEXT NOT NULL,
+    PRIMARY KEY(project, observation_id), UNIQUE(project, source_ref, question_id)
+);
 CREATE TABLE IF NOT EXISTS geo_commands(project TEXT NOT NULL, actor TEXT NOT NULL, request_id TEXT NOT NULL, digest TEXT NOT NULL, state TEXT NOT NULL, result BLOB, PRIMARY KEY(project,actor,request_id));
 '''
 
@@ -81,6 +89,7 @@ class Geo:
             ent = self.entitlement(p)
             actions = {k:False for k in ACTIONS}
             actions['SAVE_BRAND'] = ent['enabled'] and role in ('OWNER','EDITOR')
+            actions['IMPORT_OBSERVATION'] = actions['SAVE_BRAND']
             result = {'tenant_id':p['tenant'], 'project_id':p['id'], 'customer_id':p['customer'], 'connection':'CONNECTED', 'entitlement':ent, 'actions':actions,
                       'approval_required':False, 'approval_state':'UNKNOWN'}
             if ent['enabled']:
@@ -94,9 +103,105 @@ class Geo:
             if ent['enabled']:
                 from scripts.pr122_customer_geo_versions import accepted_version
                 result['versions'] = accepted_version(self.c,p)
-            row = self.c.db.execute('SELECT request_id,state FROM geo_commands WHERE project=? AND actor=? ORDER BY rowid DESC LIMIT 1', (p['id'],uid)).fetchone()
-            result['last_command'] = dict(row) if row else None
+                if role in ('OWNER', 'EDITOR'):
+                    count = self.c.db.execute(
+                        'SELECT COUNT(*) FROM geo_observations WHERE project=?', (p['id'],)
+                    ).fetchone()[0]
+                    result['manual_evidence'] = {'status':'READY', 'count':count}
+            row = self.c.db.execute('SELECT request_id,state,result FROM geo_commands WHERE project=? AND actor=? ORDER BY rowid DESC LIMIT 1', (p['id'],uid)).fetchone()
+            result['last_command'] = self.command_receipt(p['id'], uid, row) if row else None
             return result
+
+    def command_receipt(self, project_id, uid, row):
+        receipt = {'request_id':row['request_id'], 'state':row['state']}
+        if row['state'] == 'SUCCEEDED':
+            key = 'geo-command:'+project_id+':'+uid+':'+row['request_id']
+            result = json.loads(self.c.decrypt(row['result'], key))
+            if result.get('method') == 'MANUAL':
+                receipt.update(method='MANUAL', observation_id=result['observation_id'])
+        return receipt
+
+    def command_status(self, uid, body):
+        if type(body) is not dict or set(body) != {'project_id', 'tenant_id', 'customer_id', 'request_id'}:
+            raise ValueError('GEO_COMMAND_STATUS_FIELDS')
+        request_id = identifier(body['request_id'])
+        with self.c.tx():
+            project, _ = self.subject(uid, body)
+            row = self.c.db.execute(
+                'SELECT request_id,state,result FROM geo_commands WHERE project=? AND actor=? AND request_id=?',
+                (project['id'], uid, request_id),
+            ).fetchone()
+            return self.command_receipt(project['id'], uid, row) if row else {'request_id':request_id, 'state':'NOT_RECORDED'}
+
+    def import_observation(self, uid, project, form):
+        fields = {'question_id', 'question', 'question_set', 'entry_point', 'model', 'language',
+                  'region', 'online', 'source_ref', 'observed_at', 'evidence_sha256',
+                  'status', 'answer', 'citations'}
+        if type(form) is not dict or set(form) != fields:
+            raise ValueError('GEO_OBSERVATION_FIELDS')
+        for field, limit in (('question',2000), ('question_set',128), ('entry_point',128),
+                             ('model',128), ('language',35), ('region',100)):
+            if type(form[field]) is not str or not form[field].strip():
+                raise ValueError('GEO_OBSERVATION_TEXT')
+            safe_text(form[field],limit)
+        question_id, source_ref = identifier(form['question_id']), identifier(form['source_ref'])
+        if form['online'] is not None and type(form['online']) is not bool:
+            raise ValueError('GEO_OBSERVATION_ONLINE_STATE')
+        if form['status'] not in ('ANSWERED','FAILED'):
+            raise ValueError('GEO_OBSERVATION_STATE')
+        if type(form['evidence_sha256']) is not str or not re.fullmatch(r'[a-f0-9]{64}', form['evidence_sha256']):
+            raise ValueError('GEO_OBSERVATION_SHA256')
+        observed_at = form['observed_at']
+        if type(observed_at) is not str or not re.fullmatch(
+                r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ', observed_at):
+            raise ValueError('GEO_OBSERVATION_TIME')
+        observed = datetime.strptime(observed_at, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
+        if observed.timestamp() > self.c.now():
+            raise ValueError('GEO_OBSERVATION_TIME')
+        answer, citations = form['answer'], form['citations']
+        if type(answer) is not str or len(answer)>24000 or type(citations) is not list or len(citations)>40:
+            raise ValueError('GEO_OBSERVATION_ANSWER')
+        if form['status']=='ANSWERED' and not answer.strip():
+            raise ValueError('GEO_OBSERVATION_ANSWER_REQUIRED')
+        if form['status']=='FAILED' and (answer or citations):
+            raise ValueError('GEO_FAILED_OBSERVATION_ANSWER')
+        for citation in citations:
+            if type(citation) is not str or not 0<len(citation)<=2000 or re.search(r'[\s\\]',citation):
+                raise ValueError('GEO_OBSERVATION_CITATION')
+            url = urlsplit(citation)
+            if url.scheme not in ('https','http') or not url.hostname or url.username or url.password:
+                raise ValueError('GEO_OBSERVATION_CITATION')
+        if len(set(citations))!=len(citations):
+            raise ValueError('GEO_DUPLICATE_CITATION')
+        seed = [project['id'], source_ref, question_id]
+        observation_id = hashlib.sha256(canonical(seed)).hexdigest()
+        payload = self.c.encrypt(canonical(form), 'geo-observation:'+project['id']+':'+observation_id)
+        old = self.c.db.execute(
+            'SELECT observation_id FROM geo_observations WHERE project=? AND source_ref=? AND question_id=?',
+            (project['id'], source_ref, question_id),
+        ).fetchone()
+        if old:
+            raise Conflict('GEO_OBSERVATION_ALREADY_RECORDED')
+        self.c.db.execute('INSERT INTO geo_observations VALUES(?,?,?,?,?,?)',
+                          (project['id'],observation_id,source_ref,question_id,payload,uid))
+        return observation_id
+
+    def observation(self, uid, body):
+        if type(body) is not dict or set(body) != {'project_id','tenant_id','customer_id','observation_id'}:
+            raise ValueError('GEO_OBSERVATION_READ_FIELDS')
+        observation_id = identifier(body['observation_id'])
+        with self.c.tx():
+            project, _ = self.subject(uid, body, True)
+            if not self.entitlement(project)['enabled']:
+                raise Denied('GEO_ENTITLEMENT_REQUIRED')
+            row = self.c.db.execute(
+                'SELECT payload FROM geo_observations WHERE project=? AND observation_id=?',
+                (project['id'],observation_id),
+            ).fetchone()
+            if not row:
+                return 404, {'error':'GEO_OBSERVATION_NOT_FOUND'}
+            payload = self.c.decrypt(row['payload'], 'geo-observation:'+project['id']+':'+observation_id)
+            return 200, {'observation_id':observation_id, 'method':'MANUAL', 'evidence':json.loads(payload)}
 
     def command(self, uid, body):
         required = {'type','project_id','tenant_id','idempotency_key'}
@@ -119,30 +224,39 @@ class Geo:
                 return json.loads(self.c.decrypt(old['result'], 'geo-command:'+p['id']+':'+uid+':'+body['idempotency_key']))
             if self.c.db.execute("SELECT 1 FROM geo_commands WHERE project=? AND actor=? AND state!='SUCCEEDED'", (p['id'],uid)).fetchone():
                 raise Conflict('GEO_UNKNOWN_QUERY_REQUIRED')
-            if body['type'] != 'SAVE_BRAND':
-                # No real executor/version authority bound. Do not queue fake work,
-                # grant approval, publish or mark sampling/optimization successful.
-                raise Unavailable('GEO_DOMAIN_NOT_CONNECTED')
             form = body.get('form')
-            if type(form) is not dict or set(form) != {'name','website'}:
-                raise ValueError('GEO_BRAND_FIELDS')
-            safe_text(form['name'],150)
-            if form['website'] != '':safe_text(form['website'],2000)
-            if not form['name'].strip() or (form['website'] and not form['website'].startswith('https://')):
-                raise ValueError('GEO_BRAND_INPUT')
-            old_brand = self.c.db.execute('SELECT revision FROM geo_brand WHERE project=?', (p['id'],)).fetchone()
-            revision = old_brand[0]+1 if old_brand else 1
-            self.c.db.execute('INSERT OR REPLACE INTO geo_brand VALUES(?,?,?)', (p['id'],revision,self.c.encrypt(canonical(form), 'geo-brand:'+p['id'])))
-            result = {'state':'SUCCEEDED','revision':revision,'idempotency_key':body['idempotency_key']}
+            if body['type']=='IMPORT_OBSERVATION':
+                observation_id = self.import_observation(uid,p,form)
+                fields = {'observation_id':observation_id, 'method':'MANUAL'}
+                event = 'GEO_OBSERVATION_IMPORTED'
+            elif body['type']=='SAVE_BRAND':
+                if type(form) is not dict or set(form) != {'name','website'}:
+                    raise ValueError('GEO_BRAND_FIELDS')
+                safe_text(form['name'],150)
+                if form['website'] != '':safe_text(form['website'],2000)
+                if not form['name'].strip() or (form['website'] and not form['website'].startswith('https://')):
+                    raise ValueError('GEO_BRAND_INPUT')
+                old_brand = self.c.db.execute('SELECT revision FROM geo_brand WHERE project=?', (p['id'],)).fetchone()
+                revision = old_brand[0]+1 if old_brand else 1
+                self.c.db.execute('INSERT OR REPLACE INTO geo_brand VALUES(?,?,?)', (p['id'],revision,self.c.encrypt(canonical(form), 'geo-brand:'+p['id'])))
+                fields = {'revision':revision}
+                event = 'GEO_BRAND_SAVED'
+            else:
+                raise Unavailable('GEO_DOMAIN_NOT_CONNECTED')
+            result = {'state':'SUCCEEDED','idempotency_key':body['idempotency_key'],**fields}
             self.c.db.execute('INSERT INTO geo_commands VALUES(?,?,?,?,?,?)', (p['id'],uid,body['idempotency_key'],digest,'SUCCEEDED',self.c.encrypt(canonical(result), 'geo-command:'+p['id']+':'+uid+':'+body['idempotency_key'])))
-            self.c.audit(p['id'],uid,'GEO_BRAND_SAVED',body['idempotency_key'])
+            self.c.audit(p['id'],uid,event,body['idempotency_key'])
             return result
 
     def handle(self, uid, method, operation, body):
         if method != 'POST':
             return 405, {'error':'POST_REQUIRED'}
+        if operation == 'geo/observation':
+            return self.observation(uid,body)
         if operation == 'geo/snapshot':
             return 200, self.snapshot(uid,body)
+        if operation == 'geo/command-status':
+            return 200, self.command_status(uid, body)
         if operation == 'geo/command':
             result = self.command(uid,body)
             return (202 if result['state']=='UNKNOWN' else 200), result

@@ -1,5 +1,6 @@
 """Synthetic original-Center fixture; no real users, grants, network or commands."""
 import base64
+from datetime import datetime
 import hashlib
 import hmac
 import io
@@ -61,7 +62,7 @@ class GeoTests(unittest.TestCase):
   self.admit()
   with self.assertRaises(Conflict):self.admit()
   snap=self.c.geo.snapshot(self.owner,self.scope)
-  self.assertEqual([k for k,v in snap['actions'].items() if v],['SAVE_BRAND'])
+  self.assertEqual({k for k,v in snap['actions'].items() if v},{'SAVE_BRAND','IMPORT_OBSERVATION'})
   self.assertEqual(snap['usage']['source'],'synthetic-order-1');self.assertEqual(snap['usage']['used'],0)
  def test_local_command_persisted_and_idempotent_readback(self):
   self.admit();a=self.c.geo.command(self.owner,self.cmd);b=self.c.geo.command(self.owner,self.cmd)
@@ -107,9 +108,41 @@ class GeoTests(unittest.TestCase):
  def test_external_actions_do_not_create_fake_work(self):
   self.admit()
   for action in geo.ACTIONS:
-   if action!='SAVE_BRAND':
+   if action not in ('SAVE_BRAND','IMPORT_OBSERVATION'):
     with self.assertRaises(Unavailable):self.c.geo.command(self.owner,{**self.cmd,'type':action})
   self.assertEqual(self.c.db.execute('SELECT count(*) FROM geo_commands').fetchone()[0],0)
+ def test_manual_observation_persists_and_requires_authorized_project(self):
+  self.admit()
+  evidence={'question_id':'synthetic-question-1','question':'What is the example service?',
+            'question_set':'synthetic-v1','entry_point':'test-fixture','model':'test-model',
+            'language':'en','region':'not fixed','online':None,'source_ref':'synthetic-source-1',
+            'observed_at':datetime.utcfromtimestamp(self.now-1).strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'evidence_sha256':'a'*64,'status':'ANSWERED','answer':'Synthetic answer.',
+            'citations':['https://example.invalid/about']}
+  command={**self.cmd,'type':'IMPORT_OBSERVATION','form':evidence}
+  status,result=self.wire('geo/command',command)
+  self.assertEqual(status,200)
+  self.assertEqual(result['method'],'MANUAL')
+  self.assertEqual(self.wire('geo/command',command),(200,result))
+
+  query={**self.scope,'request_id':command['idempotency_key']}
+  status,receipt=self.wire('geo/command-status',query)
+  self.assertEqual(status,200)
+  self.assertEqual(receipt['observation_id'],result['observation_id'])
+
+  lookup={**self.scope,'observation_id':result['observation_id']}
+  status,record=self.wire('geo/observation',lookup)
+  self.assertEqual(status,200)
+  self.assertEqual(record['evidence'],evidence)
+  self.assertEqual(self.wire('geo/observation',lookup,csrf=False)[0],403)
+  self.assertEqual(self.wire('geo/observation',{**lookup,'tenant_id':'tenant-b'})[0],403)
+  with self.assertRaises(Denied):self.c.geo.observation(self.other,lookup)
+
+  repeated={**command,'idempotency_key':'synthetic-command-2'}
+  with self.assertRaisesRegex(Conflict,'GEO_OBSERVATION_ALREADY_RECORDED'):
+   self.c.geo.command(self.owner,repeated)
+  self.assertEqual(self.c.geo.snapshot(self.owner,self.scope)['manual_evidence']['count'],1)
+
  def test_original_factory_full_handler_snapshot_command_and_readback(self):
   self.admit();status,snap=self.wire('geo/snapshot',self.scope);self.assertEqual(status,200);self.assertEqual(snap['tenant_id'],'tenant-a')
   status,res=self.wire('geo/command',self.cmd);self.assertEqual(status,200);self.assertEqual(res['state'],'SUCCEEDED')

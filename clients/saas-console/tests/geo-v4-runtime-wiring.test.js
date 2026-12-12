@@ -35,10 +35,10 @@ test('GEO view parses READY versions and next_round content',()=>{
 test('GEO connected versions bind real review comments and confirmation state instead of demo text',()=>{
  const d=fakeDoc();
  applyGeoRuntimeView(d,connected({versions:{status:'READY',current_version:4,confirmation_state:'APPROVED',comments:['第三版补充了出处与适用条件。']}}));
- assert.equal(d.querySelectorAll('.review')[0].querySelector('.mini').textContent,'发布预览 · 第 4 版 · 已批准');
+ assert.equal(d.querySelectorAll('.review')[0].querySelector('.mini').textContent,'内容版本 4 · 内容已确认 · 发布状态尚未核实');
  const cs=d.querySelectorAll('.comment');
  assert.equal(cs[0].textContent,'我的内容意见 第三版补充了出处与适用条件。');
- assert.equal(cs[1].textContent,'其余版本评论未接入展示');
+ assert.equal(cs[1].textContent,'暂无版本评论记录');
  assert.equal(d.querySelectorAll('.evidencebox')[0].textContent,'真实明细未接入或数据不足');
  assert.equal(d.querySelectorAll('.quotebox')[0].textContent,'真实明细未接入或数据不足');
 });

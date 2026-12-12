@@ -9,7 +9,7 @@ import {makeGeoHttpService} from '../src/geo-v4-http-service.js';
 const root=fileURLToPath(new URL('../../../',import.meta.url));
 let serial=0;
 async function fixture(){
- const child=spawn('python3',['-B','-m','tests.pr122_customer_geo_page_fixture'],{cwd:root,env:{PATH:process.env.PATH,PYTHONDONTWRITEBYTECODE:'1'},stdio:['pipe','pipe','pipe']});
+ const child=spawn(process.env.GEO_TEST_PYTHON||'python3',['-B','-m','tests.pr122_customer_geo_page_fixture'],{cwd:root,env:{PATH:process.env.PATH,PYTHONDONTWRITEBYTECODE:'1'},stdio:['pipe','pipe','pipe']});
  const lines=createInterface({input:child.stdout}),queue=[],waiters=[];let failure=null,stderr='';
  child.stderr.on('data',b=>stderr+=b);lines.on('line',line=>{const value=JSON.parse(line);if(waiters.length)waiters.shift().resolve(value);else queue.push(value)});
  const closed=new Promise(resolve=>child.on('close',()=>{failure=new Error('Synthetic fixture closed: '+stderr);for(const w of waiters.splice(0))w.reject(failure);resolve()}));

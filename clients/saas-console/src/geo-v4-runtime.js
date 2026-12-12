@@ -7,7 +7,6 @@ const ACTIONS={saveSetup:'SAVE_BRAND',advance:'ADVANCE_OPTIMIZATION',addComment:
 const cleanProjectId=x=>typeof x==='string'&&/^[-\w]{1,128}$/.test(x)?x:null;
 const ready=x=>x&&x.status==='READY';
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const num=x=>typeof x==='number'&&Number.isFinite(x)?x:null;
 
 export function resolveGeoProject(me,search=''){
  const projects=Array.isArray(me?.projects)?me.projects:[];
@@ -21,14 +20,31 @@ export function resolveGeoProject(me,search=''){
 function closed(mode,project=null,me=null,error=null,state=null){return{mode,service:null,project,state,snapshot:null,me,error}}
 
 export async function loadGeoRuntime({api=makeApi(),service=globalThis[GEO_SERVICE_HOOK]||null,search=globalThis.location?.search||''}={}){
- let me;try{me=await api.me()}catch(error){return closed('SIGNED_OUT',null,null,error)}
+ let me;
+ try {
+  me=await api.me();
+ } catch(error) {
+  const mode=error?.status===401?'SIGNED_OUT'
+   :error?.status===403?'ACCOUNT_ACCESS_DENIED'
+   :error?.status===404?'ACCOUNT_ROUTE_UNAVAILABLE'
+   :'ACCOUNT_SERVICE_ERROR';
+  return closed(mode,null,null,error);
+ }
  const selected=resolveGeoProject(me,search);if(selected.status!=='READY')return closed(selected.status,null,me);
  const p=selected.project,tenant=typeof p.tenant==='string'&&p.tenant?p.tenant:null;
  if(!tenant)return closed('TENANT_UNKNOWN',p,me);
  if(!service||typeof service.snapshot!=='function')return{...closed('NOT_CONNECTED',p,me),state:geoCustomerState({tenant_id:tenant,role:p.role,connection:'NOT_CONNECTED',entitlement:{enabled:false}})};
  let snapshot;
- try{snapshot=await service.snapshot({project_id:p.id,tenant_id:tenant,customer_id:p.customer||null})}
- catch(error){const state=geoCustomerState({tenant_id:tenant,role:p.role,connection:'UNKNOWN',entitlement:{enabled:false}});return{mode:'SERVICE_ERROR',service:null,project:p,state,snapshot:null,me,error}}
+ try{snapshot=await service.snapshot({project_id:p.id,tenant_id:tenant,customer_id:p.customer||null},{actorId:me.user_id})}
+ catch(error){
+  const mode=error?.message==='GEO_SNAPSHOT_SUBJECT_MISMATCH'?'INTEGRITY_ERROR'
+   :error?.status===401?'SIGNED_OUT'
+   :error?.status===403?'GEO_ACCESS_DENIED'
+   :error?.status===404?'GEO_ROUTE_UNAVAILABLE'
+   :'SERVICE_ERROR';
+  const state=geoCustomerState({tenant_id:tenant,role:p.role,connection:'UNKNOWN',entitlement:{enabled:false}});
+  return closed(mode,p,me,error,state);
+ }
  try{
   assertTenant(snapshot,tenant);
   const state=geoCustomerState({tenant_id:tenant,role:p.role,connection:snapshot.connection||'UNKNOWN',entitlement:snapshot.entitlement||{},retry_limit:snapshot.retry_limit,timeout_seconds:snapshot.timeout_seconds,approval_required:snapshot.approval_required,approval_state:snapshot.approval_state});
@@ -40,8 +56,33 @@ export async function loadGeoRuntime({api=makeApi(),service=globalThis[GEO_SERVI
 }
 
 export function geoRuntimeNotice(r){
- const m=r?.mode;
- return m==='SIGNED_OUT'?'请先登录后查看 GEO 服务':m==='PROJECT_SELECTION_REQUIRED'?'请选择要管理的客户项目':m==='PROJECT_FORBIDDEN'?'当前账号无权访问该项目':m==='NO_PROJECT'?'当前账号没有可用项目':m==='TENANT_UNKNOWN'?'当前项目缺少租户信息，暂不能使用 GEO':m==='INTEGRITY_ERROR'?'真实服务身份或租户校验失败，已停止展示和执行':m==='SERVICE_ERROR'?'真实 GEO 服务暂时不可用，当前不会创建任务或写入数据':m==='NOT_CONNECTED'?'真实 GEO 服务尚未接通；当前不会把演示数据作为真实结果':m==='NOT_READY'?(r.state?.service_label||'GEO 服务当前不可执行'):(r?.state?.service_label||'GEO 服务已接通');
+ switch(r?.mode){
+  case 'LOADING': return '正在读取 GEO 状态';
+  case 'SIGNED_OUT': return '请先登录后查看 GEO 服务';
+  case 'ACCOUNT_ACCESS_DENIED': return '账户身份校验未通过，请检查登录状态或账户权限';
+  case 'ACCOUNT_ROUTE_UNAVAILABLE': return '账户入口暂不可用，请稍后重试';
+  case 'ACCOUNT_SERVICE_ERROR': return '暂时无法核对账户，请检查网络或稍后重试';
+  case 'PROJECT_SELECTION_REQUIRED': return '请选择要管理的客户项目';
+  case 'PROJECT_FORBIDDEN': return '当前账号无权访问该项目';
+  case 'NO_PROJECT': return '当前账号没有可用项目';
+  case 'TENANT_UNKNOWN': return '当前项目缺少租户信息，暂不能使用 GEO';
+  case 'INTEGRITY_ERROR': return '真实服务身份或租户校验失败，已停止展示和执行';
+  case 'GEO_ACCESS_DENIED': return '当前会话无法访问 GEO，请检查账户与项目权限';
+  case 'GEO_ROUTE_UNAVAILABLE': return 'GEO 接口暂不可用，请稍后重试';
+  case 'SERVICE_ERROR': return '真实 GEO 服务暂时不可用，当前不会创建任务或写入数据';
+  case 'NOT_CONNECTED': return '真实 GEO 服务尚未接通；当前不会把演示数据作为真实结果';
+  case 'NOT_READY': return r.state?.service_label||'GEO 服务当前不可执行';
+  case 'CONNECTED': {
+   const snapshot=r.snapshot||{};
+   if(['diagnosis','task','results'].every(name=>!ready(snapshot[name]))){
+    if(snapshot.actions?.IMPORT_OBSERVATION===true)return '已连接当前项目，可以录入人工观察。自动诊断、优化任务和效果数据暂未接入。';
+    if(snapshot.actions?.SAVE_BRAND===true)return '已连接当前项目，可以保存品牌资料。自动诊断、优化任务和效果数据暂未接入。';
+    return '当前项目可查看。自动诊断、优化任务和效果数据暂未接入。';
+   }
+   return r.state?.service_label||'已连接当前项目，请查看各项工作状态。';
+  }
+  default: return 'GEO 服务状态暂未确认';
+ }
 }
 
 export function buildGeoView(r){
@@ -49,16 +90,45 @@ export function buildGeoView(r){
  const brand=ready(s.brand)?{name:s.brand.name||null,website:s.brand.website||null}:null;
  const usage=ready(s.usage)?{plan:s.usage.plan||ent.plan||null,used:Number.isInteger(s.usage.used)?s.usage.used:null,remaining:Number.isInteger(s.usage.remaining)?s.usage.remaining:null,quota:Number.isInteger(s.usage.quota)?s.usage.quota:ent.quota,valid_until:s.usage.valid_until??ent.valid_until,source:typeof s.usage.source==='string'&&s.usage.source?s.usage.source:null}:null;
  const metrics=ready(s.metrics)?s.metrics:null,diagnosis=ready(s.diagnosis)?s.diagnosis:null,task=ready(s.task)?s.task:null,results=ready(s.results)?s.results:null,versions=ready(s.versions)?s.versions:null,next_round=ready(s.next_round)?s.next_round:null,scope=ready(s.scope)?s.scope:null,identity=ready(s.identity)?s.identity:null;
- return{verified:r?.mode==='CONNECTED',brand,usage,metrics,diagnosis,task,results,versions,next_round,scope,identity,notice:geoRuntimeNotice(r),actions:s.actions&&typeof s.actions==='object'?s.actions:{},noGuarantee:geoNoGuaranteeText()};
+ const notice=s.pending_command?.request_id
+  ?'操作结果待确认，原操作号：'+s.pending_command.request_id
+  :geoRuntimeNotice(r);
+ return{verified:r?.mode==='CONNECTED',brand,usage,metrics,diagnosis,task,results,versions,next_round,scope,identity,notice,actions:s.actions&&typeof s.actions==='object'?s.actions:{},noGuarantee:geoNoGuaranteeText()};
 }
 
 function setText(el,v){if(el)el.textContent=v}
-function metricText(m){const v=num(m?.value);return v===null?'—':(m.unit==='percent'?(v*100).toFixed(1)+'%':String(v))}
-function metricBase(m){return Number.isInteger(m?.numerator)&&Number.isInteger(m?.denominator)?m.numerator+' / '+m.denominator+' 条有效回答':'真实样本明细未接入'}
+function metricDisplay(metric,isRate){
+ if(!metric)return {value:'—',status:'数据不足',basis:'真实字段未接入'};
+ if(!isRate){
+  const count=metric.value;
+  if(Number.isSafeInteger(count)&&count>=0)return {value:String(count),status:'真实服务数据',basis:'按已核来源计数'};
+  return {value:'—',status:'数据不足',basis:'未收到有效计数'};
+ }
+ const {numerator,denominator}=metric;
+ if(!Number.isSafeInteger(numerator)||!Number.isSafeInteger(denominator)||numerator<0||denominator<0||numerator>denominator){
+  return {value:'—',status:'数据不足',basis:'有效回答口径未确认'};
+ }
+ if(denominator===0)return {value:'—',status:'无有效回答',basis:'0 / 0 条有效回答'};
+ return {value:(numerator/denominator*100).toFixed(1)+'%',status:'按有效回答计算',basis:numerator+' / '+denominator+' 条有效回答'};
+}
 function maskMetrics(doc,msg='数据不足'){for(const c of doc.querySelectorAll('.metric')){setText(c.querySelector('strong'),'—');setText(c.querySelector('.change'),msg);setText(c.querySelector('.base'),'等待真实服务数据')}}
 function bindMetrics(doc,metrics){
- const map={'官网被引用比例':metrics?.citation,'品牌被提及比例':metrics?.mention,'实际网站访问':metrics?.visits,'实际客户询盘':metrics?.inquiries,'初始官网引用比例':metrics?.citation_baseline,'初始品牌提及比例':metrics?.mention_baseline};
- for(const c of doc.querySelectorAll('.metric')){const label=c.querySelector('.metriclabel')?.textContent?.trim();const m=map[label];if(!m){setText(c.querySelector('strong'),'—');setText(c.querySelector('.change'),'数据不足');setText(c.querySelector('.base'),'真实字段未接入');continue}setText(c.querySelector('strong'),metricText(m));setText(c.querySelector('.change'),m.change_label||'真实服务数据');setText(c.querySelector('.base'),metricBase(m))}
+ const rates={
+  '官网被引用比例':metrics?.citation,
+  '品牌被提及比例':metrics?.mention,
+  '初始官网引用比例':metrics?.citation_baseline,
+  '初始品牌提及比例':metrics?.mention_baseline
+ };
+ const counts={'实际网站访问':metrics?.visits,'实际客户询盘':metrics?.inquiries};
+ for(const card of doc.querySelectorAll('.metric')){
+  const label=card.querySelector('.metriclabel')?.textContent?.trim();
+  const isRate=Object.hasOwn(rates,label);
+  const metric=isRate?rates[label]:Object.hasOwn(counts,label)?counts[label]:null;
+  const {value,status,basis}=metricDisplay(metric,isRate);
+  setText(card.querySelector('strong'),value);
+  setText(card.querySelector('.change'),status);
+  setText(card.querySelector('.base'),basis);
+ }
 }
 function maskRegions(doc,selectors,msg){for(const sel of selectors)for(const el of doc.querySelectorAll(sel)){el.setAttribute?.('data-geo-masked','true');el.textContent=msg}}
 function maskUnboundDemo(doc,v){
@@ -86,11 +156,16 @@ function bindTask(doc,t){
 }
 function bindVersions(doc,vv){
  const ver=Number.isInteger(vv?.current_version)&&vv.current_version>0?vv.current_version:null;
- const conf={PENDING:'等待你确认',APPROVED:'已批准',CHANGES_REQUESTED:'需修改后再确认'}[String(vv?.confirmation_state||'').toUpperCase()]||'确认状态未知';
- for(const el of doc.querySelectorAll('.review')){const mini=el.querySelector('.mini');setText(mini,'发布预览 · 第 '+(ver===null?'待接入':ver)+' 版 · '+conf)}
+ const conf={PENDING:'等待你确认',APPROVED:'内容已确认',CHANGES_REQUESTED:'需修改后再确认'}[String(vv?.confirmation_state||'').toUpperCase()]||'确认状态未知';
+ const publication={PUBLISHED:'已发布',NOT_PUBLISHED:'尚未发布',PENDING:'等待发布'}[vv?.publication_status]||'发布状态尚未核实';
+ for(const el of doc.querySelectorAll('.review')){
+  setText(el.querySelector('.mini'),'内容版本 '+(ver===null?'待接入':ver)+' · '+conf+' · '+publication);
+ }
  const list=Array.isArray(vv?.comments)?vv.comments.filter(x=>typeof x==='string'&&x.trim()):[];
+ const commentsReady=vv?.comments_status==='READY'||Array.isArray(vv?.comments);
+ const empty=commentsReady?'暂无版本评论记录':'版本评论暂未接入';
  const nodes=[...doc.querySelectorAll('.comment')];
- nodes.forEach((el,i)=>{el.textContent=list[i]?'我的内容意见 '+list[i]:(list.length?'其余版本评论未接入展示':'暂无版本评论记录')});
+ nodes.forEach((el,i)=>{el.textContent=list[i]?'我的内容意见 '+list[i]:empty});
 }
 const NEXT_ELIGIBILITY={ELIGIBLE:'本轮结果可转入下一轮',NOT_ELIGIBLE:'本轮结果暂不满足下一轮条件',BLOCKED:'下一轮被服务限制'};
 const NEXT_TASK_STATE={CREATED:'新任务已创建',PENDING:'等待你确认后创建',NOT_CREATED:'未创建新任务',RUNNING:'下一轮任务进行中',SUCCEEDED:'下一轮任务已完成'};
@@ -139,26 +214,204 @@ export function applyGeoRuntimeView(document,runtime){
 }
 
 function canAction(runtime,type){if(runtime?.mode!=='CONNECTED'||typeof runtime.service?.command!=='function')return false;const v=buildGeoView(runtime);if(v.actions[type]!==true)return false;return ['OWNER','EDITOR'].includes(runtime.state?.role)}
+function hydrateManualEvidence(window,document,getRuntime,refresh){
+ const list=document.querySelector('#issuelist');
+ if(!list)return;
+ let panel=document.querySelector('#geo-manual-evidence');
+ const runtime=getRuntime();
+ if(!canAction(runtime,'IMPORT_OBSERVATION')||typeof runtime.service.observation!=='function'){
+  panel?.remove();
+  return;
+ }
+ const scope=JSON.stringify([runtime.me?.user_id,runtime.project.id,runtime.project.tenant,runtime.project.customer]);
+ const receipt=runtime.snapshot?.recovered_command||runtime.snapshot?.last_command;
+ const receiptId=receipt?.state==='SUCCEEDED'&&receipt.method==='MANUAL'&&/^[a-f0-9]{64}$/.test(receipt.observation_id||'')?receipt.observation_id:null;
+ if(panel?.dataset.geoScope===scope){
+  if(receiptId&&panel.dataset.lastReceipt!==receiptId){
+   panel.dataset.lastReceipt=receiptId;
+   panel.querySelector('#geo-observation-id').value=receiptId;
+   panel.querySelector('#geo-observation-status').textContent='已找回人工观察回执，可以按观察编号核对。';
+  }
+  return;
+ }
+ panel?.remove();
+ panel=document.createElement('details');
+ panel.id='geo-manual-evidence';
+ panel.dataset.geoScope=scope;
+ const summary=document.createElement('summary');
+ summary.textContent='人工观察证据';
+ panel.append(summary);
+ const form=document.createElement('form');
+ const fields=[
+  ['question_id','问题编号',128],['question','原始问题',2000,'textarea'],
+  ['question_set','题库版本',128],['entry_point','平台及入口',128],['model','模型',128],
+  ['language','语言',35],['region','地区（未固定时如实填写）',100],
+  ['source_ref','原始记录编号',128],['observed_at','观察时间（UTC，如 2026-12-12T08:00:00Z）',20],
+  ['evidence_sha256','原始记录 SHA-256',64],['answer','原始回答',24000,'textarea'],
+  ['citations','引用 URL，每行一条',80000,'textarea']
+ ];
+ for(const [name,title,length,tag='input'] of fields){
+  const label=document.createElement('label'),control=document.createElement(tag);
+  label.textContent=title+' ';
+  control.name=name;
+  control.maxLength=length;
+  control.required=name!=='citations'&&name!=='answer';
+  if(name==='evidence_sha256')control.pattern='[a-f0-9]{64}';
+  label.append(control);
+  form.append(label,document.createElement('br'));
+ }
+ const outcome=document.createElement('select'),statusLabel=document.createElement('label');
+ outcome.name='status';
+ outcome.add(new window.Option('有效回答','ANSWERED'));
+ outcome.add(new window.Option('运行失败','FAILED'));
+ statusLabel.textContent='观察结果 ';
+ statusLabel.append(outcome);
+ const online=document.createElement('select'),onlineLabel=document.createElement('label');
+ online.name='online';
+ online.add(new window.Option('未证实','UNKNOWN'));
+ online.add(new window.Option('已确认联网','ONLINE'));
+ online.add(new window.Option('已确认离线','OFFLINE'));
+ onlineLabel.append('联网状态 ',online);
+ const submit=document.createElement('button');
+ submit.type='submit';
+ submit.textContent='保存人工观察';
+ const readForm=document.createElement('form'),readLabel=document.createElement('label');
+ const readId=document.createElement('input'),readButton=document.createElement('button');
+ readId.id='geo-observation-id';
+ readId.required=true;
+ readId.maxLength=64;
+ readId.pattern='[a-f0-9]{64}';
+ readLabel.append('观察编号 ',readId);
+ readButton.type='submit';
+ readButton.textContent='核对观察证据';
+ readForm.append(readLabel,readButton);
+ const status=document.createElement('p'),evidence=document.createElement('pre');
+ status.id='geo-observation-status';
+ status.setAttribute('role','status');
+ if(receiptId){
+  panel.dataset.lastReceipt=receiptId;
+  readId.value=receiptId;
+  status.textContent='已找到人工观察回执，可以按观察编号核对。';
+ }
+ evidence.style.whiteSpace='pre-wrap';
+ evidence.style.overflowWrap='anywhere';
+ form.append(statusLabel,onlineLabel,submit);
+ panel.append(form,readForm,status,evidence);
+ list.insertAdjacentElement('afterend',panel);
+ function current(){
+  const r=getRuntime();
+  return canAction(r,'IMPORT_OBSERVATION')&&r.me?.user_id===runtime.me?.user_id
+   &&r.project.id===runtime.project.id&&r.project.tenant===runtime.project.tenant
+   &&r.project.customer===runtime.project.customer?r:null;
+ }
+ function failure(error){
+  if(!current())return;
+  status.textContent=error?.uncertain?'保存结果待查，请刷新项目状态。系统不会自动重提。'
+   :error?.status===401||error?.status===403?'登录或项目权限已失效。'
+   :error?.status===404?'当前项目中无法读取此记录。':'操作失败，请检查填写内容或稍后核对。';
+ }
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const r=current();
+  if(!r||submit.disabled)return;
+  const values=new window.FormData(form);
+  const data=Object.fromEntries(fields.map(([name])=>[name,String(values.get(name)).trim()]));
+  data.question=String(values.get('question'));
+  data.answer=String(values.get('answer'));
+  data.online={UNKNOWN:null,ONLINE:true,OFFLINE:false}[online.value];
+  data.status=outcome.value;
+  data.citations=data.citations.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(data.status==='ANSWERED'&&!data.answer.trim()||data.status==='FAILED'&&(data.answer||data.citations.length)){
+   status.textContent='有效回答须填写原文。运行失败时请清空回答和引用。';
+   return;
+  }
+  submit.disabled=true;
+  evidence.textContent='';
+  status.textContent='正在保存人工观察。';
+  try{
+   const receipt=await r.service.command({type:'IMPORT_OBSERVATION',project_id:r.project.id,
+    tenant_id:r.project.tenant,form:data},{actorId:r.me?.user_id});
+   if(!current())return;
+   if(receipt?.method!=='MANUAL'||!/^[a-f0-9]{64}$/.test(receipt?.observation_id||'')){
+    status.textContent='回执缺少有效观察编号，请刷新项目状态。';
+    return;
+   }
+   panel.dataset.lastReceipt=receipt.observation_id;
+   readId.value=receipt.observation_id;
+   status.textContent='人工观察已保存，可以按观察编号核对。';
+   form.reset();
+  }catch(error){
+   failure(error);
+   if(error?.uncertain||error?.status===401||error?.status===403)await refresh();
+  }finally{submit.disabled=false}
+ });
+ readForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const r=current();
+  if(!r||readButton.disabled)return;
+  readButton.disabled=true;
+  evidence.textContent='';
+  status.textContent='正在核对观察证据。';
+  try{
+   const record=await r.service.observation({project_id:r.project.id,tenant_id:r.project.tenant,
+    customer_id:r.project.customer||null,observation_id:readId.value});
+   if(!current())return;
+   const e=record.evidence;
+   status.textContent='已读取人工观察证据。';
+   evidence.textContent=[
+    '问题编号 '+e.question_id,'原始问题 '+e.question,'题库版本 '+e.question_set,
+    '平台及入口 '+e.entry_point,'模型 '+e.model,'语言 '+e.language,'地区 '+e.region,
+    '联网状态 '+(e.online===true?'已确认联网':e.online===false?'已确认离线':'未证实'),
+    '观察时间 '+e.observed_at,
+    '原始记录编号 '+e.source_ref,'原始记录 SHA-256 '+e.evidence_sha256,
+    '观察结果 '+(e.status==='ANSWERED'?'有效回答':'运行失败'),e.answer,...e.citations
+   ].filter(Boolean).join('\n');
+  }catch(error){failure(error)}
+  finally{readButton.disabled=false}
+ });
+}
+
 export function installGeoActionGuards(window,document,getRuntime,refresh){
  let epoch=0;
  const blocked=()=>window.toast?.(geoRuntimeNotice(getRuntime())+'；该操作真实接口未接通或当前无执行权限');
- const run=type=>async(...args)=>{const r=getRuntime();if(!canAction(r,type))return blocked();const mine=++epoch;const payload={type,project_id:r.project.id,tenant_id:r.project.tenant,args};if(type==='SAVE_BRAND')payload.form={name:document.querySelector('#brandname')?.value||'',website:document.querySelector('#brandurl')?.value||''};if(type==='ADD_VERSION_COMMENT')payload.comment=document.querySelector('#commentinput')?.value||'';try{await r.service.command(payload);if(mine!==epoch)return;await refresh()}catch(e){if(mine!==epoch)return;if(e?.uncertain){window.toast?.('结果未知，正在查询当前状态；不会自动重试');await refresh()}else{window.toast?.(e?.message||'操作失败');if(e?.status===401||e?.status===403)await refresh()}}};
+ const run=type=>async(...args)=>{const r=getRuntime();if(!canAction(r,type))return blocked();const mine=++epoch;const payload={type,project_id:r.project.id,tenant_id:r.project.tenant,args};if(type==='SAVE_BRAND')payload.form={name:document.querySelector('#brandname')?.value||'',website:document.querySelector('#brandurl')?.value||''};if(type==='ADD_VERSION_COMMENT')payload.comment=document.querySelector('#commentinput')?.value||'';try{await r.service.command(payload,{actorId:r.me?.user_id});if(mine!==epoch)return;await refresh()}catch(e){if(mine!==epoch)return;if(e?.uncertain){window.toast?.('结果未知，正在查询当前状态；不会自动重试');await refresh()}else{window.toast?.(e?.message||'操作失败');if(e?.status===401||e?.status===403)await refresh()}}};
  for(const [name,type] of Object.entries(ACTIONS))window[name]=run(type);
  window.issueDetail=i=>{const r=getRuntime(),x=buildGeoView(r).diagnosis?.items?.[i];if(!x||typeof window.drawer!=='function')return blocked();window.drawer('<div class="eyebrow">诊断详情</div><h1>'+safe(x.title||'诊断项')+'</h1><div class="evidencebox"><h3>为什么值得处理</h3><p>'+safe(x.cause||'诊断依据未接入')+'</p><p>'+safe(x.evidence||'证据数据未接入')+'</p></div><h3>用户会怎样问</h3><div class="quotebox">'+safe(x.question||'问题样本未接入')+'</div><h3>对应页面</h3><div class="evidencebox">'+safe(x.page||'页面未接入')+'</div>');};
  window.sampleScope=()=>{const x=buildGeoView(getRuntime()).scope;if(!x||typeof window.drawer!=='function')return blocked();window.drawer('<div class="eyebrow">数据范围与口径</div><h1>同范围，才比较。</h1><div class="evidencebox">'+safe(x.summary||'范围说明未接入')+'</div>')};
- const hydrateButtons=()=>{for(const b of document.querySelectorAll('button')){const t=b.textContent?.trim()||'';const type=t.includes('接受计划')?'ADVANCE_OPTIMIZATION':t==='刷新诊断'?'REFRESH_DIAGNOSIS':null;if(type)b.onclick=canAction(getRuntime(),type)?run(type):blocked}};
+ const hydrateButtons=()=>{for(const b of document.querySelectorAll('button')){const t=b.textContent?.trim()||'';const type=t.includes('接受计划')?'ADVANCE_OPTIMIZATION':t==='刷新诊断'?'REFRESH_DIAGNOSIS':null;if(type)b.onclick=canAction(getRuntime(),type)?run(type):blocked};hydrateManualEvidence(window,document,getRuntime,refresh)};
  hydrateButtons();return{blocked,run,hydrateButtons,cancelLate:()=>{epoch++}};
 }
 
 export async function installGeoV4Runtime({window=globalThis.window,document=globalThis.document,api=makeApi(),service=globalThis[GEO_SERVICE_HOOK]||null}={}){
- let current=closed('LOADING');applyGeoRuntimeView(document,current);
- const refresh=async()=>{const next=await loadGeoRuntime({api,service,search:window?.location?.search||''});current=next;applyGeoRuntimeView(document,current);guards?.hydrateButtons();return current};
+ let current=closed('LOADING');
  let guards;
+ let observer;
+ const observationOptions={subtree:true,childList:true};
+ function updateView(){
+  // Applying the trusted view changes the DOM as well. Observe only changes
+  // made outside this update so our own writes cannot schedule another update.
+  observer?.disconnect();
+  try {
+   applyGeoRuntimeView(document,current);
+   guards?.hydrateButtons();
+  } finally {
+   observer?.observe(document.body,observationOptions);
+  }
+ }
+ async function refresh(){
+  current=await loadGeoRuntime({api,service,search:window?.location?.search||''});
+  updateView();
+  return current;
+ }
+ updateView();
  guards=installGeoActionGuards(window,document,()=>current,refresh);
- try{await refresh()}catch(error){current=closed('INTEGRITY_ERROR',null,null,error);applyGeoRuntimeView(document,current)}
+ try{await refresh()}catch(error){current=closed('INTEGRITY_ERROR',null,null,error);updateView()}
  const original=typeof window.render==='function'?window.render.bind(window):null;
- if(original)window.render=()=>{original();applyGeoRuntimeView(document,current);guards.hydrateButtons()};
- if(typeof MutationObserver!=='undefined'&&document.body){let busy=false;const o=new MutationObserver(()=>{if(busy)return;busy=true;queueMicrotask(()=>{try{applyGeoRuntimeView(document,current);guards.hydrateButtons()}finally{busy=false}})});o.observe(document.body,{subtree:true,childList:true})}
+ if(original)window.render=()=>{original();updateView()};
+ if(typeof MutationObserver!=='undefined'&&document.body){
+  observer=new MutationObserver(updateView);
+  observer.observe(document.body,observationOptions);
+ }
  return current;
 }
 

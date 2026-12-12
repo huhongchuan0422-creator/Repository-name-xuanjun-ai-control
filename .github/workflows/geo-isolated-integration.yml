@@ -1,0 +1,31 @@
+name: GEO isolated integration
+
+on:
+  push:
+    branches: [codex/geo-isolated-integration-20261212]
+
+permissions:
+  contents: read
+
+jobs:
+  geo-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install original integration dependencies
+        run: python -m pip install cryptography==46.0.3 cffi==2.0.0 pycparser==2.23
+      - name: Center GEO and HTTP regressions
+        run: python -B -m unittest -v tests.test_pr122_customer_geo tests.test_pr122_customer_geo_versions tests.test_pr122_customer_http
+      - name: SaaS Console and GEO live consumer
+        if: ${{ !cancelled() }}
+        working-directory: clients/saas-console
+        run: npm test
