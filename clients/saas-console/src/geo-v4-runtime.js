@@ -226,7 +226,9 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
   return;
  }
  const brand=r.snapshot?.brand;
- const key=JSON.stringify([r.me?.user_id,r.project.tenant,r.project.id,r.project.customer,brand?.revision]);
+ const reason=r.snapshot?.diagnosis_start?.reason;
+ const run=r.snapshot?.diagnosis_run;
+ const key=JSON.stringify([r.me?.user_id,r.project.tenant,r.project.id,r.project.customer,brand?.revision,reason,run?.run_id,run?.state]);
  if(existing?.dataset.scope===key)return;
  existing?.remove();
  const card=document.createElement('section');
@@ -257,14 +259,44 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
  const start=document.createElement('button');
  start.type='button';
  start.textContent='开始 AI 诊断';
- start.disabled=true;
+ start.disabled=!canAction(r,'REFRESH_DIAGNOSIS')||r.snapshot?.diagnosis_start?.status!=='READY';
  const note=document.createElement('p');
- note.textContent='自动搜索尚未接通。你可以先保存品牌资料并确认采样范围。';
+ note.textContent={
+  BRAND_WEBSITE_REQUIRED:'先保存品牌名和官网，就可以确认下一步。',
+  SAMPLING_SCOPE_REQUIRED:'品牌资料已保存。下一步确认题库、语言和市场。',
+  SAMPLING_PROFILE_RETIRED:'原搜索方案已撤回。请在采样设置里选择当前可用方案。',
+  SEARCH_PROFILE_REQUIRED:'当前项目未选择搜索方案；可保存采样范围或录入人工观察。',
+  QUESTION_SET_NOT_REGISTERED:'题库版本尚未登记，待负责人核对后即可继续准备诊断。',
+  GEO_QUOTA_EXHAUSTED:'项目搜索额度已用完，请在账户中核对权益。',
+  SEARCH_EXECUTOR_NOT_CONNECTED:'采样范围已准备，自动搜索服务尚未接通。',
+  GEO_SEARCH_RUN_ACTIVE:'已有诊断任务等待执行或回执。请核对原运行号。',
+ }[reason]||'启动时会锁定当前品牌和题库范围。';
+ if(run)note.append(' 运行号 '+run.run_id);
  const status=document.createElement('p');
  status.setAttribute('role','status');
  form.append(save,start,note,status);
  card.append(heading,form);
  anchor.insertAdjacentElement('afterend',card);
+ start.addEventListener('click',async()=>{
+  const current=getRuntime();
+  if(start.disabled||!canAction(current,'REFRESH_DIAGNOSIS')||current.me?.user_id!==r.me?.user_id
+   ||current.project.id!==r.project.id||current.project.tenant!==r.project.tenant
+   ||current.project.customer!==r.project.customer)return;
+  start.disabled=true;
+  status.textContent='正在提交本轮诊断。';
+  try{
+   const receipt=await current.service.command({
+    type:'REFRESH_DIAGNOSIS',project_id:r.project.id,tenant_id:r.project.tenant,
+    form:{brand_revision:r.snapshot.brand.revision,sampling_revision:r.snapshot.sampling.revision},
+   },{actorId:r.me?.user_id});
+   status.textContent=receipt.method==='SEARCH_RUN'?'本轮已排队。':'收到回执，请核对运行状态。';
+   await refresh();
+  }catch(error){
+   status.textContent=error?.uncertain?'提交结果待查，正在查询原操作号。':'未能启动诊断，请核对项目状态。';
+   await refresh();
+   start.disabled=!canAction(getRuntime(),'REFRESH_DIAGNOSIS');
+  }
+ });
  form.addEventListener('submit',async event=>{
   event.preventDefault();
   const current=getRuntime();
@@ -357,31 +389,41 @@ function hydrateSampling(window,document,getRuntime,refresh){
    ||latest.project.id!==r.project.id||latest.project.tenant!==r.project.tenant
    ||latest.project.customer!==r.project.customer)return;
   const values=new window.FormData(form);
+  const settings={profile_id:values.get('profile_id')||null,
+   language:values.get('language').trim(),market:values.get('market').trim(),
+   question_set:values.get('question_set').trim()};
   submit.disabled=true;
   status.textContent='正在保存采样设置。';
-  try{
-   await latest.service.command({
-    type:'SAVE_SAMPLING',project_id:r.project.id,tenant_id:r.project.tenant,
-    form:{expected_revision:current.revision,profile_id:values.get('profile_id')||null,
-     language:values.get('language').trim(),market:values.get('market').trim(),
-     question_set:values.get('question_set').trim()},
-   },{actorId:r.me?.user_id});
-   const refreshed=await refresh();
-   if(refreshed?.me?.user_id===r.me?.user_id&&refreshed.project?.id===r.project.id
-    &&refreshed.project.tenant===r.project.tenant&&refreshed.project.customer===r.project.customer){
-    const saved=document.querySelector('#geo-sampling-settings [role="status"]');
-    if(saved)saveSamplingNotice(saved,refreshed.snapshot?.sampling?.revision,current.revision);
+  function showReceipt(fresh,receipt){
+   if(fresh?.me?.user_id!==r.me?.user_id||fresh?.project?.id!==r.project.id
+    ||fresh.project.tenant!==r.project.tenant||fresh.project.customer!==r.project.customer)return;
+   const target=document.querySelector('#geo-sampling-settings [role="status"]');
+   const snapshot=fresh.snapshot?.sampling;
+   if(receipt?.method!=='SAMPLING'||!Number.isInteger(receipt.revision)){
+    setText(target,'保存结果待查，请刷新项目状态。');
+    return;
    }
+   const matches=snapshot?.revision===receipt.revision
+    &&Object.entries(settings).every(([field,value])=>snapshot.settings?.[field]===value);
+   setText(target,matches?'采样设置已保存。':'已找到本次回执；当前配置有变化，请核对后再保存。');
+  }
+  try{
+   const receipt=await latest.service.command({
+    type:'SAVE_SAMPLING',project_id:r.project.id,tenant_id:r.project.tenant,
+    form:{expected_revision:current.revision,...settings},
+   },{actorId:r.me?.user_id});
+   showReceipt(await refresh(),receipt);
   }catch(error){
-   status.textContent=error?.uncertain?'保存结果待查，请刷新项目状态。'
-    :error?.status===409?'项目配置已变化，请重新打开后再保存。'
-    :'设置未保存，请核对题库、市场和项目权限。';
+   if(error?.uncertain){
+    status.textContent='保存结果待查，正在按原操作号核对。';
+    const fresh=await refresh();
+    showReceipt(fresh,fresh?.snapshot?.recovered_command);
+   }else{
+    status.textContent=error?.status===409?'项目配置已变化，请重新打开后再保存。'
+     :'设置未保存，请核对题库、市场和项目权限。';
+   }
   }finally{submit.disabled=false}
  });
-}
-
-function saveSamplingNotice(element,actual,previous){
- setText(element,Number.isInteger(actual)&&actual>previous?'采样设置已保存。':'收到保存回执，请刷新核对项目设置。');
 }
 
 function hydrateManualEvidence(window,document,getRuntime,refresh){
@@ -456,6 +498,8 @@ function hydrateManualEvidence(window,document,getRuntime,refresh){
  readButton.textContent='核对观察证据';
  readForm.append(readLabel,readButton);
  const status=document.createElement('p'),evidence=document.createElement('pre');
+ const sources=document.createElement('ul');
+ sources.setAttribute('aria-label','原回答引用');
  status.id='geo-observation-status';
  status.setAttribute('role','status');
  if(receiptId){
@@ -466,7 +510,7 @@ function hydrateManualEvidence(window,document,getRuntime,refresh){
  evidence.style.whiteSpace='pre-wrap';
  evidence.style.overflowWrap='anywhere';
  form.append(statusLabel,onlineLabel,submit);
- panel.append(form,readForm,status,evidence);
+ panel.append(form,readForm,status,evidence,sources);
  list.insertAdjacentElement('afterend',panel);
  function current(){
   const r=getRuntime();
@@ -497,6 +541,7 @@ function hydrateManualEvidence(window,document,getRuntime,refresh){
   }
   submit.disabled=true;
   evidence.textContent='';
+  sources.replaceChildren();
   status.textContent='正在保存人工观察。';
   try{
    const receipt=await r.service.command({type:'IMPORT_OBSERVATION',project_id:r.project.id,
@@ -521,6 +566,7 @@ function hydrateManualEvidence(window,document,getRuntime,refresh){
   if(!r||readButton.disabled)return;
   readButton.disabled=true;
   evidence.textContent='';
+  sources.replaceChildren();
   status.textContent='正在核对观察证据。';
   try{
    const record=await r.service.observation({project_id:r.project.id,tenant_id:r.project.tenant,
@@ -534,8 +580,24 @@ function hydrateManualEvidence(window,document,getRuntime,refresh){
     '联网状态 '+(e.online===true?'已确认联网':e.online===false?'已确认离线':'未证实'),
     '观察时间 '+e.observed_at,
     '原始记录编号 '+e.source_ref,'原始记录 SHA-256 '+e.evidence_sha256,
-    '观察结果 '+(e.status==='ANSWERED'?'有效回答':'运行失败'),e.answer,...e.citations
+    '观察结果 '+(e.status==='ANSWERED'?'有效回答':'运行失败'),e.answer
    ].filter(Boolean).join('\n');
+   const sameHost=new Set(record.citation_review?.same_host||[]);
+   for(const raw of e.citations){
+    let url;
+    try{url=new window.URL(raw)}catch{}
+    const item=document.createElement('li');
+    if(url&&['https:','http:'].includes(url.protocol)&&!url.username&&!url.password){
+     const link=document.createElement('a');
+     link.href=url.href;
+     link.textContent=raw;
+     link.target='_blank';
+     link.rel='noopener noreferrer';
+     item.append(link);
+    }else item.textContent=raw;
+    if(sameHost.has(raw))item.append(' · 同官网域名，正文待核');
+    sources.append(item);
+   }
   }catch(error){failure(error)}
   finally{readButton.disabled=false}
  });
@@ -544,7 +606,7 @@ function hydrateManualEvidence(window,document,getRuntime,refresh){
 export function installGeoActionGuards(window,document,getRuntime,refresh){
  let epoch=0;
  const blocked=()=>window.toast?.(geoRuntimeNotice(getRuntime())+'；该操作真实接口未接通或当前无执行权限');
- const run=type=>async(...args)=>{const r=getRuntime();if(!canAction(r,type))return blocked();const mine=++epoch;const payload={type,project_id:r.project.id,tenant_id:r.project.tenant,args};if(type==='SAVE_BRAND')payload.form={name:document.querySelector('#brandname')?.value||'',website:document.querySelector('#brandurl')?.value||''};if(type==='ADD_VERSION_COMMENT')payload.comment=document.querySelector('#commentinput')?.value||'';try{await r.service.command(payload,{actorId:r.me?.user_id});if(mine!==epoch)return;await refresh()}catch(e){if(mine!==epoch)return;if(e?.uncertain){window.toast?.('结果未知，正在查询当前状态；不会自动重试');await refresh()}else{window.toast?.(e?.message||'操作失败');if(e?.status===401||e?.status===403)await refresh()}}};
+ const run=type=>async(...args)=>{const r=getRuntime();if(!canAction(r,type))return blocked();const mine=++epoch;const payload={type,project_id:r.project.id,tenant_id:r.project.tenant,args};if(type==='SAVE_BRAND')payload.form={name:document.querySelector('#brandname')?.value||'',website:document.querySelector('#brandurl')?.value||''};if(type==='REFRESH_DIAGNOSIS'){if(r.snapshot.diagnosis_start?.status!=='READY')return blocked();payload.form={brand_revision:r.snapshot.brand.revision,sampling_revision:r.snapshot.sampling.revision}};if(type==='ADD_VERSION_COMMENT')payload.comment=document.querySelector('#commentinput')?.value||'';try{await r.service.command(payload,{actorId:r.me?.user_id});if(mine!==epoch)return;await refresh()}catch(e){if(mine!==epoch)return;if(e?.uncertain){window.toast?.('结果未知，正在查询当前状态；不会自动重试');await refresh()}else{window.toast?.(e?.message||'操作失败');if(e?.status===401||e?.status===403)await refresh()}}};
  for(const [name,type] of Object.entries(ACTIONS))window[name]=run(type);
  window.issueDetail=i=>{const r=getRuntime(),x=buildGeoView(r).diagnosis?.items?.[i];if(!x||typeof window.drawer!=='function')return blocked();window.drawer('<div class="eyebrow">诊断详情</div><h1>'+safe(x.title||'诊断项')+'</h1><div class="evidencebox"><h3>为什么值得处理</h3><p>'+safe(x.cause||'诊断依据未接入')+'</p><p>'+safe(x.evidence||'证据数据未接入')+'</p></div><h3>用户会怎样问</h3><div class="quotebox">'+safe(x.question||'问题样本未接入')+'</div><h3>对应页面</h3><div class="evidencebox">'+safe(x.page||'页面未接入')+'</div>');};
  window.sampleScope=()=>{const x=buildGeoView(getRuntime()).scope;if(!x||typeof window.drawer!=='function')return blocked();window.drawer('<div class="eyebrow">数据范围与口径</div><h1>同范围，才比较。</h1><div class="evidencebox">'+safe(x.summary||'范围说明未接入')+'</div>')};

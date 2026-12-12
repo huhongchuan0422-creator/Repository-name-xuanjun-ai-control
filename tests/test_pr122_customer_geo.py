@@ -117,9 +117,18 @@ class GeoTests(unittest.TestCase):
   with self.assertRaises(Denied):
    self.admit(sampling_default=preset)
   self.admit(sampling_profiles=profiles,sampling_default=preset)
-  first=self.c.geo.snapshot(self.owner,self.scope)['sampling']
+  initial=self.c.geo.snapshot(self.owner,self.scope)
+  self.assertEqual(initial['diagnosis_start']['reason'],'BRAND_WEBSITE_REQUIRED')
+  first=initial['sampling']
   self.assertIsNone(first['settings'])
   self.assertEqual(first['suggested_settings'],preset)
+  self.c.geo.command(self.owner,{**self.cmd,'idempotency_key':'synthetic-brand-command'})
+  self.assertEqual(self.c.geo.snapshot(self.owner,self.scope)['diagnosis_start']['reason'],
+                   'QUESTION_SET_NOT_REGISTERED')
+  self.admit(revision=2,sampling_profiles=profiles,sampling_default=preset,
+             sampling_question_sets={'synthetic-v1':'a'*64})
+  self.assertEqual(self.c.geo.snapshot(self.owner,self.scope)['diagnosis_start']['reason'],
+                   'SEARCH_EXECUTOR_NOT_CONNECTED')
   form={'expected_revision':0,**preset}
   command={**self.cmd,'type':'SAVE_SAMPLING','form':form}
   with self.assertRaises(Denied):
@@ -132,20 +141,30 @@ class GeoTests(unittest.TestCase):
   snapshot=self.c.geo.snapshot(self.owner,self.scope)
   self.assertEqual(snapshot['sampling']['settings']['profile_id'],'synthetic-search')
   self.assertEqual(snapshot['sampling']['execution_status'],'NOT_CONNECTED')
+  self.assertEqual(snapshot['diagnosis_start']['question_set_sha256'],'a'*64)
   self.assertFalse(snapshot['actions']['REFRESH_DIAGNOSIS'])
-  self.admit(revision=2)
+  self.c.geo.command(self.owner,{**command,'idempotency_key':'synthetic-command-2',
+                                'form':{**form,'expected_revision':1,'market':'other market'}})
+  first_receipt=self.c.geo.command_status(self.owner,{**self.scope,'request_id':command['idempotency_key']})
+  self.assertEqual(first_receipt['method'],'SAMPLING')
+  self.assertEqual(first_receipt['revision'],1)
+  self.assertEqual(self.c.geo.snapshot(self.owner,self.scope)['sampling']['revision'],2)
+  self.admit(revision=3)
   dropped=self.c.geo.snapshot(self.owner,self.scope)['sampling']
   self.assertEqual(dropped['profiles'],[])
   self.assertEqual(dropped['execution_status'],'PROFILE_RETIRED')
+  self.assertEqual(self.c.geo.snapshot(self.owner,self.scope)['diagnosis_start']['reason'],
+                   'SAMPLING_PROFILE_RETIRED')
 
  def test_manual_observation_persists_and_requires_authorized_project(self):
   self.admit()
+  self.c.geo.command(self.owner,{**self.cmd,'idempotency_key':'synthetic-brand-command'})
   evidence={'question_id':'synthetic-question-1','question':'What is the example service?',
             'question_set':'synthetic-v1','entry_point':'test-fixture','model':'test-model',
             'language':'en','region':'not fixed','online':None,'source_ref':'synthetic-source-1',
             'observed_at':datetime.utcfromtimestamp(self.now-1).strftime('%Y-%m-%dT%H:%M:%SZ'),
             'evidence_sha256':'a'*64,'status':'ANSWERED','answer':'Synthetic answer.',
-            'citations':['https://example.invalid/about']}
+            'citations':['https://example.invalid/about','https://example.invalid.evidence.invalid/about']}
   command={**self.cmd,'type':'IMPORT_OBSERVATION','form':evidence}
   status,result=self.wire('geo/command',command)
   self.assertEqual(status,200)
@@ -161,6 +180,8 @@ class GeoTests(unittest.TestCase):
   status,record=self.wire('geo/observation',lookup)
   self.assertEqual(status,200)
   self.assertEqual(record['evidence'],evidence)
+  self.assertEqual(record['citation_review'],{'registered_host':'example.invalid',
+                                            'same_host':['https://example.invalid/about']})
   self.assertEqual(self.wire('geo/observation',lookup,csrf=False)[0],403)
   self.assertEqual(self.wire('geo/observation',{**lookup,'tenant_id':'tenant-b'})[0],403)
   with self.assertRaises(Denied):self.c.geo.observation(self.other,lookup)
@@ -169,6 +190,33 @@ class GeoTests(unittest.TestCase):
   with self.assertRaisesRegex(Conflict,'GEO_OBSERVATION_ALREADY_RECORDED'):
    self.c.geo.command(self.owner,repeated)
   self.assertEqual(self.c.geo.snapshot(self.owner,self.scope)['manual_evidence']['count'],1)
+
+ def test_search_start_freezes_scope_and_queues_only_once(self):
+  from types import SimpleNamespace
+  profile={'id':'synthetic-search','label':'Synthetic search preset'}
+  settings={'profile_id':profile['id'],'language':'zh-CN','market':'not fixed','question_set':'synthetic-v1'}
+  self.admit(sampling_profiles=[profile],sampling_default=settings,
+             sampling_question_sets={'synthetic-v1':'a'*64})
+  self.c.geo.command(self.owner,self.cmd)
+  command={**self.cmd,'type':'REFRESH_DIAGNOSIS','idempotency_key':'synthetic-search-run',
+           'form':{'brand_revision':1,'sampling_revision':0}}
+  with self.assertRaises(Unavailable):
+   self.c.geo.command(self.owner,command)
+  calls=[]
+  self.c.geo.search_catalog=SimpleNamespace(freeze=lambda **context: calls.append(context) or {'test_only':True})
+  self.assertTrue(self.c.geo.snapshot(self.owner,self.scope)['actions']['REFRESH_DIAGNOSIS'])
+  stale={**command,'form':{**command['form'],'brand_revision':0}}
+  with self.assertRaises(Conflict):
+   self.c.geo.command(self.owner,stale)
+  result=self.c.geo.command(self.owner,command)
+  self.assertEqual(result,self.c.geo.command(self.owner,command))
+  self.assertEqual(len(calls),1)
+  self.assertEqual(calls[0]['question_set_sha256'],'a'*64)
+  snapshot=self.c.geo.snapshot(self.owner,self.scope)
+  self.assertEqual(snapshot['diagnosis_run']['run_id'],result['run_id'])
+  self.assertEqual(snapshot['diagnosis_run']['state'],'QUEUED')
+  self.assertFalse(snapshot['actions']['REFRESH_DIAGNOSIS'])
+  self.assertEqual(snapshot['diagnosis']['status'],'NOT_CONNECTED')
 
  def test_original_factory_full_handler_snapshot_command_and_readback(self):
   self.admit();status,snap=self.wire('geo/snapshot',self.scope);self.assertEqual(status,200);self.assertEqual(snap['tenant_id'],'tenant-a')

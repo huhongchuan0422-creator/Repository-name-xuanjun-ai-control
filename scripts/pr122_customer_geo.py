@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import re
+import secrets
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 from scripts.pr122_customer_core import Denied, Conflict, Unavailable, canonical, identifier, safe_text
@@ -16,6 +17,10 @@ DDL = '''
 CREATE TABLE IF NOT EXISTS geo_authority(project TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS geo_brand(project TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS geo_sampling(project TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS geo_search_runs(
+    project TEXT NOT NULL, run_id TEXT NOT NULL, actor TEXT NOT NULL, state TEXT NOT NULL,
+    created_at INTEGER NOT NULL, payload BLOB NOT NULL, PRIMARY KEY(project,run_id)
+);
 CREATE TABLE IF NOT EXISTS geo_observations(
     project TEXT NOT NULL, observation_id TEXT NOT NULL, source_ref TEXT NOT NULL,
     question_id TEXT NOT NULL, payload BLOB NOT NULL, actor TEXT NOT NULL,
@@ -40,9 +45,9 @@ def sampling_settings(data, profiles):
     identifier(data['question_set'])
     return data
 
-def install(center):
+def install(center, search_catalog=None):
     center.db.executescript(DDL)
-    center.geo = Geo(center)
+    center.geo = Geo(center,search_catalog)
     return center.geo
 
 def import_authority(center, document, key):
@@ -56,7 +61,8 @@ def import_authority(center, document, key):
     if type(document['signature']) is not str or not hmac.compare_digest(hmac.new(key, canonical(data), hashlib.sha256).hexdigest(), document['signature']):
         raise Denied('GEO_AUTHORITY_SIGNATURE')
     fields = {'project_id', 'tenant_id', 'customer_id', 'revision', 'enabled', 'plan', 'valid_until', 'quota', 'remaining', 'source_ref'}
-    if type(data) is not dict or not fields <= set(data) <= fields|{'version_document_id','sampling_profiles','sampling_default'}:
+    optional = {'version_document_id','sampling_profiles','sampling_default','sampling_question_sets'}
+    if type(data) is not dict or not fields <= set(data) <= fields|optional:
         raise ValueError('GEO_AUTHORITY_FIELDS')
     if 'version_document_id' in data:identifier(data['version_document_id'])
     profiles = data.get('sampling_profiles', [])
@@ -73,6 +79,13 @@ def import_authority(center, document, key):
         profile_ids.add(profile_id)
     if 'sampling_default' in data:
         sampling_settings(data['sampling_default'],profiles)
+    question_sets = data.get('sampling_question_sets', {})
+    if type(question_sets) is not dict or len(question_sets)>50:
+        raise ValueError('GEO_QUESTION_SET_REGISTRY')
+    for question_set, sha256 in question_sets.items():
+        identifier(question_set)
+        if type(sha256) is not str or not re.fullmatch(r'[a-f0-9]{64}',sha256):
+            raise ValueError('GEO_QUESTION_SET_DIGEST')
     for k in ('project_id', 'tenant_id', 'customer_id', 'source_ref'):
         identifier(data[k])
     if type(data['revision']) is not int or data['revision'] < 1 or type(data['enabled']) is not bool:
@@ -94,8 +107,9 @@ def import_authority(center, document, key):
     return {'project_id': data['project_id'], 'revision': data['revision']}
 
 class Geo:
-    def __init__(self, center):
+    def __init__(self, center, search_catalog=None):
         self.c = center
+        self.search_catalog = search_catalog
 
     def subject(self, uid, body, write=False):
         p, role, _ = self.c.project(uid, body['project_id'], ('OWNER', 'EDITOR') if write else ('OWNER', 'EDITOR', 'VIEWER'))
@@ -114,7 +128,8 @@ class Geo:
         enabled = data['enabled'] and data['valid_until'] > self.c.now()
         return {**{k:data[k] for k in missing}, 'enabled':enabled,
                 'sampling_profiles':data.get('sampling_profiles', []) if enabled else [],
-                'sampling_default':data.get('sampling_default') if enabled else None}
+                'sampling_default':data.get('sampling_default') if enabled else None,
+                'sampling_question_sets':data.get('sampling_question_sets', {}) if enabled else {}}
 
     def sampling(self, project, profiles):
         row = self.c.db.execute('SELECT revision,payload FROM geo_sampling WHERE project=?',
@@ -144,6 +159,81 @@ class Geo:
                           (project['id'],revision,payload))
         return revision
 
+    def plan_search(self, project, brand, sampling, entitlement, settings):
+        if self.search_catalog is None:
+            raise Unavailable('SEARCH_EXECUTOR_NOT_CONNECTED')
+        digest = entitlement['sampling_question_sets'][settings['question_set']]
+        # Only a protected execution adapter can supply a verified question set,
+        # authorized executor identity and budget reference. This call queues no work.
+        plan = self.search_catalog.freeze(
+            project_id=project['id'], tenant_id=project['tenant'], profile_id=settings['profile_id'],
+            question_set=settings['question_set'], question_set_sha256=digest,
+            language=settings['language'], market=settings['market'])
+        return {'brand_revision':brand['revision'],'brand_website':brand['website'],
+                'sampling_revision':sampling['revision'],'settings':settings,
+                'question_set_sha256':digest,'execution_plan':plan}
+
+    def latest_search(self, project_id):
+        row = self.c.db.execute(
+            'SELECT run_id,state,created_at FROM geo_search_runs WHERE project=? ORDER BY rowid DESC LIMIT 1',
+            (project_id,)).fetchone()
+        return dict(row) if row else None
+
+    def brand(self, project):
+        row = self.c.db.execute('SELECT revision,payload FROM geo_brand WHERE project=?',
+                                (project['id'],)).fetchone()
+        if not row:
+            return None
+        return {**json.loads(self.c.decrypt(row['payload'],'geo-brand:'+project['id'])),
+                'status':'READY','revision':row['revision']}
+
+    def search_readiness(self, project, brand, sampling, entitlement):
+        settings = sampling['settings'] or entitlement['sampling_default']
+        digest = entitlement['sampling_question_sets'].get(settings['question_set']) if settings else None
+        latest = self.latest_search(project['id'])
+        if latest and latest['state'] in ('QUEUED','RUNNING','UNKNOWN'):
+            reason = 'GEO_SEARCH_RUN_ACTIVE'
+        elif not brand or not brand.get('website'):
+            reason = 'BRAND_WEBSITE_REQUIRED'
+        elif settings is None:
+            reason = 'SAMPLING_SCOPE_REQUIRED'
+        elif sampling['execution_status']=='PROFILE_RETIRED':
+            reason = 'SAMPLING_PROFILE_RETIRED'
+        elif settings['profile_id'] is None:
+            reason = 'SEARCH_PROFILE_REQUIRED'
+        elif digest is None:
+            reason = 'QUESTION_SET_NOT_REGISTERED'
+        elif entitlement['remaining']==0:
+            reason = 'GEO_QUOTA_EXHAUSTED'
+        elif self.search_catalog is None:
+            reason = 'SEARCH_EXECUTOR_NOT_CONNECTED'
+        else:
+            reason = None
+        return {'status':'BLOCKED' if reason else 'READY','reason':reason,
+                'question_set_sha256':digest},latest
+
+    def queue_search(self, uid, project, entitlement, form):
+        if self.search_catalog is None:
+            raise Unavailable('SEARCH_EXECUTOR_NOT_CONNECTED')
+        if type(form) is not dict or set(form) != {'brand_revision','sampling_revision'}:
+            raise ValueError('GEO_SEARCH_REVISION_FIELDS')
+        if any(type(form[k]) is not int for k in form):
+            raise ValueError('GEO_SEARCH_REVISION_FIELDS')
+        brand = self.brand(project)
+        sampling = self.sampling(project,entitlement['sampling_profiles'])
+        readiness, _ = self.search_readiness(project,brand,sampling,entitlement)
+        if readiness['status']!='READY':
+            raise Unavailable(readiness['reason'])
+        if (form['brand_revision'],form['sampling_revision']) != (brand['revision'],sampling['revision']):
+            raise Conflict('GEO_SEARCH_SCOPE_CHANGED')
+        settings = sampling['settings'] or entitlement['sampling_default']
+        plan = self.plan_search(project,brand,sampling,entitlement,settings)
+        run_id = 'geo_'+secrets.token_hex(16)
+        payload = self.c.encrypt(canonical(plan),'geo-search-run:'+project['id']+':'+run_id)
+        self.c.db.execute('INSERT INTO geo_search_runs VALUES(?,?,?,?,?,?)',
+                          (project['id'],run_id,uid,'QUEUED',self.c.now(),payload))
+        return run_id
+
     def snapshot(self, uid, body):
         if type(body) is not dict or set(body) != {'project_id','tenant_id','customer_id'}:
             raise ValueError('GEO_SNAPSHOT_FIELDS')
@@ -160,9 +250,15 @@ class Geo:
                 result['sampling'] = self.sampling(p, ent['sampling_profiles'])
                 result['sampling']['suggested_settings'] = ent['sampling_default']
                 result['usage'] = {'status':'READY', 'plan':ent['plan'], 'quota':ent['quota'], 'remaining':ent['remaining'], 'used':ent['quota']-ent['remaining'], 'valid_until':ent['valid_until'], 'source':ent['source_ref']}
-            row = self.c.db.execute('SELECT revision,payload FROM geo_brand WHERE project=?', (p['id'],)).fetchone()
-            if row and ent['enabled']:
-                result['brand'] = {**json.loads(self.c.decrypt(row['payload'], 'geo-brand:'+p['id'])), 'status':'READY', 'revision':row['revision']}
+            if ent['enabled']:
+                brand = self.brand(p)
+                if brand:
+                    result['brand'] = brand
+                readiness,latest = self.search_readiness(p,brand,result['sampling'],ent)
+                result['diagnosis_start'] = readiness
+                if latest:
+                    result['diagnosis_run'] = latest
+                actions['REFRESH_DIAGNOSIS'] = readiness['status']=='READY' and actions['SAVE_BRAND']
             # Missing real sampling/version/usage providers stay missing, not mock READY.
             for domain in ('diagnosis','task','versions','results','next_round','billing_usage'):
                 result[domain] = {'status':'NOT_CONNECTED'}
@@ -185,6 +281,10 @@ class Geo:
             result = json.loads(self.c.decrypt(row['result'], key))
             if result.get('method') == 'MANUAL':
                 receipt.update(method='MANUAL', observation_id=result['observation_id'])
+            elif result.get('method') == 'SAMPLING':
+                receipt.update(method='SAMPLING', revision=result['revision'])
+            elif result.get('method') == 'SEARCH_RUN':
+                receipt.update(method='SEARCH_RUN',run_id=result['run_id'])
         return receipt
 
     def command_status(self, uid, body):
@@ -267,7 +367,16 @@ class Geo:
             if not row:
                 return 404, {'error':'GEO_OBSERVATION_NOT_FOUND'}
             payload = self.c.decrypt(row['payload'], 'geo-observation:'+project['id']+':'+observation_id)
-            return 200, {'observation_id':observation_id, 'method':'MANUAL', 'evidence':json.loads(payload)}
+            evidence = json.loads(payload)
+            brand = self.c.db.execute('SELECT payload FROM geo_brand WHERE project=?',(project['id'],)).fetchone()
+            website = json.loads(self.c.decrypt(brand['payload'],'geo-brand:'+project['id'])).get('website') if brand else None
+            try:
+                site_host = urlsplit(website).hostname if website else None
+            except ValueError:
+                site_host = None
+            same_host = [url for url in evidence['citations'] if site_host and urlsplit(url).hostname==site_host]
+            return 200, {'observation_id':observation_id, 'method':'MANUAL', 'evidence':evidence,
+                         'citation_review':{'registered_host':site_host,'same_host':same_host}}
 
     def command(self, uid, body):
         required = {'type','project_id','tenant_id','idempotency_key'}
@@ -298,8 +407,12 @@ class Geo:
                 event = 'GEO_OBSERVATION_IMPORTED'
             elif body['type']=='SAVE_SAMPLING':
                 revision = self.save_sampling(p,form,entitlement['sampling_profiles'])
-                fields = {'revision':revision}
+                fields = {'revision':revision, 'method':'SAMPLING'}
                 event = 'GEO_SAMPLING_SAVED'
+            elif body['type']=='REFRESH_DIAGNOSIS':
+                run_id = self.queue_search(uid,p,entitlement,form)
+                fields = {'run_id':run_id,'method':'SEARCH_RUN'}
+                event = 'GEO_SEARCH_QUEUED'
             elif body['type']=='SAVE_BRAND':
                 if type(form) is not dict or set(form) != {'name','website'}:
                     raise ValueError('GEO_BRAND_FIELDS')

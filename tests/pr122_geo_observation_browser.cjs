@@ -131,7 +131,9 @@ async function check(browser, width) {
   await panel.getByText('已读取人工观察证据。',{exact:true}).waitFor();
   const evidence=await panel.locator('pre').textContent();
   assert.ok(evidence.includes(fields.answer));
-  assert.ok(evidence.includes(fields.citations));
+  const sources=panel.getByRole('list',{name:'原回答引用'});
+  assert.equal(await sources.getByRole('link',{name:fields.citations}).getAttribute('href'),fields.citations);
+  await sources.getByText('同官网域名，正文待核',{exact:false}).waitFor();
   assert.ok(evidence.includes('联网状态 未证实'));
   assert.deepEqual(errors,[]);
   const separate=await context.newPage();
