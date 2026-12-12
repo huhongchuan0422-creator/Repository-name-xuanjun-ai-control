@@ -29,3 +29,9 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: clients/saas-console
         run: npm test
+      - name: Install isolated Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/geo-browser" --no-save playwright@1.55.0
+          "$RUNNER_TEMP/geo-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: GEO observation in desktop and mobile Chromium
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/geo-browser/node_modules/playwright" node tests/pr122_geo_observation_browser.cjs
