@@ -270,7 +270,15 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
   GEO_QUOTA_EXHAUSTED:'项目搜索额度已用完，请在账户中核对权益。',
   SEARCH_EXECUTOR_NOT_CONNECTED:'采样范围已准备，自动搜索服务尚未接通。',
   GEO_SEARCH_RUN_ACTIVE:'已有诊断任务等待执行或回执。请核对原运行号。',
- }[reason]||'启动时会锁定当前品牌和题库范围。';
+  GEO_QUESTION_SET_CONTENT_MISMATCH:'执行器读取的题库与登记版本不一致，请核对题库。',
+  GEO_QUESTION_SET_CONTENT_UNAVAILABLE:'执行器暂时读不到题库，请联系项目负责人。',
+  GEO_SEARCH_RUNTIME_SCOPE:'搜索方案、题库或地区尚未在执行器开通。',
+  GEO_SEARCH_RUNTIME_PROFILE:'该项目的搜索方案尚未在执行器开通。',
+  GEO_SEARCH_BUDGET_EXHAUSTED:'本轮所需的搜索次数超过已批准额度。',
+  GEO_SEARCH_QUESTION_BUDGET:'所选语言的题量超出本方案支持范围，或没有对应题目。',
+ }[reason]||(reason?'当前不能启动 AI 诊断，请核对项目与搜索方案。':'启动时会锁定当前品牌和题库范围。');
+ const planned=r.snapshot?.diagnosis_start?.requested_calls;
+ if(Number.isInteger(planned))note.append(' 本轮计划搜索 '+planned+' 次。');
  if(run)note.append(' 运行号 '+run.run_id);
  const status=document.createElement('p');
  status.setAttribute('role','status');
@@ -519,17 +527,19 @@ function hydrateSearchReceipts(window,document,getRuntime,refresh){
  read.textContent='查看本题原回答';
  read.hidden=!select.options.length;
  const status=document.createElement('p'),body=document.createElement('pre'),links=document.createElement('ul');
+ const guidance=document.createElement('p');
  status.setAttribute('role','status');
  body.style.whiteSpace='pre-wrap';
  body.style.overflowWrap='anywhere';
  links.setAttribute('aria-label','本题原始来源');
- panel.append(summary,description,reload,label,read,status,body,links);
+ panel.append(summary,description,reload,label,read,status,guidance,body,links);
  anchor.insertAdjacentElement('afterend',panel);
  read.addEventListener('click',async()=>{
   const id=select.value;
   if(!id||read.disabled)return;
   read.disabled=true;
   status.textContent='正在读取本题结果。';
+  guidance.textContent='';
   body.textContent='';
   links.replaceChildren();
   try{
@@ -543,6 +553,12 @@ function hydrateSearchReceipts(window,document,getRuntime,refresh){
    body.textContent=[answer.question,...parts.map(part=>part.text)].filter(Boolean).join('\n\n');
    status.textContent=answer.provider_state==='completed'&&parts.length
     ?'已读取本题原回答。':'回执已读取，本题没有完整回答。';
+   guidance.textContent={
+    OFFICIAL_HOST_REVIEW:'下一步：打开官网引用，核对原文是否支持回答。',
+    NO_OFFICIAL_HOST_CITATION:'下一步：核对这道题对应的官网事实页是否公开、可读，并覆盖用户实际问题。',
+    SEARCH_EVIDENCE_INCOMPLETE:'下一步：先核对搜索状态，本题暂不参与效果比较。',
+    REGISTERED_HOST_UNAVAILABLE:'下一步：核对本轮登记的官网域名，再判断引用。',
+   }[answer.source_review]||'';
    const seen=new Set();
    for(const part of parts)for(const annotation of part.annotations||[]){
     if(annotation.type!=='url_citation'||typeof annotation.url!=='string'||seen.has(annotation.url))continue;

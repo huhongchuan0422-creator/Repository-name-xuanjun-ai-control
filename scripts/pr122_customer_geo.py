@@ -53,6 +53,26 @@ def sampling_settings(data, profiles):
     identifier(data['question_set'])
     return data
 
+def search_signal(receipt, host):
+    answers = receipt.get('answers',[])
+    if (receipt.get('provider_state')!='completed' or not receipt.get('model')
+        or not any(call.get('status')=='completed' for call in receipt.get('search_calls',[]))
+        or not any((part.get('text') or '').strip() for part in answers)):
+        return 'SEARCH_EVIDENCE_INCOMPLETE'
+    for answer in answers:
+        for citation in answer.get('annotations',[]):
+            url = citation.get('url')
+            if citation.get('type')!='url_citation' or not isinstance(url,str):
+                continue
+            try:
+                parsed = urlsplit(url)
+            except ValueError:
+                continue
+            if (host and parsed.scheme in ('http','https') and parsed.hostname==host
+                and not parsed.username and not parsed.password):
+                return 'OFFICIAL_HOST_REVIEW'
+    return 'NO_OFFICIAL_HOST_CITATION' if host else 'REGISTERED_HOST_UNAVAILABLE'
+
 def install(center, search_catalog=None):
     center.db.executescript(DDL)
     center.geo = Geo(center,search_catalog)
@@ -204,6 +224,7 @@ class Geo:
         settings = sampling['settings'] or entitlement['sampling_default']
         digest = entitlement['sampling_question_sets'].get(settings['question_set']) if settings else None
         latest = self.latest_search(project['id'])
+        plan, requested = None, None
         if latest and latest['state'] in ('QUEUED','RUNNING','UNKNOWN'):
             reason = 'GEO_SEARCH_RUN_ACTIVE'
         elif not brand or not brand.get('website'):
@@ -221,9 +242,14 @@ class Geo:
         elif self.search_catalog is None:
             reason = 'SEARCH_EXECUTOR_NOT_CONNECTED'
         else:
-            reason = None
+            try:
+                plan = self.plan_search(project,brand,sampling,entitlement,settings)
+                requested = self.search_catalog.check_budget(self.c,project,plan['execution_plan'],entitlement)
+                reason = None
+            except (Denied,Unavailable,ValueError) as error:
+                reason = str(error) if str(error).startswith('GEO_') else 'GEO_SEARCH_RUNTIME_SCOPE'
         return {'status':'BLOCKED' if reason else 'READY','reason':reason,
-                'question_set_sha256':digest},latest
+                'question_set_sha256':digest,'requested_calls':requested},latest,plan
 
     def queue_search(self, uid, project, entitlement, form):
         if self.search_catalog is None:
@@ -234,13 +260,11 @@ class Geo:
             raise ValueError('GEO_SEARCH_REVISION_FIELDS')
         brand = self.brand(project)
         sampling = self.sampling(project,entitlement['sampling_profiles'])
-        readiness, _ = self.search_readiness(project,brand,sampling,entitlement)
+        readiness, _, plan = self.search_readiness(project,brand,sampling,entitlement)
         if readiness['status']!='READY':
             raise Unavailable(readiness['reason'])
         if (form['brand_revision'],form['sampling_revision']) != (brand['revision'],sampling['revision']):
             raise Conflict('GEO_SEARCH_SCOPE_CHANGED')
-        settings = sampling['settings'] or entitlement['sampling_default']
-        plan = self.plan_search(project,brand,sampling,entitlement,settings)
         run_id = 'geo_'+secrets.token_hex(16)
         self.search_catalog.reserve(self.c,project,run_id,plan['execution_plan'],entitlement)
         payload = self.c.encrypt(canonical(plan),'geo-search-run:'+project['id']+':'+run_id)
@@ -268,7 +292,7 @@ class Geo:
                 brand = self.brand(p)
                 if brand:
                     result['brand'] = brand
-                readiness,latest = self.search_readiness(p,brand,result['sampling'],ent)
+                readiness,latest,_ = self.search_readiness(p,brand,result['sampling'],ent)
                 result['diagnosis_start'] = readiness
                 if latest:
                     result['diagnosis_run'] = latest
@@ -322,13 +346,22 @@ class Geo:
             if not self.entitlement(p)['enabled']:
                 raise Denied('GEO_ENTITLEMENT_REQUIRED')
             row = self.c.db.execute(
-                'SELECT payload FROM geo_search_receipts WHERE project=? AND run_id=? AND question_id=?',
+                '''SELECT evidence.payload,run.payload AS run_payload
+                   FROM geo_search_receipts AS evidence
+                   JOIN geo_search_runs AS run ON run.project=evidence.project AND run.run_id=evidence.run_id
+                   WHERE evidence.project=? AND evidence.run_id=? AND evidence.question_id=?''',
                 (p['id'],run_id,question_id)).fetchone()
             if not row:
                 return 404, {'error':'GEO_SEARCH_RECEIPT_NOT_FOUND'}
             aad = 'geo-search-receipt:'+p['id']+':'+run_id+':'+question_id
+            evidence = json.loads(self.c.decrypt(row['payload'],aad))
+            run = json.loads(self.c.decrypt(row['run_payload'],'geo-search-run:'+p['id']+':'+run_id))
+            try:
+                host = urlsplit(run['brand_website']).hostname
+            except ValueError:
+                host = None
             return 200, {'run_id':run_id,'question_id':question_id,
-                         'receipt':json.loads(self.c.decrypt(row['payload'],aad))}
+                         'receipt':{**evidence,'source_review':search_signal(evidence,host)}}
 
     def compare_search(self, uid, body):
         fields = {'project_id','tenant_id','customer_id','before_run_id','after_run_id'}
@@ -371,23 +404,10 @@ class Geo:
                     qid = row['question_id']
                     aad = 'geo-search-receipt:'+project['id']+':'+run_id+':'+qid
                     item = json.loads(self.c.decrypt(row['payload'],aad))
-                    if (item.get('provider_state')!='completed' or not item.get('model')
-                        or not any(call.get('status')=='completed' for call in item.get('search_calls',[]))
-                        or not any((part.get('text') or '').strip() for part in item.get('answers',[]))):
+                    signal = search_signal(item,host)
+                    if signal=='SEARCH_EVIDENCE_INCOMPLETE':
                         continue
-                    match = False
-                    for part in item['answers']:
-                        for citation in part.get('annotations',[]):
-                            url = citation.get('url')
-                            if citation.get('type')!='url_citation' or not isinstance(url,str):
-                                continue
-                            try:
-                                parsed = urlsplit(url)
-                                match = match or (parsed.scheme in ('http','https') and parsed.hostname==host
-                                                  and not parsed.username and not parsed.password)
-                            except ValueError:
-                                continue
-                    result[qid] = (item['model'],match)
+                    result[qid] = (item['model'],signal=='OFFICIAL_HOST_REVIEW')
                 return result
             before,after = [read(run_id) for run_id in ids]
             questions = [q['id'] for q in plans[0]['execution_plan']['questions']]

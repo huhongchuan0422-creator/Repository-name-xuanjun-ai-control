@@ -53,8 +53,11 @@ class SearchCatalog:
         if not isinstance(path,str) or market not in self.config['markets']:
             raise Unavailable('GEO_SEARCH_RUNTIME_SCOPE')
         location = self.config['markets'][market]
-        with private_path(path).open('rb') as source:
-            raw = source.read(1_000_001)
+        try:
+            with private_path(path).open('rb') as source:
+                raw = source.read(1_000_001)
+        except OSError as error:
+            raise Unavailable('GEO_QUESTION_SET_CONTENT_UNAVAILABLE') from error
         if len(raw)>1_000_000 or hashlib.sha256(raw).hexdigest()!=question_set_sha256:
             raise Denied('GEO_QUESTION_SET_CONTENT_MISMATCH')
         bank = json.loads(raw)
@@ -77,7 +80,7 @@ class SearchCatalog:
         return {'project_id':project_id,'tenant_id':tenant_id,'profile_id':profile_id,
                 'profile':dict(profile),'location':location,'questions':questions}
 
-    def reserve(self, center, project, run_id, plan, entitlement):
+    def check_budget(self, center, project, plan, entitlement):
         profile = plan['profile']
         count = len(plan['questions'])
         total,project_total = center.db.execute(
@@ -87,8 +90,12 @@ class SearchCatalog:
             (project['id'],profile['budget_ref'])).fetchone()
         if total+count>profile['max_calls'] or project_total+count>entitlement['remaining']:
             raise Unavailable('GEO_SEARCH_BUDGET_EXHAUSTED')
+        return count
+
+    def reserve(self, center, project, run_id, plan, entitlement):
+        count = self.check_budget(center,project,plan,entitlement)
         center.db.execute('INSERT INTO geo_search_reservations VALUES(?,?,?,?)',
-                          (project['id'],run_id,profile['budget_ref'],count))
+                          (project['id'],run_id,plan['profile']['budget_ref'],count))
 
     def search(self, plan, question):
         profile = self.profile(plan['profile_id'])

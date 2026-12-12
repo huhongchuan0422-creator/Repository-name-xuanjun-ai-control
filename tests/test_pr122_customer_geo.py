@@ -217,16 +217,17 @@ class GeoTests(unittest.TestCase):
            'form':{'brand_revision':1,'sampling_revision':0}}
   with self.assertRaises(Unavailable):
    self.c.geo.command(self.owner,command)
-  calls=[]
+  calls=[];reservations=[]
   self.c.geo.search_catalog=SimpleNamespace(
-   freeze=lambda **context: calls.append(context) or {'test_only':True},reserve=lambda *_:None)
+   freeze=lambda **context: calls.append(context) or {'test_only':True},
+   check_budget=lambda *_:1,reserve=lambda *args:reservations.append(args[2]))
   self.assertTrue(self.c.geo.snapshot(self.owner,self.scope)['actions']['REFRESH_DIAGNOSIS'])
   stale={**command,'form':{**command['form'],'brand_revision':0}}
   with self.assertRaises(Conflict):
    self.c.geo.command(self.owner,stale)
   result=self.c.geo.command(self.owner,command)
   self.assertEqual(result,self.c.geo.command(self.owner,command))
-  self.assertEqual(len(calls),1)
+  self.assertEqual(reservations,[result['run_id']])
   self.assertEqual(calls[0]['question_set_sha256'],'a'*64)
   snapshot=self.c.geo.snapshot(self.owner,self.scope)
   self.assertEqual(snapshot['diagnosis_run']['run_id'],result['run_id'])
@@ -274,9 +275,13 @@ class GeoTests(unittest.TestCase):
   self.assertEqual(status,200)
   self.assertEqual(answer['receipt']['answers'][0]['annotations'][0]['url'],'https://example.invalid/about')
   self.assertEqual(answer['receipt']['usage']['input_tokens'],20)
+  self.assertEqual(answer['receipt']['source_review'],'OFFICIAL_HOST_REVIEW')
   with self.assertRaises(Denied):self.c.geo.search_receipt(self.other,query)
   second=self.c.geo.command(self.owner,{**cmd,'idempotency_key':'synthetic-worker-again'})
   self.assertEqual(drain_one(self.c),{'run_id':second['run_id'],'state':'COMPLETED'})
+  exhausted=self.c.geo.snapshot(self.owner,self.scope)
+  self.assertFalse(exhausted['actions']['REFRESH_DIAGNOSIS'])
+  self.assertEqual(exhausted['diagnosis_start']['reason'],'GEO_SEARCH_BUDGET_EXHAUSTED')
   compare={**self.scope,'before_run_id':run['run_id'],'after_run_id':second['run_id']}
   status,comparison=self.c.geo.compare_search(self.owner,compare)
   self.assertEqual(status,200)
