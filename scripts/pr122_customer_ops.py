@@ -188,11 +188,12 @@ def restore(backup_file,target,backup_key,keys,active_key):
     finally:c.db.close()
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('action',choices=('serve','worker','publisher','import-authority','import-geo-authority','import-identity-mapping','import-change-authority','issue-preview-delivery','integrity','backup','restore-isolated'));ap.add_argument('--input');ap.add_argument('--output');args=ap.parse_args()
-    if os.geteuid()!=0 and args.action not in ('serve','worker'):raise SystemExit('HOLD: PROTECTED_OPERATOR_REQUIRED')
+    runtime_actions=('serve','worker','geo-worker')
+    ap=argparse.ArgumentParser();ap.add_argument('action',choices=(*runtime_actions,'publisher','import-authority','import-geo-authority','import-identity-mapping','import-change-authority','issue-preview-delivery','integrity','backup','restore-isolated'));ap.add_argument('--input');ap.add_argument('--output');args=ap.parse_args()
+    if os.geteuid()!=0 and args.action not in runtime_actions:raise SystemExit('HOLD: PROTECTED_OPERATOR_REQUIRED')
     if os.uname().nodename!=HOST:raise SystemExit('HOLD: WRONG_HOST')
     config=None
-    if args.action not in ('serve','worker'):
+    if args.action not in runtime_actions:
         # Read the protected scope before publisher import, input-file reads,
         # privilege changes, factory construction or any database access.
         config=load_config(CONFIG)
@@ -215,7 +216,7 @@ def main():
             st=os.fstat(stream.fileno())
             if st.st_uid!=0 or not stat.S_ISREG(st.st_mode) or st.st_nlink!=1 or st.st_mode&0o077 or st.st_size>1000000:raise Denied('ROOT_PRIVATE_DELIVERY_INPUT_REQUIRED')
             delivery_input=json.loads(stream.read(1000001))
-    if args.action in ('serve','worker'):
+    if args.action in runtime_actions:
 
         if os.geteuid()==0:raise SystemExit('HOLD: NON_ROOT_RUNTIME_REQUIRED')
         cred=Path(os.environ.get('CREDENTIALS_DIRECTORY','/nonexistent'))/'runtime.json'
@@ -269,9 +270,9 @@ def main():
                 result={'mail':drain_mail(c,p,'https://wenwenwenyiyiyi.work')}
             if selected==FULL:
                 result['message']=drain_message(c,p)
-                if c.geo.search_catalog is not None:
-                    from scripts.pr122_customer_geo_search import drain_one
-                    result['geo_search']=drain_one(c)
+        elif args.action=='geo-worker':
+            from scripts.pr122_customer_geo_search import run_scheduled
+            result={'geo_search':run_scheduled(c) if selected==FULL else {'state':'NOT_CONNECTED'}}
         elif args.action=='import-authority':
             result=c.import_authority(json.loads(private_path(args.input).read_bytes()),base64.b64decode(config['authority_verify_key'],validate=True))
         elif args.action=='import-geo-authority':

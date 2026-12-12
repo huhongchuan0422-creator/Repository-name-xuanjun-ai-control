@@ -1,0 +1,9 @@
+[Unit]
+Description=Process queued GEO search questions
+[Timer]
+OnActiveSec=15s
+OnUnitInactiveSec=15s
+AccuracySec=1s
+Unit=xuanjun-customer-geo.service
+[Install]
+WantedBy=timers.target

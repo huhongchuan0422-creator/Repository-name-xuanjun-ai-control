@@ -1,6 +1,7 @@
 """Protected GEO web-search execution. User settings never supply an endpoint or key."""
 import hashlib
 import json
+import os
 from pathlib import Path
 from scripts.pr122_customer_core import Denied, Unavailable, canonical, identifier, private_path
 from scripts.pr122_customer_providers import post_json
@@ -124,8 +125,29 @@ class SearchCatalog:
                 'budget_ref':profile['budget_ref']}
 
 
+def run_scheduled(center):
+    """Hold the worker lock through provider I/O and preserve interrupted attempts."""
+    import fcntl
+
+    if center.geo.search_catalog is None:
+        return {'state':'NOT_CONNECTED'}
+    lock_path = center.root/'geo-search-worker.lock'
+    with os.fdopen(os.open(lock_path,os.O_CREAT|os.O_WRONLY|os.O_NOFOLLOW,0o600),'wb') as lock:
+        try:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            return {'state':'BUSY'}
+        with center.tx():
+            interrupted = center.db.execute(
+                "SELECT project,actor,run_id FROM geo_search_runs WHERE state='RUNNING'").fetchall()
+            center.db.execute("UPDATE geo_search_runs SET state='UNKNOWN' WHERE state='RUNNING'")
+            for run in interrupted:
+                center.audit(run['project'],run['actor'],'GEO_SEARCH_RUN_INTERRUPTED',run['run_id'])
+        return drain_one(center)
+
+
 def drain_one(center):
-    """Consume one queued run, with no blind repeat after an ambiguous paid request."""
+    """Consume one queued question and commit its receipt and queue state together."""
     geo = center.geo
     if geo.search_catalog is None:
         return {'state':'NOT_CONNECTED'}
@@ -137,41 +159,47 @@ def drain_one(center):
         subject = run['project']
         payload = json.loads(center.decrypt(run['payload'],'geo-search-run:'+subject+':'+run_id))
         plan = payload['execution_plan']
+        recorded = center.db.execute(
+            'SELECT question_id,payload FROM geo_search_receipts WHERE project=? AND run_id=?',
+            (subject,run_id)).fetchall()
+        recorded_ids = {row['question_id'] for row in recorded}
+        pending = [item for item in plan['questions'] if item['id'] not in recorded_ids]
+        question = pending[0]
         center.db.execute("UPDATE geo_search_runs SET state='RUNNING' WHERE project=? AND run_id=?",
                           (subject,run_id))
-    state = 'COMPLETED'
-    for question in plan['questions']:
-        try:
-            with center.tx():
-                project, _ = geo.subject(run['actor'],{'project_id':subject,'tenant_id':plan['tenant_id']},True)
-                entitlement = geo.entitlement(project)
-                settings = payload['settings']
-                if (not entitlement['enabled'] or entitlement['remaining']==0
-                    or settings['profile_id'] not in {p['id'] for p in entitlement['sampling_profiles']}
-                    or entitlement['sampling_question_sets'].get(settings['question_set'])!=payload['question_set_sha256']):
-                    raise Denied('GEO_SEARCH_AUTHORITY_CHANGED')
-        except Denied:
-            state = 'STOPPED_AUTHORITY'
-            break
-        try:
-            requested_at = center.now()
-            receipt = {**geo.search_catalog.search(plan,question),
-                       'requested_at':requested_at,'received_at':center.now()}
-            with center.tx():
-                aad = 'geo-search-receipt:'+subject+':'+run_id+':'+question['id']
-                center.db.execute('INSERT INTO geo_search_receipts VALUES(?,?,?,?)',
-                                  (subject,run_id,question['id'],center.encrypt(canonical(receipt),aad)))
-            if (receipt['provider_state']!='completed' or not receipt['answers']
-                or not any(call.get('status')=='completed' for call in receipt['search_calls'])):
-                state = 'PARTIAL'
-        except Denied:
-            state = 'STOPPED_AUTHORITY'
-            break
-        except Exception:
-            state = 'UNKNOWN'
-            break
+    receipt = None
+    aad_prefix = 'geo-search-receipt:'+subject+':'+run_id+':'
+    try:
+        with center.tx():
+            project, _ = geo.subject(run['actor'],{'project_id':subject,'tenant_id':plan['tenant_id']},True)
+            entitlement = geo.entitlement(project)
+            settings = payload['settings']
+            if (not entitlement['enabled'] or entitlement['remaining']==0
+                or settings['profile_id'] not in {p['id'] for p in entitlement['sampling_profiles']}
+                or entitlement['sampling_question_sets'].get(settings['question_set'])!=payload['question_set_sha256']):
+                raise Denied('GEO_SEARCH_AUTHORITY_CHANGED')
+        requested_at = center.now()
+        receipt = {**geo.search_catalog.search(plan,question),
+                   'requested_at':requested_at,'received_at':center.now()}
+        state = 'QUEUED'
+        if len(pending)==1:
+            results = [receipt,*(json.loads(center.decrypt(row['payload'],aad_prefix+row['question_id']))
+                                 for row in recorded)]
+            complete = all(item['provider_state']=='completed' and item['answers']
+                           and any(call.get('status')=='completed' for call in item['search_calls'])
+                           for item in results)
+            state = 'COMPLETED' if complete else 'PARTIAL'
+    except Denied:
+        state = 'STOPPED_AUTHORITY'
+    except Exception:
+        state = 'UNKNOWN'
     with center.tx():
+        if receipt is not None:
+            aad = aad_prefix+question['id']
+            center.db.execute('INSERT INTO geo_search_receipts VALUES(?,?,?,?)',
+                              (subject,run_id,question['id'],center.encrypt(canonical(receipt),aad)))
         center.db.execute('UPDATE geo_search_runs SET state=? WHERE project=? AND run_id=?',
                           (state,subject,run_id))
-        center.audit(subject,run['actor'],'GEO_SEARCH_RUN_'+state,run_id)
+        if state!='QUEUED':
+            center.audit(subject,run['actor'],'GEO_SEARCH_RUN_'+state,run_id)
     return {'run_id':run_id,'state':state}

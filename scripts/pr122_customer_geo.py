@@ -224,14 +224,21 @@ class Geo:
 
     def latest_search(self, project_id):
         row = self.c.db.execute(
-            'SELECT run_id,state,created_at FROM geo_search_runs WHERE project=? ORDER BY rowid DESC LIMIT 1',
+            'SELECT run_id,state,created_at,payload FROM geo_search_runs WHERE project=? ORDER BY rowid DESC LIMIT 1',
             (project_id,)).fetchone()
         if not row:
             return None
         receipts = self.c.db.execute(
             'SELECT question_id FROM geo_search_receipts WHERE project=? AND run_id=? ORDER BY rowid',
             (project_id,row['run_id'])).fetchall()
-        return {**dict(row),'receipts':len(receipts),'question_ids':[r['question_id'] for r in receipts]}
+        run_id = row['run_id']
+        plan = json.loads(self.c.decrypt(row['payload'],'geo-search-run:'+project_id+':'+run_id))
+        planned_ids = [question['id'] for question in plan['execution_plan']['questions']]
+        received_ids = [receipt['question_id'] for receipt in receipts]
+        return {'run_id':run_id,'state':row['state'],'created_at':row['created_at'],
+                'planned_questions':len(planned_ids), 'receipts':len(receipts),'question_ids':received_ids,
+                'reconciliation_question_id':next((qid for qid in planned_ids if qid not in received_ids),None)
+                if row['state']=='UNKNOWN' else None}
 
     def brand(self, project):
         row = self.c.db.execute('SELECT revision,payload FROM geo_brand WHERE project=?',
@@ -246,7 +253,9 @@ class Geo:
         digest = entitlement['sampling_question_sets'].get(settings['question_set']) if settings else None
         latest = self.latest_search(project['id'])
         plan, requested = None, None
-        if latest and latest['state'] in ('QUEUED','RUNNING','UNKNOWN'):
+        if latest and latest['state']=='UNKNOWN':
+            reason = 'GEO_SEARCH_RUN_OUTCOME_UNKNOWN'
+        elif latest and latest['state'] in ('QUEUED','RUNNING'):
             reason = 'GEO_SEARCH_RUN_ACTIVE'
         elif not brand or not brand.get('website'):
             reason = 'BRAND_WEBSITE_REQUIRED'

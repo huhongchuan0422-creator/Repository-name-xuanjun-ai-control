@@ -30,7 +30,9 @@ UNIT=Path('/etc/systemd/system')
 TXN='pr122-customer-center-install-20261016'
 ANCHOR=b'include /etc/nginx/pr122-site-hub/locations.conf;'
 INCLUDE=b'include /etc/nginx/pr122-customer-center/locations.conf;\n    '
-UNITS=('xuanjun-customer-center.service','xuanjun-customer-delivery.service','xuanjun-customer-delivery.timer','xuanjun-customer-publication.service','xuanjun-customer-publication.socket','xuanjun-customer-publication.timer')
+GEO_SERVICE='xuanjun-customer-geo.service'
+GEO_TIMER='xuanjun-customer-geo.timer'
+UNITS=('xuanjun-customer-center.service','xuanjun-customer-delivery.service','xuanjun-customer-delivery.timer','xuanjun-customer-publication.service','xuanjun-customer-publication.socket','xuanjun-customer-publication.timer',GEO_SERVICE,GEO_TIMER)
 LOCK=Path('/var/lib/xuanjun-pr122-site-hub/transaction.lock')
 OWNER='huhongchuan0422-creator'
 REPO=OWNER+'/Repository-name-xuanjun-ai-control'
@@ -357,7 +359,7 @@ def apply(folder,comment):
             need(digest(HTTPS.read_bytes())==observed['previous_https_sha256'] and inventory()==observed['nginx'] and os.readlink(CURRENT)==observed['main_current'],'BEFORE_NGINX_DRIFT')
             new=old.replace(ANCHOR,INCLUDE+ANCHOR);receipt['new_https_sha256']=digest(new);receipt['intent']='NGINX_INSTALL';save()
             temp=HTTPS.with_name('pr122-customer.temporary');secure_write(temp,new);os.chmod(temp,0o644);os.replace(temp,HTTPS);receipt['completed'].append('NGINX_INSTALLED');receipt['intent']=None;save()
-            run(['/usr/sbin/nginx','-t']);run(['/usr/bin/systemctl','reload','nginx']);run(['/usr/bin/systemctl','enable','--now',UNITS[2],UNITS[4],UNITS[5]])
+            run(['/usr/sbin/nginx','-t']);run(['/usr/bin/systemctl','reload','nginx']);run(['/usr/bin/systemctl','enable','--now',UNITS[2],UNITS[4],UNITS[5],GEO_TIMER])
             data=run(['/usr/bin/curl','--noproxy','*','--resolve','wenwenwenyiyiyi.work:443:127.0.0.1','--fail','--silent','--show-error','--max-time','15','https://wenwenwenyiyiyi.work/customer/center/'])
             need(digest(data)==digest(files['deploy/pr122-customer-center/ui/index.html']),'REAL_HTTPS_HTML')
             receipt['state']='HTTPS_SMOKE_PASS_AWAIT_14_REAL_ACCEPTANCE';receipt['completed'].append('HTTPS_SMOKE');save();attempts.finish(receipt['state']);return receipt
@@ -391,12 +393,13 @@ def _rollback_locked():
     for p,h in oldmap.items():
         if p!=str(HTTPS):need(observed.get(p)==h,'FOREIGN_NGINX_DRIFT')
     need(set(observed).issubset(set(oldmap)|{str(SNIPPET)}),'FOREIGN_NGINX_ADDITION')
-    for unit in (UNITS[2],UNITS[4],UNITS[5]):
+    for unit in (UNITS[2],UNITS[4],UNITS[5],GEO_TIMER):
         target='sockets.target.wants' if unit.endswith('.socket') else 'timers.target.wants'
         enable=UNIT/target/unit
         if os.path.lexists(enable):need(enable.is_symlink() and enable.lstat().st_uid==0 and os.readlink(enable)==str(UNIT/unit),'FOREIGN_TRIGGER_ENABLE')
         if str(UNIT/unit) in r['owned'] and (UNIT/unit).exists():run(['/usr/bin/systemctl','disable','--now',unit])
-    if str(UNIT/UNITS[3]) in r['owned'] and (UNIT/UNITS[3]).exists():run(['/usr/bin/systemctl','stop',UNITS[3]])
+    for unit in (UNITS[3],GEO_SERVICE):
+        if str(UNIT/unit) in r['owned'] and (UNIT/unit).exists():run(['/usr/bin/systemctl','stop',unit])
     if str(UNIT/UNITS[0]) in r['owned'] and (UNIT/UNITS[0]).exists():run(['/usr/bin/systemctl','stop',UNITS[0]])
     if digest(current)!=digest(old):
         temp=HTTPS.with_name('pr122-customer.rollback');secure_write(temp,old);os.chmod(temp,0o644);os.replace(temp,HTTPS);run(['/usr/sbin/nginx','-t']);run(['/usr/bin/systemctl','reload','nginx'])

@@ -315,6 +315,44 @@ class GeoTests(unittest.TestCase):
   with self.assertRaisesRegex(Unavailable,'GEO_SEARCH_BUDGET_EXHAUSTED'):
    self.c.geo.command(self.owner,{**cmd,'idempotency_key':'synthetic-worker-third'})
 
+ def test_scheduled_worker_preserves_receipts_after_interruption(self):
+  from scripts.pr122_customer_geo_search import SearchCatalog,run_scheduled
+  qset='interruption-v1'
+  questions=[{'id':f'q-{i}','language':'zh-CN','prompt':f'Question {i}'} for i in range(1,4)]
+  raw=canonical({'schema_version':1,'question_set_id':qset,'questions':questions})
+  source=self.root/'interruption-bank.json'
+  source.write_bytes(raw);source.chmod(0o600)
+  profile={'id':'interruption-search','label':'Interruption fixture'}
+  settings={'profile_id':profile['id'],'language':'zh-CN','market':'not fixed','question_set':qset}
+  self.admit(sampling_profiles=[profile],sampling_default=settings,
+             sampling_question_sets={qset:hashlib.sha256(raw).hexdigest()})
+  calls=[]
+  def transport(url,body,headers):
+   calls.append(body['input'])
+   if len(calls)==2:
+    raise KeyboardInterrupt
+   return {'id':'synthetic-response','model':'synthetic-model','status':'completed','output':[]}
+  self.c.geo.search_catalog=SearchCatalog({
+   'profiles':{profile['id']:{'model':'synthetic-model','budget_ref':'interruption-budget',
+                            'max_questions':3,'max_output_tokens':100,'max_calls':3}},
+   'question_sets':{qset:str(source)},'markets':{'not fixed':None},'api_key':'synthetic-only',
+  },transport=transport)
+  self.c.geo.command(self.owner,self.cmd)
+  command={**self.cmd,'type':'REFRESH_DIAGNOSIS','idempotency_key':'interruption-run',
+           'form':{'brand_revision':1,'sampling_revision':0}}
+  run=self.c.geo.command(self.owner,command)
+  self.assertEqual(run_scheduled(self.c)['state'],'QUEUED')
+  with self.assertRaises(KeyboardInterrupt):
+   run_scheduled(self.c)
+  self.assertEqual(run_scheduled(self.c)['state'],'IDLE')
+  snapshot=self.c.geo.snapshot(self.owner,self.scope)
+  self.assertEqual(snapshot['diagnosis_start']['reason'],'GEO_SEARCH_RUN_OUTCOME_UNKNOWN')
+  latest=self.c.geo.latest_search(self.scope['project_id'])
+  self.assertEqual((latest['run_id'],latest['planned_questions'],latest['question_ids']),
+                   (run['run_id'],3,['q-1']))
+  self.assertEqual(latest['reconciliation_question_id'],'q-2')
+  self.assertEqual(calls,['Question 1','Question 2'])
+
  def test_original_factory_full_handler_snapshot_command_and_readback(self):
   self.admit();status,snap=self.wire('geo/snapshot',self.scope);self.assertEqual(status,200);self.assertEqual(snap['tenant_id'],'tenant-a')
   status,res=self.wire('geo/command',self.cmd);self.assertEqual(status,200);self.assertEqual(res['state'],'SUCCEEDED')

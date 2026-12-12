@@ -276,6 +276,7 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
   GEO_SEARCH_RUNTIME_SCOPE:'搜索方案、题库或地区尚未在执行器开通。',
   GEO_SEARCH_RUNTIME_PROFILE:'该项目的搜索方案尚未在执行器开通。',
   GEO_SEARCH_BUDGET_EXHAUSTED:'本轮所需的搜索次数超过已批准额度。',
+  GEO_SEARCH_RUN_OUTCOME_UNKNOWN:'上一轮有请求结果待核对，已收到的回答仍可查看。',
   GEO_SEARCH_QUESTION_BUDGET:'所选语言的题量超出本方案支持范围，或没有对应题目。',
  }[reason]||(reason?'当前不能启动 AI 诊断，请核对项目与搜索方案。':'启动时会锁定当前品牌和题库范围。');
  const planned=r.snapshot?.diagnosis_start?.requested_calls;
@@ -516,7 +517,9 @@ function hydrateSearchReceipts(window,document,getRuntime,refresh){
  const stateLabel={QUEUED:'等待执行',RUNNING:'正在搜索',COMPLETED:'搜索回执已齐',
   PARTIAL:'部分题目证据不足',STOPPED_AUTHORITY:'权限变化，已停止',UNKNOWN:'有请求结果待查'};
  const description=document.createElement('p');
- description.textContent=(stateLabel[run.state]||'运行状态待查')+' · '+run.run_id;
+ const progress=Number.isInteger(run.planned_questions)?' · 已收到 '+run.receipts+' / '+run.planned_questions+' 道题的回执':'';
+ const reconciliation=run.reconciliation_question_id?' · 待核对题号 '+run.reconciliation_question_id:'';
+ description.textContent=(stateLabel[run.state]||'运行状态待查')+progress+reconciliation+' · '+run.run_id;
  const reload=document.createElement('button');
  reload.type='button';
  reload.textContent='刷新运行状态';
