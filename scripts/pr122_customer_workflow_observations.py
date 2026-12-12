@@ -141,6 +141,10 @@ def collect(folder, *, wheel_directory='/root/pr122-runtime-wheels', artifact_zi
     account_module = account_module or account
     bootstrap_module = bootstrap_module or bootstrap
     channel_module = channel_module or channel
+    if fresh_probe:
+        if probe_receipt is not None:
+            raise Denied('FRESH_PROBE_CONFLICT')
+        operations.require_absent_probe()
     probe_receipt = Path(probe_receipt) if probe_receipt is not None else operations.PROBE_RECEIPT
     reports = [] if reports is None else reports
     observations = {'static_plan': None, 'inputs': None, 'artifact': None,
@@ -216,7 +220,7 @@ def collect(folder, *, wheel_directory='/root/pr122-runtime-wheels', artifact_zi
 
     # A fresh check is explicitly selected before signing, never on a failed read.
     if fresh_probe:
-        if probe_receipt is not None or probe_sha is not None or any(r['section']=='probe' for r in reports):
+        if probe_sha is not None or any(r['section']=='probe' for r in reports):
             raise Denied('FRESH_PROBE_CONFLICT')
         operations.require_absent_probe()
     producers = {'PROBE': lambda: ({'mode':'SIGNED_LIVE_READONLY'} if fresh_probe else {'receipt_sha256': probe_sha}), 'ACCOUNT': account_input,

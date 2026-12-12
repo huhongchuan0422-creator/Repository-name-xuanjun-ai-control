@@ -581,3 +581,23 @@ class LiveProbe(unittest.TestCase):
    self.lease.data['stage_records'][0]['metadata']['observation_sha256']='0'*64
    self.assertFalse(self.ops.verify('PROBE',cp))
 
+
+
+ def test_fresh_collect(self):
+  from tests.test_pr122_customer_workflow_observations import CollectorTests
+  from scripts import pr122_customer_workflow_request as request
+  fx=CollectorTests()
+  self.addCleanup(fx.doCleanups)
+  fx.setUp()
+  absent=fx.root/'missing'/'result.json'
+  with patch.object(o,'PROBE_RECEIPT',absent),patch.object(o.bootstrap,'CONTROL',fx.bootstrap.CONTROL):
+   data,reports=fx.collect(probe_receipt=None,fresh_probe=True)
+   self.assertEqual(data['inputs']['stages']['PROBE'],{'mode':'SIGNED_LIVE_READONLY'})
+   self.assertIsNone(data['adopt_receipts']['PROBE'])
+   if __import__('os').name=='posix':
+    self.assertFalse(reports)
+    self.assertEqual(request.make_request(fx.manifest,fx.raw,data)['missing_inputs'],[])
+   with self.assertRaises(Denied):fx.collect(probe_receipt=absent,fresh_probe=True)
+   with patch.object(o,'PROBE_RECEIPT',fx.probe),self.assertRaises(Denied):fx.collect(probe_receipt=None,fresh_probe=True)
+   with patch.object(o,'require_absent_probe',side_effect=PermissionError),self.assertRaises(PermissionError):
+    fx.collect(probe_receipt=None,fresh_probe=True)
