@@ -31,12 +31,18 @@ function dom(){
 async function page(f,{csrf=true,project='project-a',hook=false}={}){
  const doc=dom(),requests=[],toasts=[];const win={location:{search:'?project='+project},toast:value=>toasts.push(value),render(){}};
  const previous={};for(const key of ['window','document','fetch','sessionStorage','__XJ_GEO_CUSTOMER_SERVICE__'])previous[key]=globalThis[key];
- globalThis.window=win;globalThis.document=doc;globalThis.sessionStorage={getItem:()=>csrf?f.hello.csrf:''};
+ const storage=new Map(csrf?[['xj_csrf',f.hello.csrf]]:[]);
+ globalThis.window=win;globalThis.document=doc;
+ globalThis.sessionStorage={
+  getItem:key=>storage.get(key)??null,
+  setItem:(key,value)=>storage.set(key,String(value)),
+  removeItem:key=>storage.delete(key),
+ };
  globalThis.fetch=async(url,options)=>{requests.push({url,method:options.method,body:options.body?JSON.parse(options.body):null});const r=await f.send({url,options});return {ok:r.status>=200&&r.status<300,status:r.status,json:async()=>r.body}};
  try{
   const html=readFileSync(new URL('../geo-v4/live.html',import.meta.url),'utf8');assert.ok(html.includes('<script type="module" src="../src/geo-v4-runtime.js"></script>'));
   let hookCalls=0;
-  if(hook){const service=makeGeoHttpService();const original=service.snapshot;service.snapshot=async body=>{hookCalls++;return original(body)};globalThis.__XJ_GEO_CUSTOMER_SERVICE__=service}else delete globalThis.__XJ_GEO_CUSTOMER_SERVICE__;
+  if(hook){const service=makeGeoHttpService();const original=service.snapshot;service.snapshot=async (...args)=>{hookCalls++;return original(...args)};globalThis.__XJ_GEO_CUSTOMER_SERVICE__=service}else delete globalThis.__XJ_GEO_CUSTOMER_SERVICE__;
   win.hookCalls=()=>hookCalls;
   await import(new URL('../src/geo-v4-runtime.js?actual-page-entry='+ ++serial,import.meta.url));
   await doc.complete;
