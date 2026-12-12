@@ -78,6 +78,24 @@ def new_wrapper():
     return old.replace(marker, branch + marker, 1)
 def new_policy(): return expected_policy().rstrip(b'\n') + (', ' + str(EXEC) + ' inspect-account-once\n').encode()
 
+def workflow_wrapper_pair(live, restored, pending):
+    """Recognize the original pair and its existing website-publish variant."""
+    if live in (restored, pending):
+        return restored, pending
+
+    header = b'#!/bin/sh\nset -eu\n[ "$#" -eq 1 ] || exit 2\n'
+    command = (b'exec /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin '
+               b'LANG=C SUDO_UID="${SUDO_UID-}" /usr/bin/python3 -I -B '
+               b'/var/lib/xuanjun-project-publish/publish.py ')
+    dispatch = b'case "$1" in\n' + b''.join(
+        b'  publish-' + action + b') ' + command + action + b' ;;\n'
+        for action in (b'plan', b'apply', b'rollback')
+    ) + b'esac\n'
+    if not all(value.startswith(header) for value in (restored, pending)):
+        return None
+    published = tuple(header + dispatch + value[len(header):] for value in (restored, pending))
+    return published if live in published else None
+
 def bundle():
     secure(INPUT, True)
     need(stat.S_IMODE(INPUT.stat().st_mode) == 0o700, 'INPUT_MODE')
@@ -256,8 +274,10 @@ def restore_for_workflow(coordinator):
              and inputs['transaction']==CONTROL.name and inputs['plan_sha256']==sha(read(CONTROL/'plan.json',0o400))
              and inputs['old_wrapper_sha256']==sha(read(CONTROL/'old-wrapper',0o400))
              and inputs['old_policy_sha256']==sha(read(CONTROL/'old-sudoers',0o400)), 'POLICY_RESTORE_EXACT_BACKUPS')
-        need(read(EXEC,0o755) in (expected_wrapper(),new_wrapper())
+        wrappers=workflow_wrapper_pair(read(EXEC,0o755),expected_wrapper(),new_wrapper())
+        need(wrappers is not None
              and read(POLICY,0o440) in (expected_policy(),new_policy()), 'UNKNOWN_WRAPPER_POLICY')
+        restored_wrapper,pending_wrapper=wrappers
         if os.path.lexists(HELPER):need(read(HELPER,0o400)==helper,'UNKNOWN_HELPER')
         for path in (EXEC,POLICY):
             need(not os.path.lexists(path.parent/('.'+path.name+'.readonly-bootstrap-pending')),
@@ -272,7 +292,7 @@ def restore_for_workflow(coordinator):
             need(os.path.lexists(HELPER)==helper_present,'RESTORE_HELPER_CHANGED')
             if helper_present:need(read(HELPER,0o400)==helper,'RESTORE_HELPER_CHANGED')
             need(sha(read(CONTROL/'plan.json',0o400))==inputs['plan_sha256'],'RESTORE_PLAN_CHANGED')
-        complete=(read(POLICY,0o440)==expected_policy() and read(EXEC,0o755)==expected_wrapper())
+        complete=(read(POLICY,0o440)==expected_policy() and read(EXEC,0o755)==restored_wrapper)
         if os.path.lexists(CONTROL/'ROLLED_BACK.json'):
             need(complete and baseline()==p['baseline'],'COMPLETED_POLICY_DRIFT')
             return {'state':'ROLLED_BACK','already_complete':True,'evidence_retained':True}
@@ -285,10 +305,10 @@ def restore_for_workflow(coordinator):
             current=read(POLICY,0o440);need(current in (expected_policy(),new_policy()),'POLICY_CHANGED_BEFORE_RESTORE')
             if current!=expected_policy():replace(POLICY,expected_policy(),0o440)
             guard();recheck()
-            current=read(EXEC,0o755);need(current in (expected_wrapper(),new_wrapper()),'WRAPPER_CHANGED_BEFORE_RESTORE')
-            if current!=expected_wrapper():replace(EXEC,expected_wrapper(),0o755)
+            current=read(EXEC,0o755);need(current in (restored_wrapper,pending_wrapper),'WRAPPER_CHANGED_BEFORE_RESTORE')
+            if current!=restored_wrapper:replace(EXEC,restored_wrapper,0o755)
             need(baseline()==p['baseline'] and read(POLICY,0o440)==expected_policy()
-                 and read(EXEC,0o755)==expected_wrapper(),'RESTORE_VERIFY')
+                 and read(EXEC,0o755)==restored_wrapper,'RESTORE_VERIFY')
             guard();record('ROLLED_BACK')
             result={'state':'ROLLED_BACK','already_complete':False,'evidence_retained':True}
             coordinator.record_stage('POLICY_RESTORE','POLICY_RESTORE_VERIFIED',result)

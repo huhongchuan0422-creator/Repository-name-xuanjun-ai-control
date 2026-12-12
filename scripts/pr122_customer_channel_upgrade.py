@@ -132,11 +132,16 @@ def _fixed_policy_pair():
     live_exec,live_policy=read(EXEC),read(POLICY)
     if live_exec==expected_wrapper() and live_policy==expected_policy():return live_exec,live_policy
     from scripts.pr122_account_admission import domestic_bootstrap as bootstrap
-    need(live_exec==bootstrap.new_wrapper() and live_policy==bootstrap.new_policy(),'UNCHANGED_FIXED_POLICY')
+    wrappers=bootstrap.workflow_wrapper_pair(live_exec,expected_wrapper(),bootstrap.new_wrapper())
+    need(wrappers is not None and live_policy in (expected_policy(),bootstrap.new_policy()),
+         'UNCHANGED_FIXED_POLICY')
+    restored,pending=wrappers
+    if live_exec==restored and live_policy==expected_policy():return restored,live_policy
+    need(live_exec==pending,'UNCHANGED_FIXED_POLICY')
     old_wrapper=bootstrap.read(bootstrap.CONTROL/'old-wrapper',0o400)
     old_sudoers=bootstrap.read(bootstrap.CONTROL/'old-sudoers',0o400)
     need(old_wrapper==expected_wrapper() and old_sudoers==expected_policy(),'BACKUP_DRIFT')
-    return old_wrapper,old_sudoers
+    return restored,old_sudoers
 def plan(ignore_transaction=False,expected_zip_sha256=None):
     owner();need(ignore_transaction or not os.path.lexists(CONTROL),'TRANSACTION_EXISTS_DO_NOT_RETRY')
     need(json.loads(read(BASE/'grant-state.json'))=={'state':'GRANTED'},'ORIGINAL_GRANTED_REQUIRED')
@@ -274,7 +279,8 @@ def apply(get=fetch,checkpoint=lambda stage:None,workflow_lease=None):
         need(read_plan()==p and authorize(p)==approved,'UNDER_LOCK_DRIFT')
         # Full live recheck at execution: the POLICY_RESTORE stage must have
         # physically restored the fixed originals before any rebind write.
-        need(read(EXEC)==expected_wrapper() and read(POLICY)==expected_policy(),'POLICY_RESTORE_NOT_COMPLETE')
+        need(sha(read(EXEC))==p['old']['wrapper_sha256'] and read(POLICY)==expected_policy(),
+             'POLICY_RESTORE_NOT_COMPLETE')
         new,files,archive,code=bundle(pin);need(new==p['new'],'STAGING_DRIFT')
         if workflow_lease is not None:
             workflow_lease.assert_active();workflow_lease.authority()

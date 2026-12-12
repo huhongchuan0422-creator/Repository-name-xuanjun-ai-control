@@ -96,14 +96,16 @@ class OriginalOperations:
         if stage=='POLICY_RESTORE':
             raw=bootstrap.read(bootstrap.CONTROL/'ROLLED_BACK.json',0o400)
             need(raw==bootstrap.canonical({'state':'ROLLED_BACK'}),'POLICY_COMPLETION_RECEIPT')
+            live_wrapper=bootstrap.read(bootstrap.EXEC,0o755)
+            wrappers=bootstrap.workflow_wrapper_pair(live_wrapper,bootstrap.expected_wrapper(),bootstrap.new_wrapper())
             need(bootstrap.read(bootstrap.POLICY,0o440)==bootstrap.expected_policy()
-                 and bootstrap.read(bootstrap.EXEC,0o755)==bootstrap.expected_wrapper(),'POLICY_COMPLETED_BYTES_DRIFT')
+                 and wrappers is not None and live_wrapper==wrappers[0],'POLICY_COMPLETED_BYTES_DRIFT')
             value=self.input(stage)
             need(bootstrap.sha(bootstrap.read(bootstrap.CONTROL/'plan.json',0o400))==value['plan_sha256']
                  and bootstrap.sha(bootstrap.read(bootstrap.CONTROL/'old-wrapper',0o400))==value['old_wrapper_sha256']
                  and bootstrap.sha(bootstrap.read(bootstrap.CONTROL/'old-sudoers',0o400))==value['old_policy_sha256'],
                  'POLICY_BACKUP_DRIFT')
-            return self._cp(raw,{'wrapper':value['old_wrapper_sha256'],'policy':value['old_policy_sha256']})
+            return self._cp(raw,{'wrapper':bootstrap.sha(live_wrapper),'policy':value['old_policy_sha256']})
         if stage=='CHANNEL_REBIND':
             receipt=json.loads(channel.read(channel.CONTROL/'receipt.json'))
             need(receipt.get('state')=='BOUND' and receipt.get('phase')=='BOUND'
@@ -193,7 +195,8 @@ class OriginalOperations:
             p,helper=bootstrap.transaction();value=self.input(stage)
             safe=(bootstrap.sha(bootstrap.read(bootstrap.CONTROL/'plan.json',0o400))==value['plan_sha256']
                   and bootstrap.read(bootstrap.POLICY,0o440) in (bootstrap.expected_policy(),bootstrap.new_policy())
-                  and bootstrap.read(bootstrap.EXEC,0o755) in (bootstrap.expected_wrapper(),bootstrap.new_wrapper()))
+                  and bootstrap.workflow_wrapper_pair(bootstrap.read(bootstrap.EXEC,0o755),
+                                                       bootstrap.expected_wrapper(),bootstrap.new_wrapper()) is not None)
             evidence={'plan_sha256':bootstrap.sha(bootstrap.canonical(p)),'exact_restore_states':safe}
         lease.assert_fence()
         return {'status':'SAFE_TO_RETRY' if safe else 'UNKNOWN','action':action,

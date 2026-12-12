@@ -86,7 +86,7 @@ class FixedPolicyPairSynthetic(unittest.TestCase):
         with patch.object(u,'read',side_effect=lambda path:files[path]),\
              patch.object(b,'new_wrapper',return_value=b'NEWWRAP'),\
              patch.object(b,'new_policy',return_value=b'NEWPOL'),\
-             patch.object(b,'read',side_effect=lambda path,mode=None:backups[str(path).rsplit('/',1)[-1]]):
+             patch.object(b,'read',side_effect=lambda path,mode=None:backups[path.name]):
             return u._fixed_policy_pair()
     def test_restored_pair_returned_directly(self):
         self.assertEqual(self._pair(u.expected_wrapper(),u.expected_policy(),b'X',b'Y'),(u.expected_wrapper(),u.expected_policy()))
@@ -102,7 +102,28 @@ class FixedPolicyPairSynthetic(unittest.TestCase):
     def test_apply_keeps_full_live_restore_gate(self):
         import inspect
         src=inspect.getsource(u.apply)
-        self.assertIn("need(read(EXEC)==expected_wrapper() and read(POLICY)==expected_policy(),'POLICY_RESTORE_NOT_COMPLETE')",src)
+        self.assertIn("sha(read(EXEC))==p['old']['wrapper_sha256'] and read(POLICY)==expected_policy()",src)
+
+    def test_existing_website_commands_survive_planning(self):
+        from scripts.pr122_account_admission import domestic_bootstrap as b
+        header, final = u.expected_wrapper().rsplit(b'\nexec ', 1)
+        publish = (
+            b'case "$1" in\n' +
+            b''.join(
+                (f'  publish-{action}) exec /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin '
+                 f'LANG=C SUDO_UID="${{SUDO_UID-}}" /usr/bin/python3 -I -B '
+                 f'/var/lib/xuanjun-project-publish/publish.py {action} ;;\n').encode()
+                for action in ('plan', 'apply', 'rollback')
+            ) + b'esac\n'
+        )
+        restored = header + b'\n' + publish + b'exec ' + final
+        pending = b.new_wrapper().replace(header + b'\n', header + b'\n' + publish, 1)
+        self.assertEqual(b.workflow_wrapper_pair(pending, u.expected_wrapper(), b.new_wrapper()),
+                         (restored, pending))
+        self.assertEqual(b.workflow_wrapper_pair(restored, u.expected_wrapper(), b.new_wrapper()),
+                         (restored, pending))
+        tampered = pending.replace(b'publish.py apply', b'publish.py rollback', 1)
+        self.assertIsNone(b.workflow_wrapper_pair(tampered, u.expected_wrapper(), b.new_wrapper()))
 
 class UpgradeTests(unittest.TestCase):
     def setUp(self):
