@@ -77,7 +77,14 @@ async function check(browser, width) {
   const login=page.locator('#login');
   await login.locator('[name="email"]').fill('owner@example.com');
   await login.locator('[name="password"]').fill('correct-password-123');
+  const loginResponse=page.waitForResponse(r=>r.url().endsWith('/customer/center/api/login'));
   await login.getByRole('button',{name:'登录',exact:true}).click();
+  const initial=await loginResponse;
+  if(!initial.ok()){
+   const report=await initial.json();
+   throw Error('Isolated Center login rejected: '+initial.status()+' '+(report.error||'unknown'));
+  }
+  assert.ok((await context.cookies(origin)).some(cookie=>cookie.httpOnly),'Center login must set an HttpOnly cookie');
   await page.locator('#projects button').first().waitFor();
   assert.ok(await page.evaluate(()=>sessionStorage.getItem('xj_csrf')));
   await page.goto(origin+'/geo-v4/live.html?project=project-a');

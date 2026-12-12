@@ -35,7 +35,8 @@ try:
    headers['Cookie']=http.COOKIE+'='+fixture.users['owner']['token']
   request=(method+' '+url+' HTTP/1.1'+chr(13)+chr(10)+(chr(13)+chr(10)).join(k+': '+v for k,v in headers.items())+chr(13)+chr(10)+chr(13)+chr(10)).encode()+body
   wire=Wire(request)
-  http.App(fixture.factory,ops.Providers({}),'https://wenwenwenyiyiyi.work','.').handler()(wire,('synthetic',0),object())
+  http.App(fixture.factory,ops.Providers({}),'https://wenwenwenyiyiyi.work','.',
+           source_identity=lambda *_:'isolated-geo-browser').handler()(wire,('synthetic',0),object())
   head,raw=wire.output.getvalue().split(bytes([13,10,13,10]),1)
   response={'status':int(head.split(b' ')[1]),'body':json.loads(raw)}
   if command.get('browser_session'):
