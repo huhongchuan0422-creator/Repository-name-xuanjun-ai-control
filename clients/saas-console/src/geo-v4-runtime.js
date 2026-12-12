@@ -140,7 +140,7 @@ function maskUnboundDemo(doc,v){
  if(!v.results)maskRegions(doc,['.reportbanner','.comparison','.rowline'],'真实效果数据未接入或数据不足');
  if(!v.results||!v.next_round)maskRegions(doc,['.callnext'],v.results?'下一轮资格与任务创建状态未接入':'真实效果数据未接入或数据不足');
  for(const el of doc.querySelectorAll('select')){
-  if(!v.scope&&!el.closest?.('#geo-manual-evidence'))el.disabled=true;
+  if(!v.scope&&!el.closest?.('#geo-manual-evidence,#geo-sampling-settings'))el.disabled=true;
  }
 }
 function bindDiagnosis(doc,d){
@@ -216,6 +216,174 @@ export function applyGeoRuntimeView(document,runtime){
 }
 
 function canAction(runtime,type){if(runtime?.mode!=='CONNECTED'||typeof runtime.service?.command!=='function')return false;const v=buildGeoView(runtime);if(v.actions[type]!==true)return false;return ['OWNER','EDITOR'].includes(runtime.state?.role)}
+function hydrateBrandStart(window,document,getRuntime,refresh){
+ const existing=document.querySelector('#geo-brand-start');
+ const r=getRuntime();
+ const active=document.querySelector('#nav button.active')?.textContent?.trim()||'';
+ const anchor=/总览/.test(active)?document.querySelector('.pagetop'):null;
+ if(!anchor||!canAction(r,'SAVE_BRAND')){
+  existing?.remove();
+  return;
+ }
+ const brand=r.snapshot?.brand;
+ const key=JSON.stringify([r.me?.user_id,r.project.tenant,r.project.id,r.project.customer,brand?.revision]);
+ if(existing?.dataset.scope===key)return;
+ existing?.remove();
+ const card=document.createElement('section');
+ card.id='geo-brand-start';
+ card.className='card section';
+ card.dataset.scope=key;
+ const heading=document.createElement('h2');
+ heading.textContent='从你的品牌和官网开始';
+ const form=document.createElement('form');
+ const valuesFor=[
+  ['name','品牌名称','text',150,brand?.name||''],
+  ['website','品牌官网','url',2000,brand?.website||''],
+ ];
+ for(const [name,label,type,maxLength,value] of valuesFor){
+  const field=document.createElement('label');
+  const input=document.createElement('input');
+  input.name=name;
+  input.type=type;
+  input.maxLength=maxLength;
+  input.required=true;
+  input.value=value;
+  field.append(label+' ',input);
+  form.append(field,document.createElement('br'));
+ }
+ const save=document.createElement('button');
+ save.type='submit';
+ save.textContent='保存品牌资料';
+ const start=document.createElement('button');
+ start.type='button';
+ start.textContent='开始 AI 诊断';
+ start.disabled=true;
+ const note=document.createElement('p');
+ note.textContent='自动搜索尚未接通。你可以先保存品牌资料并确认采样范围。';
+ const status=document.createElement('p');
+ status.setAttribute('role','status');
+ form.append(save,start,note,status);
+ card.append(heading,form);
+ anchor.insertAdjacentElement('afterend',card);
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const current=getRuntime();
+  if(save.disabled||!canAction(current,'SAVE_BRAND')||current.me?.user_id!==r.me?.user_id
+   ||current.project.id!==r.project.id||current.project.tenant!==r.project.tenant
+   ||current.project.customer!==r.project.customer)return;
+  save.disabled=true;
+  const values=new window.FormData(form);
+  status.textContent='正在保存品牌资料。';
+  try{
+   const reply=await current.service.command({
+    type:'SAVE_BRAND',project_id:r.project.id,tenant_id:r.project.tenant,
+    form:{name:values.get('name').trim(),website:values.get('website').trim()},
+   },{actorId:r.me?.user_id});
+   const next=await refresh();
+   if(next?.me?.user_id===r.me?.user_id&&next.project?.id===r.project.id
+    &&next.project.tenant===r.project.tenant&&next.project.customer===r.project.customer){
+    const persisted=next.snapshot?.brand?.revision===reply.revision;
+    setText(document.querySelector('#geo-brand-start [role="status"]'),persisted
+     ?'品牌资料已保存。':'收到保存回执，请刷新核对品牌资料。');
+   }
+  }catch(error){
+   status.textContent=error?.uncertain?'保存结果待查，请刷新项目状态。'
+    :'品牌资料未保存，请核对官网地址和项目权限。';
+  }finally{save.disabled=false}
+ });
+}
+
+function hydrateSampling(window,document,getRuntime,refresh){
+ const r=getRuntime();
+ const current=r?.snapshot?.sampling;
+ const active=document.querySelector('#nav button.active')?.textContent?.trim()||'';
+ const anchor=document.querySelector('#issuelist')||(/总览/.test(active)?document.querySelector('.pagetop'):null);
+ const existing=document.querySelector('#geo-sampling-settings');
+ if(!anchor||!current||!canAction(r,'SAVE_SAMPLING')){
+  existing?.remove();
+  return;
+ }
+ const key=JSON.stringify([r.me?.user_id,r.project.tenant,r.project.id,current.revision,current.profiles,current.suggested_settings]);
+ if(existing?.dataset.scope===key)return;
+ const wasOpen=existing?.open;
+ existing?.remove();
+ const panel=document.createElement('details');
+ panel.id='geo-sampling-settings';
+ panel.dataset.scope=key;
+ panel.open=Boolean(wasOpen);
+ const summary=document.createElement('summary');
+ summary.textContent='AI 采样设置';
+ const note=document.createElement('p');
+ note.textContent=current.execution_status==='PROFILE_RETIRED'
+  ?'原搜索方案已撤回。请重新选择；当前不能启动自动诊断。'
+  :'自动搜索尚未接通。可以先保存范围，并继续录入人工观察。';
+ const form=document.createElement('form');
+ const settings=current.settings||current.suggested_settings;
+ const profile=document.createElement('select');
+ profile.name='profile_id';
+ profile.add(new window.Option('暂不选择搜索方案',''));
+ for(const item of current.profiles||[])profile.add(new window.Option(item.label,item.id));
+ profile.value=(current.profiles||[]).some(item=>item.id===settings?.profile_id)?settings.profile_id:'';
+ function row(label,control){
+  const field=document.createElement('label');
+  field.append(label+' ',control);
+  form.append(field,document.createElement('br'));
+ }
+ row('平台搜索方案',profile);
+ for(const [name,label,length,placeholder] of [
+  ['language','语言',35,'例如 zh-CN'],['market','市场',100,'例如中国大陆'],
+  ['question_set','题库版本',128,'填写已登记的题库版本'],
+ ]){
+  const input=document.createElement('input');
+  input.name=name;
+  input.required=true;
+  input.maxLength=length;
+  input.placeholder=placeholder;
+  input.value=settings?.[name]||'';
+  row(label,input);
+ }
+ const submit=document.createElement('button');
+ submit.type='submit';
+ submit.textContent='保存采样设置';
+ const status=document.createElement('p');
+ status.setAttribute('role','status');
+ form.append(submit,status);
+ panel.append(summary,note,form);
+ (document.querySelector('#geo-brand-start')||anchor).insertAdjacentElement('afterend',panel);
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const latest=getRuntime();
+  if(submit.disabled||!canAction(latest,'SAVE_SAMPLING')||latest.me?.user_id!==r.me?.user_id
+   ||latest.project.id!==r.project.id||latest.project.tenant!==r.project.tenant
+   ||latest.project.customer!==r.project.customer)return;
+  const values=new window.FormData(form);
+  submit.disabled=true;
+  status.textContent='正在保存采样设置。';
+  try{
+   await latest.service.command({
+    type:'SAVE_SAMPLING',project_id:r.project.id,tenant_id:r.project.tenant,
+    form:{expected_revision:current.revision,profile_id:values.get('profile_id')||null,
+     language:values.get('language').trim(),market:values.get('market').trim(),
+     question_set:values.get('question_set').trim()},
+   },{actorId:r.me?.user_id});
+   const refreshed=await refresh();
+   if(refreshed?.me?.user_id===r.me?.user_id&&refreshed.project?.id===r.project.id
+    &&refreshed.project.tenant===r.project.tenant&&refreshed.project.customer===r.project.customer){
+    const saved=document.querySelector('#geo-sampling-settings [role="status"]');
+    if(saved)saveSamplingNotice(saved,refreshed.snapshot?.sampling?.revision,current.revision);
+   }
+  }catch(error){
+   status.textContent=error?.uncertain?'保存结果待查，请刷新项目状态。'
+    :error?.status===409?'项目配置已变化，请重新打开后再保存。'
+    :'设置未保存，请核对题库、市场和项目权限。';
+  }finally{submit.disabled=false}
+ });
+}
+
+function saveSamplingNotice(element,actual,previous){
+ setText(element,Number.isInteger(actual)&&actual>previous?'采样设置已保存。':'收到保存回执，请刷新核对项目设置。');
+}
+
 function hydrateManualEvidence(window,document,getRuntime,refresh){
  const list=document.querySelector('#issuelist');
  if(!list)return;
@@ -380,7 +548,7 @@ export function installGeoActionGuards(window,document,getRuntime,refresh){
  for(const [name,type] of Object.entries(ACTIONS))window[name]=run(type);
  window.issueDetail=i=>{const r=getRuntime(),x=buildGeoView(r).diagnosis?.items?.[i];if(!x||typeof window.drawer!=='function')return blocked();window.drawer('<div class="eyebrow">诊断详情</div><h1>'+safe(x.title||'诊断项')+'</h1><div class="evidencebox"><h3>为什么值得处理</h3><p>'+safe(x.cause||'诊断依据未接入')+'</p><p>'+safe(x.evidence||'证据数据未接入')+'</p></div><h3>用户会怎样问</h3><div class="quotebox">'+safe(x.question||'问题样本未接入')+'</div><h3>对应页面</h3><div class="evidencebox">'+safe(x.page||'页面未接入')+'</div>');};
  window.sampleScope=()=>{const x=buildGeoView(getRuntime()).scope;if(!x||typeof window.drawer!=='function')return blocked();window.drawer('<div class="eyebrow">数据范围与口径</div><h1>同范围，才比较。</h1><div class="evidencebox">'+safe(x.summary||'范围说明未接入')+'</div>')};
- const hydrateButtons=()=>{for(const b of document.querySelectorAll('button')){const t=b.textContent?.trim()||'';const type=t.includes('接受计划')?'ADVANCE_OPTIMIZATION':t==='刷新诊断'?'REFRESH_DIAGNOSIS':null;if(type)b.onclick=canAction(getRuntime(),type)?run(type):blocked};hydrateManualEvidence(window,document,getRuntime,refresh)};
+ const hydrateButtons=()=>{for(const b of document.querySelectorAll('button')){const t=b.textContent?.trim()||'';const type=t.includes('接受计划')?'ADVANCE_OPTIMIZATION':t==='刷新诊断'?'REFRESH_DIAGNOSIS':null;if(type)b.onclick=canAction(getRuntime(),type)?run(type):blocked};hydrateBrandStart(window,document,getRuntime,refresh);hydrateManualEvidence(window,document,getRuntime,refresh);hydrateSampling(window,document,getRuntime,refresh)};
  hydrateButtons();return{blocked,run,hydrateButtons,cancelLate:()=>{epoch++}};
 }
 

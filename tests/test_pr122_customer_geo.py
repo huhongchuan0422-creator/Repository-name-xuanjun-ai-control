@@ -62,7 +62,7 @@ class GeoTests(unittest.TestCase):
   self.admit()
   with self.assertRaises(Conflict):self.admit()
   snap=self.c.geo.snapshot(self.owner,self.scope)
-  self.assertEqual({k for k,v in snap['actions'].items() if v},{'SAVE_BRAND','IMPORT_OBSERVATION'})
+  self.assertEqual({k for k,v in snap['actions'].items() if v},{'SAVE_BRAND','IMPORT_OBSERVATION','SAVE_SAMPLING'})
   self.assertEqual(snap['usage']['source'],'synthetic-order-1');self.assertEqual(snap['usage']['used'],0)
  def test_local_command_persisted_and_idempotent_readback(self):
   self.admit();a=self.c.geo.command(self.owner,self.cmd);b=self.c.geo.command(self.owner,self.cmd)
@@ -108,9 +108,36 @@ class GeoTests(unittest.TestCase):
  def test_external_actions_do_not_create_fake_work(self):
   self.admit()
   for action in geo.ACTIONS:
-   if action not in ('SAVE_BRAND','IMPORT_OBSERVATION'):
+   if action not in ('SAVE_BRAND','IMPORT_OBSERVATION','SAVE_SAMPLING'):
     with self.assertRaises(Unavailable):self.c.geo.command(self.owner,{**self.cmd,'type':action})
   self.assertEqual(self.c.db.execute('SELECT count(*) FROM geo_commands').fetchone()[0],0)
+ def test_sampling_preferences_require_admitted_profile_and_current_revision(self):
+  profiles=[{'id':'synthetic-search','label':'Synthetic search preset'}]
+  preset={'profile_id':'synthetic-search','language':'zh-CN','market':'not fixed','question_set':'synthetic-v1'}
+  with self.assertRaises(Denied):
+   self.admit(sampling_default=preset)
+  self.admit(sampling_profiles=profiles,sampling_default=preset)
+  first=self.c.geo.snapshot(self.owner,self.scope)['sampling']
+  self.assertIsNone(first['settings'])
+  self.assertEqual(first['suggested_settings'],preset)
+  form={'expected_revision':0,**preset}
+  command={**self.cmd,'type':'SAVE_SAMPLING','form':form}
+  with self.assertRaises(Denied):
+   self.c.geo.command(self.owner,{**command,'form':{**form,'profile_id':'not-admitted'}})
+  original=self.c.geo.command(self.owner,command)
+  self.assertEqual(original['revision'],1)
+  self.assertEqual(self.c.geo.command(self.owner,command),original)
+  with self.assertRaisesRegex(Conflict,'GEO_SAMPLING_REVISION_CONFLICT'):
+   self.c.geo.command(self.owner,{**command,'idempotency_key':'synthetic-command-2'})
+  snapshot=self.c.geo.snapshot(self.owner,self.scope)
+  self.assertEqual(snapshot['sampling']['settings']['profile_id'],'synthetic-search')
+  self.assertEqual(snapshot['sampling']['execution_status'],'NOT_CONNECTED')
+  self.assertFalse(snapshot['actions']['REFRESH_DIAGNOSIS'])
+  self.admit(revision=2)
+  dropped=self.c.geo.snapshot(self.owner,self.scope)['sampling']
+  self.assertEqual(dropped['profiles'],[])
+  self.assertEqual(dropped['execution_status'],'PROFILE_RETIRED')
+
  def test_manual_observation_persists_and_requires_authorized_project(self):
   self.admit()
   evidence={'question_id':'synthetic-question-1','question':'What is the example service?',

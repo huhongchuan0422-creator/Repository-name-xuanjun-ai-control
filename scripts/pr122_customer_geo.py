@@ -10,10 +10,12 @@ from urllib.parse import urlsplit
 from scripts.pr122_customer_core import Denied, Conflict, Unavailable, canonical, identifier, safe_text
 
 ACTIONS = ('SAVE_BRAND', 'REFRESH_DIAGNOSIS', 'ADVANCE_OPTIMIZATION',
-           'ADD_VERSION_COMMENT', 'APPROVE_VERSION', 'CREATE_NEXT_ROUND', 'IMPORT_OBSERVATION')
+           'ADD_VERSION_COMMENT', 'APPROVE_VERSION', 'CREATE_NEXT_ROUND', 'IMPORT_OBSERVATION',
+           'SAVE_SAMPLING')
 DDL = '''
 CREATE TABLE IF NOT EXISTS geo_authority(project TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS geo_brand(project TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS geo_sampling(project TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS geo_observations(
     project TEXT NOT NULL, observation_id TEXT NOT NULL, source_ref TEXT NOT NULL,
     question_id TEXT NOT NULL, payload BLOB NOT NULL, actor TEXT NOT NULL,
@@ -21,6 +23,22 @@ CREATE TABLE IF NOT EXISTS geo_observations(
 );
 CREATE TABLE IF NOT EXISTS geo_commands(project TEXT NOT NULL, actor TEXT NOT NULL, request_id TEXT NOT NULL, digest TEXT NOT NULL, state TEXT NOT NULL, result BLOB, PRIMARY KEY(project,actor,request_id));
 '''
+
+def sampling_settings(data, profiles):
+    fields = {'profile_id','language','market','question_set'}
+    if type(data) is not dict or set(data) != fields:
+        raise ValueError('GEO_SAMPLING_FIELDS')
+    profile = data['profile_id']
+    if profile is not None and identifier(profile) not in {p['id'] for p in profiles}:
+        raise Denied('GEO_SAMPLING_PROFILE_NOT_ADMITTED')
+    language = data['language']
+    if type(language) is not str or not re.fullmatch(r'[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,3}',language):
+        raise ValueError('GEO_SAMPLING_LANGUAGE')
+    safe_text(data['market'],100)
+    if not data['market'].strip():
+        raise ValueError('GEO_SAMPLING_MARKET')
+    identifier(data['question_set'])
+    return data
 
 def install(center):
     center.db.executescript(DDL)
@@ -38,9 +56,23 @@ def import_authority(center, document, key):
     if type(document['signature']) is not str or not hmac.compare_digest(hmac.new(key, canonical(data), hashlib.sha256).hexdigest(), document['signature']):
         raise Denied('GEO_AUTHORITY_SIGNATURE')
     fields = {'project_id', 'tenant_id', 'customer_id', 'revision', 'enabled', 'plan', 'valid_until', 'quota', 'remaining', 'source_ref'}
-    if type(data) is not dict or set(data) not in (fields, fields|{'version_document_id'}):
+    if type(data) is not dict or not fields <= set(data) <= fields|{'version_document_id','sampling_profiles','sampling_default'}:
         raise ValueError('GEO_AUTHORITY_FIELDS')
     if 'version_document_id' in data:identifier(data['version_document_id'])
+    profiles = data.get('sampling_profiles', [])
+    if type(profiles) is not list or len(profiles) > 20:
+        raise ValueError('GEO_SAMPLING_PROFILES')
+    profile_ids = set()
+    for profile in profiles:
+        if type(profile) is not dict or set(profile) != {'id','label'}:
+            raise ValueError('GEO_SAMPLING_PROFILE')
+        profile_id = identifier(profile['id'])
+        safe_text(profile['label'], 120)
+        if not profile['label'].strip() or profile_id in profile_ids:
+            raise ValueError('GEO_SAMPLING_PROFILE')
+        profile_ids.add(profile_id)
+    if 'sampling_default' in data:
+        sampling_settings(data['sampling_default'],profiles)
     for k in ('project_id', 'tenant_id', 'customer_id', 'source_ref'):
         identifier(data[k])
     if type(data['revision']) is not int or data['revision'] < 1 or type(data['enabled']) is not bool:
@@ -79,7 +111,38 @@ class Geo:
         data = json.loads(self.c.decrypt(row[0], 'geo-authority:'+p['id']))
         if (data['tenant_id'],data['customer_id']) != (p['tenant'],p['customer']):
             raise Denied('GEO_AUTHORITY_SUBJECT')
-        return {**{k:data[k] for k in missing}, 'enabled':data['enabled'] and data['valid_until'] > self.c.now()}
+        enabled = data['enabled'] and data['valid_until'] > self.c.now()
+        return {**{k:data[k] for k in missing}, 'enabled':enabled,
+                'sampling_profiles':data.get('sampling_profiles', []) if enabled else [],
+                'sampling_default':data.get('sampling_default') if enabled else None}
+
+    def sampling(self, project, profiles):
+        row = self.c.db.execute('SELECT revision,payload FROM geo_sampling WHERE project=?',
+                                (project['id'],)).fetchone()
+        if not row:
+            return {'revision':0, 'settings':None, 'profiles':profiles,
+                    'execution_status':'NOT_CONNECTED'}
+        settings = json.loads(self.c.decrypt(row['payload'], 'geo-sampling:'+project['id']))
+        active = {p['id'] for p in profiles}
+        return {'revision':row['revision'], 'settings':settings, 'profiles':profiles,
+                'execution_status':'PROFILE_RETIRED' if settings['profile_id'] not in active|{None}
+                else 'NOT_CONNECTED'}
+
+    def save_sampling(self, project, form, profiles):
+        fields = {'expected_revision','profile_id','language','market','question_set'}
+        if type(form) is not dict or set(form) != fields:
+            raise ValueError('GEO_SAMPLING_FIELDS')
+        if type(form['expected_revision']) is not int or form['expected_revision'] < 0:
+            raise ValueError('GEO_SAMPLING_REVISION')
+        settings = sampling_settings({k:form[k] for k in fields-{'expected_revision'}},profiles)
+        current = self.sampling(project,profiles)['revision']
+        if form['expected_revision'] != current:
+            raise Conflict('GEO_SAMPLING_REVISION_CONFLICT')
+        revision = current+1
+        payload = self.c.encrypt(canonical(settings), 'geo-sampling:'+project['id'])
+        self.c.db.execute('INSERT OR REPLACE INTO geo_sampling VALUES(?,?,?)',
+                          (project['id'],revision,payload))
+        return revision
 
     def snapshot(self, uid, body):
         if type(body) is not dict or set(body) != {'project_id','tenant_id','customer_id'}:
@@ -90,9 +153,12 @@ class Geo:
             actions = {k:False for k in ACTIONS}
             actions['SAVE_BRAND'] = ent['enabled'] and role in ('OWNER','EDITOR')
             actions['IMPORT_OBSERVATION'] = actions['SAVE_BRAND']
+            actions['SAVE_SAMPLING'] = actions['SAVE_BRAND']
             result = {'tenant_id':p['tenant'], 'project_id':p['id'], 'customer_id':p['customer'], 'connection':'CONNECTED', 'entitlement':ent, 'actions':actions,
                       'approval_required':False, 'approval_state':'UNKNOWN'}
             if ent['enabled']:
+                result['sampling'] = self.sampling(p, ent['sampling_profiles'])
+                result['sampling']['suggested_settings'] = ent['sampling_default']
                 result['usage'] = {'status':'READY', 'plan':ent['plan'], 'quota':ent['quota'], 'remaining':ent['remaining'], 'used':ent['quota']-ent['remaining'], 'valid_until':ent['valid_until'], 'source':ent['source_ref']}
             row = self.c.db.execute('SELECT revision,payload FROM geo_brand WHERE project=?', (p['id'],)).fetchone()
             if row and ent['enabled']:
@@ -212,7 +278,8 @@ class Geo:
             raise ValueError('GEO_COMMAND_TYPE')
         with self.c.tx():
             p, role = self.subject(uid, body, True)
-            if not self.entitlement(p)['enabled']:
+            entitlement = self.entitlement(p)
+            if not entitlement['enabled']:
                 raise Denied('GEO_ENTITLEMENT_REQUIRED')
             digest = hashlib.sha256(canonical(body)).hexdigest()
             old = self.c.db.execute('SELECT * FROM geo_commands WHERE project=? AND actor=? AND request_id=?', (p['id'],uid,body['idempotency_key'])).fetchone()
@@ -229,6 +296,10 @@ class Geo:
                 observation_id = self.import_observation(uid,p,form)
                 fields = {'observation_id':observation_id, 'method':'MANUAL'}
                 event = 'GEO_OBSERVATION_IMPORTED'
+            elif body['type']=='SAVE_SAMPLING':
+                revision = self.save_sampling(p,form,entitlement['sampling_profiles'])
+                fields = {'revision':revision}
+                event = 'GEO_SAMPLING_SAVED'
             elif body['type']=='SAVE_BRAND':
                 if type(form) is not dict or set(form) != {'name','website'}:
                     raise ValueError('GEO_BRAND_FIELDS')
