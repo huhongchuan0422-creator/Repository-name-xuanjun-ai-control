@@ -46,7 +46,7 @@ async function page(f,{csrf=true,project='project-a',hook=false}={}){
 test('live entry auto-reads canonical version, safely saves same project and reads actual result',{timeout:15000},async()=>{
  const f=await fixture();let p;
  try{
-  p=await page(f);assert.equal(p.doc.map.get('.livebadge').textContent,'真实服务');assert.match(p.doc.review.querySelector('.mini').textContent,/第 1 版.*已批准/);
+  p=await page(f);assert.equal(p.doc.map.get('.livebadge').textContent,'真实服务');assert.match(p.doc.review.querySelector('.mini').textContent,/内容版本 1.*内容已确认.*发布状态尚未核实/);
   assert.deepEqual(p.requests.map(r=>r.url),['/customer/center/api/me','/customer/center/api/geo/snapshot']);
   const scope=p.requests[1].body;assert.deepEqual(scope,f.hello.scope);
   const before=p.requests.length;await p.win.approvalConfirm();assert.equal(p.requests.length,before); // unavailable publication never sent
@@ -66,5 +66,5 @@ test('entitlement revoked after load refreshes denied state and blocks subsequen
 });
 
 test('existing explicit service hook is respected instead of replaced',{timeout:15000},async()=>{
- const f=await fixture();let p;try{p=await page(f,{hook:true});assert.equal(p.win.hookCalls(),1);assert.equal(p.doc.map.get('.livebadge').textContent,'真实服务');assert.match(p.doc.review.querySelector('.mini').textContent,/第 1 版/)}finally{p?.restore();await f.close()}
+ const f=await fixture();let p;try{p=await page(f,{hook:true});assert.equal(p.win.hookCalls(),1);assert.equal(p.doc.map.get('.livebadge').textContent,'真实服务');assert.match(p.doc.review.querySelector('.mini').textContent,/内容版本 1/)}finally{p?.restore();await f.close()}
 });
