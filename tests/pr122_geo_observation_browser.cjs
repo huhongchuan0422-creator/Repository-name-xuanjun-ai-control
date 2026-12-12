@@ -38,8 +38,13 @@ async function check(browser, width) {
    if(url.origin!==origin)return route.abort();
    if(url.pathname.startsWith('/customer/center/api/')){
     const task=requests.then(async () => {
+     const headers={};
+     for(const name of ['content-type','x-csrf-token']){
+      const value=req.headers()[name];
+      if(value)headers[name]=value;
+     }
      child.stdin.write(JSON.stringify({url:url.pathname,options:{
-      method:req.method(), headers:req.headers(), body:req.postData(), credentials:'same-origin',
+      method:req.method(), headers, body:req.postData(), credentials:'same-origin',
      }})+'\n');
      const value=await read();
      await route.fulfill({status:value.status,json:value.body});
@@ -58,6 +63,7 @@ async function check(browser, width) {
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin+'/geo-v4/live.html?project=project-a');
   await page.locator('#geo-runtime-guard').waitFor({state:'detached'});
+  assert.equal(await page.locator('.livebadge').textContent(),'真实服务');
   if(width<600)await page.getByRole('button',{name:'打开导航'}).click();
   await page.locator('#nav button[onclick="go(\'diagnosis\')"]').click();
   const panel=page.locator('#geo-manual-evidence');
@@ -71,6 +77,8 @@ async function check(browser, width) {
   };
   for(const [name,value] of Object.entries(fields))await panel.locator('[name="'+name+'"]').fill(value);
   assert.equal(await panel.locator('[name="online"]').inputValue(),'UNKNOWN');
+  await panel.locator('[name="online"]').selectOption('OFFLINE');
+  await panel.locator('[name="online"]').selectOption('UNKNOWN');
   await panel.getByRole('button',{name:'保存人工观察'}).click();
   await panel.getByText('人工观察已保存，可以按观察编号核对。',{exact:true}).waitFor();
   const id=await panel.locator('#geo-observation-id').inputValue();

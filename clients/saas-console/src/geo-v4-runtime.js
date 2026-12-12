@@ -139,7 +139,9 @@ function maskUnboundDemo(doc,v){
  if(!v.versions)maskRegions(doc,['.review','.comment'],'真实版本与确认状态未接入');
  if(!v.results)maskRegions(doc,['.reportbanner','.comparison','.rowline'],'真实效果数据未接入或数据不足');
  if(!v.results||!v.next_round)maskRegions(doc,['.callnext'],v.results?'下一轮资格与任务创建状态未接入':'真实效果数据未接入或数据不足');
- for(const el of doc.querySelectorAll('select'))if(!v.scope)el.disabled=true;
+ for(const el of doc.querySelectorAll('select')){
+  if(!v.scope&&!el.closest?.('#geo-manual-evidence'))el.disabled=true;
+ }
 }
 function bindDiagnosis(doc,d){
  const list=doc.querySelector('#issuelist');if(!list)return;
