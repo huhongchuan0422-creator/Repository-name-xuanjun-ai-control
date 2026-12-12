@@ -1,0 +1,153 @@
+"""Protected GEO web-search execution. User settings never supply an endpoint or key."""
+import hashlib
+import json
+from scripts.pr122_customer_core import Denied, Unavailable, canonical, identifier, private_path
+from scripts.pr122_customer_providers import post_json
+
+RESPONSES_ENDPOINT = 'https://api.openai.com/v1/responses'
+
+
+class SearchCatalog:
+    def __init__(self, config, *, transport=post_json):
+        if type(config) is not dict or set(config) != {'profiles','question_sets','markets','api_key'}:
+            raise Denied('GEO_SEARCH_RUNTIME_CONFIG')
+        if not isinstance(config['api_key'],str) or not config['api_key'].strip():
+            raise Denied('GEO_SEARCH_RUNTIME_KEY')
+        for field in ('profiles','question_sets','markets'):
+            if type(config[field]) is not dict:
+                raise Denied('GEO_SEARCH_RUNTIME_CONFIG')
+        self.config = config
+        self.transport = transport
+
+    def profile(self, profile_id):
+        p = self.config['profiles'].get(profile_id)
+        if type(p) is not dict or set(p) != {'model','budget_ref','max_questions','max_output_tokens','max_calls'}:
+            raise Unavailable('GEO_SEARCH_RUNTIME_PROFILE')
+        identifier(p['budget_ref'])
+        if (not isinstance(p['model'],str) or not p['model'].strip()
+                or type(p['max_questions']) is not int or not 1<=p['max_questions']<=50
+                or type(p['max_calls']) is not int or p['max_calls']<p['max_questions']
+                or type(p['max_output_tokens']) is not int or not 16<=p['max_output_tokens']<=4096):
+            raise Denied('GEO_SEARCH_RUNTIME_PROFILE')
+        return p
+
+    def freeze(self, *, project_id, tenant_id, profile_id, question_set, question_set_sha256,
+               language, market):
+        profile = self.profile(profile_id)
+        path = self.config['question_sets'].get(question_set)
+        if not isinstance(path,str) or market not in self.config['markets']:
+            raise Unavailable('GEO_SEARCH_RUNTIME_SCOPE')
+        location = self.config['markets'][market]
+        if location is not None and (type(location) is not dict
+                or set(location)-{'country','region','city','timezone'}
+                or not all(isinstance(value,str) and value for value in location.values())):
+            raise Denied('GEO_SEARCH_RUNTIME_LOCATION')
+        with private_path(path).open('rb') as source:
+            raw = source.read(1_000_001)
+        if len(raw)>1_000_000 or hashlib.sha256(raw).hexdigest()!=question_set_sha256:
+            raise Denied('GEO_QUESTION_SET_CONTENT_MISMATCH')
+        bank = json.loads(raw)
+        if bank.get('schema_version')!=1 or bank.get('question_set_id')!=question_set:
+            raise Denied('GEO_SEARCH_QUESTION_SET')
+        questions = []
+        ids = set()
+        for row in bank['questions']:
+            qid = identifier(row['id'])
+            if qid in ids:
+                raise Denied('GEO_SEARCH_QUESTION_DUPLICATE')
+            ids.add(qid)
+            if row['language']==language:
+                prompt = row['prompt']
+                if type(prompt) is not str or not prompt.strip() or len(prompt)>2000:
+                    raise Denied('GEO_SEARCH_QUESTION_TEXT')
+                questions.append({'id':qid,'prompt':prompt})
+        if not questions or len(questions)>profile['max_questions']:
+            raise Unavailable('GEO_SEARCH_QUESTION_BUDGET')
+        return {'project_id':project_id,'tenant_id':tenant_id,'profile_id':profile_id,
+                'profile':dict(profile),'location':location,'questions':questions}
+
+    def reserve(self, center, project, run_id, plan, entitlement):
+        profile = plan['profile']
+        count = len(plan['questions'])
+        total,project_total = center.db.execute(
+            '''SELECT COALESCE(SUM(calls),0),
+                      COALESCE(SUM(CASE WHEN project=? THEN calls ELSE 0 END),0)
+               FROM geo_search_reservations WHERE budget_ref=?''',
+            (project['id'],profile['budget_ref'])).fetchone()
+        if total+count>profile['max_calls'] or project_total+count>entitlement['remaining']:
+            raise Unavailable('GEO_SEARCH_BUDGET_EXHAUSTED')
+        center.db.execute('INSERT INTO geo_search_reservations VALUES(?,?,?,?)',
+                          (project['id'],run_id,profile['budget_ref'],count))
+
+    def search(self, plan, question):
+        profile = self.profile(plan['profile_id'])
+        if canonical(profile)!=canonical(plan['profile']):
+            raise Denied('GEO_SEARCH_RUNTIME_PROFILE_CHANGED')
+        tool = {'type':'web_search'}
+        if plan['location'] is not None:
+            tool['user_location'] = {'type':'approximate',**plan['location']}
+        request = {'model':profile['model'],'input':question['prompt'],'tools':[tool],
+                   'include':['web_search_call.action.sources'],'max_output_tokens':profile['max_output_tokens'],
+                   'store':False}
+        response = self.transport(RESPONSES_ENDPOINT,request,{'Authorization':'Bearer '+self.config['api_key']})
+        if not isinstance(response,dict) or not isinstance(response.get('id'),str):
+            raise Unavailable('GEO_SEARCH_RESPONSE_RECEIPT')
+        outputs = response.get('output',[])
+        search_calls = [item for item in outputs if item.get('type')=='web_search_call']
+        answers = [part for item in outputs if item.get('type')=='message' and item.get('role')=='assistant'
+                   for part in item.get('content',[]) if part.get('type')=='output_text']
+        return {'response_id':response['id'],'model':response.get('model'),
+                'provider_state':response.get('status'),'usage':response.get('usage'),
+                'search_calls':search_calls,'answers':answers,
+                'budget_ref':profile['budget_ref']}
+
+
+def drain_one(center):
+    """Consume one queued run, with no blind repeat after an ambiguous paid request."""
+    geo = center.geo
+    if geo.search_catalog is None:
+        return {'state':'NOT_CONNECTED'}
+    with center.tx():
+        run = center.db.execute("SELECT * FROM geo_search_runs WHERE state='QUEUED' ORDER BY rowid LIMIT 1").fetchone()
+        if not run:
+            return {'state':'IDLE'}
+        run_id = run['run_id']
+        subject = run['project']
+        payload = json.loads(center.decrypt(run['payload'],'geo-search-run:'+subject+':'+run_id))
+        plan = payload['execution_plan']
+        center.db.execute("UPDATE geo_search_runs SET state='RUNNING' WHERE project=? AND run_id=?",
+                          (subject,run_id))
+    state = 'COMPLETED'
+    for question in plan['questions']:
+        try:
+            with center.tx():
+                project, _ = geo.subject(run['actor'],{'project_id':subject,'tenant_id':plan['tenant_id']},True)
+                entitlement = geo.entitlement(project)
+                settings = payload['settings']
+                if (not entitlement['enabled'] or entitlement['remaining']==0
+                    or settings['profile_id'] not in {p['id'] for p in entitlement['sampling_profiles']}
+                    or entitlement['sampling_question_sets'].get(settings['question_set'])!=payload['question_set_sha256']):
+                    raise Denied('GEO_SEARCH_AUTHORITY_CHANGED')
+        except Denied:
+            state = 'STOPPED_AUTHORITY'
+            break
+        try:
+            receipt = geo.search_catalog.search(plan,question)
+            with center.tx():
+                aad = 'geo-search-receipt:'+subject+':'+run_id+':'+question['id']
+                center.db.execute('INSERT INTO geo_search_receipts VALUES(?,?,?,?)',
+                                  (subject,run_id,question['id'],center.encrypt(canonical(receipt),aad)))
+            if (receipt['provider_state']!='completed' or not receipt['answers']
+                or not any(call.get('status')=='completed' for call in receipt['search_calls'])):
+                state = 'PARTIAL'
+        except Denied:
+            state = 'STOPPED_AUTHORITY'
+            break
+        except Exception:
+            state = 'UNKNOWN'
+            break
+    with center.tx():
+        center.db.execute('UPDATE geo_search_runs SET state=? WHERE project=? AND run_id=?',
+                          (state,subject,run_id))
+        center.audit(subject,run['actor'],'GEO_SEARCH_RUN_'+state,run_id)
+    return {'run_id':run_id,'state':state}

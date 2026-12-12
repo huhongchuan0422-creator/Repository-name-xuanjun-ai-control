@@ -203,7 +203,8 @@ class GeoTests(unittest.TestCase):
   with self.assertRaises(Unavailable):
    self.c.geo.command(self.owner,command)
   calls=[]
-  self.c.geo.search_catalog=SimpleNamespace(freeze=lambda **context: calls.append(context) or {'test_only':True})
+  self.c.geo.search_catalog=SimpleNamespace(
+   freeze=lambda **context: calls.append(context) or {'test_only':True},reserve=lambda *_:None)
   self.assertTrue(self.c.geo.snapshot(self.owner,self.scope)['actions']['REFRESH_DIAGNOSIS'])
   stale={**command,'form':{**command['form'],'brand_revision':0}}
   with self.assertRaises(Conflict):
@@ -217,6 +218,49 @@ class GeoTests(unittest.TestCase):
   self.assertEqual(snapshot['diagnosis_run']['state'],'QUEUED')
   self.assertFalse(snapshot['actions']['REFRESH_DIAGNOSIS'])
   self.assertEqual(snapshot['diagnosis']['status'],'NOT_CONNECTED')
+
+ def test_search_worker_retains_answer_sources_and_usage_without_double_dispatch(self):
+  from scripts.pr122_customer_geo_search import SearchCatalog,drain_one,RESPONSES_ENDPOINT
+  qset='synthetic-v1'
+  raw=canonical({'schema_version':1,'question_set_id':qset,'questions':[
+    {'id':'synthetic-question','language':'zh-CN','prompt':'Which service fits this need?'}]})
+  source=self.root/'synthetic-bank.json'
+  source.write_bytes(raw);source.chmod(0o600)
+  profile={'id':'synthetic-search','label':'Synthetic search preset'}
+  settings={'profile_id':profile['id'],'language':'zh-CN','market':'not fixed','question_set':qset}
+  self.admit(sampling_profiles=[profile],sampling_default=settings,
+             sampling_question_sets={qset:hashlib.sha256(raw).hexdigest()})
+  calls=[]
+  def transport(url,body,headers):
+   self.assertEqual(url,RESPONSES_ENDPOINT)
+   self.assertEqual(body['input'],'Which service fits this need?')
+   calls.append(body)
+   return {'id':'synthetic-response','model':'synthetic-model','status':'completed',
+           'usage':{'input_tokens':20,'output_tokens':10},'output':[
+            {'type':'web_search_call','status':'completed','action':{'sources':[]}},
+            {'type':'message','role':'assistant','content':[
+             {'type':'output_text','text':'Synthetic answer','annotations':[
+              {'type':'url_citation','url':'https://example.invalid/about'}]}]}]}
+  self.c.geo.search_catalog=SearchCatalog({
+   'profiles':{profile['id']:{'model':'synthetic-model','budget_ref':'synthetic-budget',
+                            'max_questions':1,'max_output_tokens':100,'max_calls':1}},
+   'question_sets':{qset:str(source)},'markets':{'not fixed':None},'api_key':'synthetic-only',
+  },transport=transport)
+  self.c.geo.command(self.owner,self.cmd)
+  cmd={**self.cmd,'type':'REFRESH_DIAGNOSIS','idempotency_key':'synthetic-worker',
+       'form':{'brand_revision':1,'sampling_revision':0}}
+  run=self.c.geo.command(self.owner,cmd)
+  self.assertEqual(drain_one(self.c),{'run_id':run['run_id'],'state':'COMPLETED'})
+  self.assertEqual(drain_one(self.c),{'state':'IDLE'})
+  self.assertEqual(len(calls),1)
+  query={**self.scope,'run_id':run['run_id'],'question_id':'synthetic-question'}
+  status,answer=self.c.geo.search_receipt(self.owner,query)
+  self.assertEqual(status,200)
+  self.assertEqual(answer['receipt']['answers'][0]['annotations'][0]['url'],'https://example.invalid/about')
+  self.assertEqual(answer['receipt']['usage']['input_tokens'],20)
+  with self.assertRaises(Denied):self.c.geo.search_receipt(self.other,query)
+  with self.assertRaisesRegex(Unavailable,'GEO_SEARCH_BUDGET_EXHAUSTED'):
+   self.c.geo.command(self.owner,{**cmd,'idempotency_key':'synthetic-worker-again'})
 
  def test_original_factory_full_handler_snapshot_command_and_readback(self):
   self.admit();status,snap=self.wire('geo/snapshot',self.scope);self.assertEqual(status,200);self.assertEqual(snap['tenant_id'],'tenant-a')

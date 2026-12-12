@@ -21,6 +21,14 @@ CREATE TABLE IF NOT EXISTS geo_search_runs(
     project TEXT NOT NULL, run_id TEXT NOT NULL, actor TEXT NOT NULL, state TEXT NOT NULL,
     created_at INTEGER NOT NULL, payload BLOB NOT NULL, PRIMARY KEY(project,run_id)
 );
+CREATE TABLE IF NOT EXISTS geo_search_receipts(
+    project TEXT NOT NULL, run_id TEXT NOT NULL, question_id TEXT NOT NULL, payload BLOB NOT NULL,
+    PRIMARY KEY(project,run_id,question_id)
+);
+CREATE TABLE IF NOT EXISTS geo_search_reservations(
+    project TEXT NOT NULL, run_id TEXT NOT NULL, budget_ref TEXT NOT NULL, calls INTEGER NOT NULL,
+    PRIMARY KEY(project,run_id)
+);
 CREATE TABLE IF NOT EXISTS geo_observations(
     project TEXT NOT NULL, observation_id TEXT NOT NULL, source_ref TEXT NOT NULL,
     question_id TEXT NOT NULL, payload BLOB NOT NULL, actor TEXT NOT NULL,
@@ -175,7 +183,10 @@ class Geo:
 
     def latest_search(self, project_id):
         row = self.c.db.execute(
-            'SELECT run_id,state,created_at FROM geo_search_runs WHERE project=? ORDER BY rowid DESC LIMIT 1',
+            '''SELECT runs.run_id,runs.state,runs.created_at,
+                      (SELECT COUNT(*) FROM geo_search_receipts
+                       WHERE project=runs.project AND run_id=runs.run_id) AS receipts
+               FROM geo_search_runs AS runs WHERE runs.project=? ORDER BY runs.rowid DESC LIMIT 1''',
             (project_id,)).fetchone()
         return dict(row) if row else None
 
@@ -229,6 +240,7 @@ class Geo:
         settings = sampling['settings'] or entitlement['sampling_default']
         plan = self.plan_search(project,brand,sampling,entitlement,settings)
         run_id = 'geo_'+secrets.token_hex(16)
+        self.search_catalog.reserve(self.c,project,run_id,plan['execution_plan'],entitlement)
         payload = self.c.encrypt(canonical(plan),'geo-search-run:'+project['id']+':'+run_id)
         self.c.db.execute('INSERT INTO geo_search_runs VALUES(?,?,?,?,?,?)',
                           (project['id'],run_id,uid,'QUEUED',self.c.now(),payload))
@@ -298,6 +310,23 @@ class Geo:
                 (project['id'], uid, request_id),
             ).fetchone()
             return self.command_receipt(project['id'], uid, row) if row else {'request_id':request_id, 'state':'NOT_RECORDED'}
+
+    def search_receipt(self, uid, body):
+        if type(body) is not dict or set(body) != {'project_id','tenant_id','customer_id','run_id','question_id'}:
+            raise ValueError('GEO_SEARCH_READ_FIELDS')
+        run_id, question_id = identifier(body['run_id']), identifier(body['question_id'])
+        with self.c.tx():
+            p, _ = self.subject(uid,body)
+            if not self.entitlement(p)['enabled']:
+                raise Denied('GEO_ENTITLEMENT_REQUIRED')
+            row = self.c.db.execute(
+                'SELECT payload FROM geo_search_receipts WHERE project=? AND run_id=? AND question_id=?',
+                (p['id'],run_id,question_id)).fetchone()
+            if not row:
+                return 404, {'error':'GEO_SEARCH_RECEIPT_NOT_FOUND'}
+            aad = 'geo-search-receipt:'+p['id']+':'+run_id+':'+question_id
+            return 200, {'run_id':run_id,'question_id':question_id,
+                         'receipt':json.loads(self.c.decrypt(row['payload'],aad))}
 
     def import_observation(self, uid, project, form):
         fields = {'question_id', 'question', 'question_set', 'entry_point', 'model', 'language',
@@ -437,6 +466,8 @@ class Geo:
             return 405, {'error':'POST_REQUIRED'}
         if operation == 'geo/observation':
             return self.observation(uid,body)
+        if operation == 'geo/search-receipt':
+            return self.search_receipt(uid,body)
         if operation == 'geo/snapshot':
             return 200, self.snapshot(uid,body)
         if operation == 'geo/command-status':

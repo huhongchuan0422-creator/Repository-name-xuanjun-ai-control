@@ -76,7 +76,9 @@ def factory(config,*,mail_configuration=None):
         install_identity(center)
         if selected==FULL:
             from scripts.pr122_customer_geo import install as install_geo
-            install_geo(center)
+            from scripts.pr122_customer_geo_search import SearchCatalog
+            search_config=config.get('providers',{}).get('geo_search')
+            install_geo(center, SearchCatalog(search_config) if search_config is not None else None)
         if mail_configuration is not None:
             from scripts.community_mail_delivery import install as install_mail
             bindings,transports=mail_configuration
@@ -258,7 +260,11 @@ def main():
                 result={'mail':drain_outbox(c)}
             else:
                 result={'mail':drain_mail(c,p,'https://wenwenwenyiyiyi.work')}
-            if selected==FULL:result['message']=drain_message(c,p)
+            if selected==FULL:
+                result['message']=drain_message(c,p)
+                if c.geo.search_catalog is not None:
+                    from scripts.pr122_customer_geo_search import drain_one
+                    result['geo_search']=drain_one(c)
         elif args.action=='import-authority':
             result=c.import_authority(json.loads(private_path(args.input).read_bytes()),base64.b64decode(config['authority_verify_key'],validate=True))
         elif args.action=='import-geo-authority':
