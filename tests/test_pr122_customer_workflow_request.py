@@ -807,6 +807,80 @@ class ManualFirstLoginTests(unittest.TestCase):
                 'git/commits/'+'a'*40:dict(sha='a'*40,tree=dict(sha='b'*40))}[path]
     def verify(self):
         return release.gate(4,self.plan,self.fetch)
+    def batch_fixture(self):
+        stack=ExitStack()
+        self.addCleanup(stack.close)
+        c=object.__new__(workflow.Coordinator)
+        c.r=release;c.folder=Path('.');c.approval=self.approval;c.plan=self.plan;c.comment=4;c.data={}
+        c.assert_active=c.assert_lock=c.save=lambda:None
+        c.stage_contract=lambda s:{'input_sha256':'1'*64}
+        c.ops=SimpleNamespace()
+        raw=b'manifest'
+        self.approval['manifest_sha256']=self.plan['manifest_sha256']=digest(raw)
+        self.approval['plan_sha256']=digest(canonical(self.plan))
+        stack.enter_context(patch.object(release,'source',return_value=({'source_commit':'a'*40},raw,{})))
+        clock=stack.enter_context(patch.object(workflow.time,'monotonic',return_value=1))
+        remote=stack.enter_context(patch.object(release,'github',side_effect=self.fetch))
+        gate=release.gate
+        stack.enter_context(patch.object(release,'gate',side_effect=lambda comment,plan,**kw:
+            gate(comment,plan,kw.get('fetch',release.github))))
+        return c,remote,clock
+    def test_stage_only_budget(self):
+        c,remote,clock=self.batch_fixture()
+        c.ops.execute=lambda stage,lease:[c.authority() for _ in range(56)]
+        for _ in range(3):c.authority()
+        for stage in workflow.STAGES:
+            c._execute_stage(stage,1,{})
+            self.assertIsNone(c._manual_batch)
+        c.authority()
+        self.assertEqual(remote.call_count,40)
+    def test_refresh_and_revocation(self):
+        c,remote,clock=self.batch_fixture()
+        def perform(stage,lease):
+            clock.return_value=30.99
+            c.authority()
+            self.assertEqual(remote.call_count,4)
+            clock.return_value=31
+            remote.side_effect=lambda path:dict(self.fetch(path),body='revoked')
+            c.authority()
+        c.ops.execute=perform
+        with self.assertRaises(Denied):c._execute_stage(workflow.STAGES[0],1,{})
+        self.assertIsNone(c._manual_batch)
+        self.assertGreater(remote.call_count,4)
+    def test_local_operator_checked_during_batch(self):
+        c,remote,clock=self.batch_fixture()
+        def perform(stage,lease):
+            with patch.dict(os.environ,SUDO_UID='4321'):c.authority()
+        c.ops.execute=perform
+        with self.assertRaises(Denied):c._execute_stage(workflow.STAGES[0],1,{})
+        self.assertEqual(remote.call_count,4)
+    def test_fetch_failure_is_not_cached(self):
+        c,remote,clock=self.batch_fixture()
+        c.ops.execute=lambda stage,lease:None
+        remote.side_effect=OSError
+        with self.assertRaises(OSError):c._execute_stage(workflow.STAGES[0],1,{})
+        self.assertIsNone(c._manual_batch)
+        remote.side_effect=self.fetch
+        c._execute_stage(workflow.STAGES[0],1,{})
+        self.assertEqual(remote.call_count,5)
+    def test_slow_batch_never_starts_stage(self):
+        c,remote,clock=self.batch_fixture()
+        c.ops.execute=lambda *args:self.fail('expired metadata')
+        def delayed(path):
+            clock.return_value=31
+            return self.fetch(path)
+        remote.side_effect=delayed
+        with self.assertRaisesRegex(Denied,'WORKFLOW_METADATA_STALE'):
+            c._execute_stage(workflow.STAGES[0],1,{})
+        self.assertIsNone(c._manual_batch)
+    def test_nonmanual_does_not_batch(self):
+        c,remote,clock=self.batch_fixture()
+        c.plan.pop('manual_operator')
+        c.ops.execute=lambda stage,lease:c.authority()
+        with patch.object(release,'gate',return_value=self.approval) as gate:
+            c._execute_stage(workflow.STAGES[0],1,{})
+            self.assertEqual(gate.call_count,2)
+            self.assertTrue(all(not x.kwargs for x in gate.call_args_list))
     def test_manual_owner_exact_scope(self):
         with patch.object(release,'verify_signed_review',side_effect=AssertionError):
             self.assertEqual(self.verify(),self.approval)

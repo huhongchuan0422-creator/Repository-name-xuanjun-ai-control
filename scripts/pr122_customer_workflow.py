@@ -146,10 +146,43 @@ class Coordinator:
         opened, named = os.fstat(self.lock_fd), os.lstat(self.r.LOCK)
         need((opened.st_dev, opened.st_ino) == (named.st_dev, named.st_ino), 'WORKFLOW_LOCK_REPLACED')
 
+    def _check_permission(self):
+        # Only the explicit manual login path may reuse public metadata within
+        # one stage. Never cache a decision, a credential, or a failed fetch.
+        batch = getattr(self, '_manual_batch', None)
+        if batch is None:
+            return self.r.gate(self.comment, self.plan)
+        now = time.monotonic()
+        if not 0 <= now - batch['start'] < 30:
+            batch.clear()
+            batch.update(start=now, records={})
+        pending = {}
+        def fetch(path):
+            if path not in batch['records']:
+                pending[path] = self.r.github(path)
+                return copy.deepcopy(pending[path])
+            return copy.deepcopy(batch['records'][path])
+        result = self.r.gate(self.comment, self.plan, fetch=fetch)
+        need(result == self.approval, 'WORKFLOW_PERMISSION_DRIFT')
+        need(0 <= time.monotonic()-batch['start'] < 30, 'WORKFLOW_METADATA_STALE')
+        batch['records'].update(pending)
+        return result
+
+    def _execute_stage(self, stage, number, row):
+        if 'manual_operator' in self.plan and self.plan.get('deployment_profile')=='OFFICIAL_LOGIN_ONLY_V1':
+            self._manual_batch={'start':time.monotonic(), 'records':{}}
+        try:
+            self.authority();self.assert_active()
+            self.data['intent']={'stage':stage,'attempt':number,'input_sha256':self.stage_contract(stage)['input_sha256']};self.save()
+            lease=StageLease(self,row,digest(canonical(self.data['intent'])),stage)
+            return self.ops.execute(stage,lease)
+        finally:
+            self._manual_batch=None
+
     def authority(self):
         self.assert_lock()
         need(self.approval['issued_unix'] <= time.time() < self.approval['expires_unix'], 'WORKFLOW_LEASE_EXPIRED')
-        need(self.r.gate(self.comment,self.plan) == self.approval, 'WORKFLOW_PERMISSION_DRIFT')
+        need(self._check_permission() == self.approval, 'WORKFLOW_PERMISSION_DRIFT')
         manifest, raw, _ = self.r.source(self.folder)
         need(digest(raw) == self.plan['manifest_sha256'] and manifest['source_commit'] == self.plan['source_commit'],
              'WORKFLOW_SOURCE_DRIFT')
@@ -347,10 +380,7 @@ class Coordinator:
                     self.assert_active();self.verify_inputs(stage)
                     if stage in self.data['checkpoints']:
                         self.verified_checkpoint(stage,self.data['checkpoints'][stage]);continue
-                    self.authority();self.assert_active()
-                    self.data['intent']={'stage':stage,'attempt':number,'input_sha256':self.stage_contract(stage)['input_sha256']};self.save()
-                    lease=StageLease(self,row,digest(canonical(self.data['intent'])),stage)
-                    value=self.ops.execute(stage,lease)
+                    value=self._execute_stage(stage,number,row)
                     self.assert_active()
                     verified=self.verified_checkpoint(stage,value)
                     self.assert_active()

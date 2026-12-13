@@ -207,6 +207,10 @@ def make_request(manifest,raw,observations):
     if type(observations.get('static_plan')) is dict and deployment.is_login(observations['static_plan']):
         result['required_external_acceptance']=[x for x in result['required_external_acceptance'] if x!='PROTECTED_CONFIG_RUNTIME_PUBLISHER_AND_12_ACCEPTANCE_RECORDS']+['PROTECTED_LOGIN_CONFIG_SMTP_AND_FOUR_LOGIN_ACCEPTANCE_RECORDS']
         result['deployment_profile']=deployment.LOGIN_ONLY
+        if 'manual_operator' in observations['static_plan']:
+            result['required_external_acceptance']=[
+                'INTERACTIVE_SEPARATE_INSTALLER' if x=='INDEPENDENT_CUSTODY_AND_SIGNED_WHOLE_SCOPE' else x
+                for x in result['required_external_acceptance']]
         result['permit_window_seconds_requested']=deployment.WINDOW_SECONDS
     if missing:return result
     static=copy.deepcopy(observations['static_plan']);inputs=copy.deepcopy(observations['inputs'])
