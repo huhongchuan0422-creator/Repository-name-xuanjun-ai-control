@@ -32,6 +32,9 @@ RUNTIME_FIELDS={'schema','host','source_commit','runtime_module_sha256','wheel_d
 def static_fields(value):
     fields=set(STATIC_FIELDS)
     if deployment.is_login(value):
+        if 'manual_operator' in value:
+            fields.remove('review_trust_sha256')
+            fields.add('manual_operator')
         fields-={'publisher_config_sha256','telegram_credential_evidence_sha256'}
         fields|={'deployment_profile','permit_window_seconds','login_acceptance_sha256'}
     elif 'permit_window_seconds' in value:fields.add('permit_window_seconds')

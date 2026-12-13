@@ -135,7 +135,7 @@ def collect(folder, *, wheel_directory='/root/pr122-runtime-wheels', artifact_zi
             artifact_id=None, ci_run_id=None, release_module=None, runtime_module=None,
             account_module=None, bootstrap_module=None, channel_module=None,
             probe_receipt=None, platform=None, venv_tree=None, stdlib=None, native=None,
-            reports=None, fresh_probe=False):
+            reports=None, fresh_probe=False, manual_install=False):
     release_module = release_module or release
     runtime_module = runtime_module or runtime
     account_module = account_module or account
@@ -150,7 +150,8 @@ def collect(folder, *, wheel_directory='/root/pr122-runtime-wheels', artifact_zi
     observations = {'static_plan': None, 'inputs': None, 'artifact': None,
                     'adopt_receipts': {stage: None for stage in workflow.STAGES},
                     'recovery_actions': {stage: sorted(workflow.RECOVERY[stage]) for stage in workflow.STAGES}}
-    plan_value = _section(lambda: release_module.plan(folder, first_install=True), 'static_plan', reports)
+    options = {'manual_install': True} if manual_install is True else {}
+    plan_value = _section(lambda: release_module.plan(folder, first_install=True, **options), 'static_plan', reports)
     bundle = _section(lambda: release_module.source(folder), 'source', reports)
     static = None
     if plan_value is not None:
@@ -261,10 +262,12 @@ def main():
     ap.add_argument('--artifact-id', type=int)
     ap.add_argument('--ci-run', type=int)
     ap.add_argument('--fresh-probe', action='store_true')
+    ap.add_argument('--manual-login-install', action='store_true')
     a = ap.parse_args()
     reports = []
     value = collect(a.source, wheel_directory=a.wheel_directory, artifact_zip_sha256=a.artifact_zip,
-                    artifact_id=a.artifact_id, ci_run_id=a.ci_run, reports=reports, fresh_probe=a.fresh_probe)
+                    artifact_id=a.artifact_id, ci_run_id=a.ci_run, reports=reports, fresh_probe=a.fresh_probe,
+                    manual_install=a.manual_login_install)
     for row in reports: print('OBSERVATION_HOLD ' + json.dumps(row, sort_keys=True), file=sys.stderr)
     print(json.dumps(value, sort_keys=True))
 

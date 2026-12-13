@@ -92,7 +92,7 @@ def execute(lease,release,folder):
         receipt=_load(lease,release,static)
         need(receipt['state']!=resume.SUCCESS,'CUSTOMER_SUCCESS_MUST_BE_INHERITED')
     else:
-        observed=release.plan(folder)
+        observed=release.plan(folder,manual_install=True) if 'manual_operator' in static else release.plan(folder)
         need({k:v for k,v in observed.items() if k not in DYNAMIC_FIELDS}==static,'CUSTOMER_STATIC_CONTEXT_DRIFT')
         account=lease.ops.account_identity();account_cp=lease.data['checkpoints'].get('ACCOUNT')
         need(type(account_cp) is dict and account['receipt_sha256']==account_cp['receipt_sha256']
@@ -137,7 +137,7 @@ def reconcile(lease,release,folder):
     static,manifest,raw,files=_bound(lease,release,folder)
     try:
         if not os.path.lexists(release.STATE/release.TXN):
-            observed=release.plan(folder)
+            observed=release.plan(folder,manual_install=True) if 'manual_operator' in static else release.plan(folder)
             need({k:v for k,v in observed.items() if k not in DYNAMIC_FIELDS}==static,'CUSTOMER_STATIC_CONTEXT_DRIFT')
             need('RECONCILE_CUSTOMER' in lease.stage_contract('CUSTOMER_APPLY')['recovery_actions'],
                  'CUSTOMER_GENERIC_RECONCILIATION_NOT_APPROVED')

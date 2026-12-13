@@ -111,7 +111,17 @@ def first_identity_evidence(descriptor,manifest_sha256,now):
                                              manifest_sha256=manifest_sha256,now=now)
     return True
 
-def plan(folder,first_install=False):
+def manual_operator(config):
+    """Bind the actual interactive sudo caller. Never infer a role from a missing key."""
+    need(deployment.initialization_mode(config)==deployment.INITIAL_LOGIN,'MANUAL_FIRST_LOGIN_ONLY')
+    uid=os.environ.get('SUDO_UID','')
+    need(os.geteuid()==0 and os.isatty(0) and uid.isdecimal() and 0<int(uid)<2**32-1,
+         'MANUAL_OPERATOR_REQUIRED')
+    user=pwd.getpwuid(int(uid)).pw_name
+    need(user==os.environ.get('SUDO_USER') and user!=OWNER,'MANUAL_OPERATOR_MISMATCH')
+    return {'mode':'MANUAL_FIRST_LOGIN_V1','uid':int(uid),'user':user}
+
+def plan(folder,first_install=False,*,manual_install=False):
     """Static whole-scope plan. first_install=True defers only the two
     DYNAMIC_FIELDS identity probes (protected venv bytes, service account)
     that the ACCOUNT/RUNTIME stages create; both are re-run live and enforced
@@ -167,9 +177,14 @@ def plan(folder,first_install=False):
     baseline=inventory();run(['/usr/sbin/nginx','-t'])
     nginx_uid=pwd.getpwnam('nginx').pw_uid
     need(nginx_uid>0,'NON_ROOT_NGINX_WORKER_REQUIRED')
-    trust=private_config(CONFIG/'INDEPENDENT_REVIEW_TRUST.json')
+    need(type(manual_install) is bool,'INVALID_INSTALL_MODE')
+    if manual_install:
+        need(login_only,'MANUAL_FIRST_LOGIN_ONLY')
+        authority={'manual_operator':manual_operator(c)}
+    else:
+        authority={'review_trust_sha256':trust_digest(private_config(CONFIG/'INDEPENDENT_REVIEW_TRUST.json'))}
     tar_sha=archive_binding(folder,manifest,raw)
-    result={'source_tree':manifest['source_tree'],'artifact_tar_sha256':tar_sha,'scope_sha256':digest(canonical(manifest['files'])),'review_trust_sha256':trust_digest(trust),'state':'READONLY_PLAN','transaction':TXN,'manifest_sha256':digest(raw),'source_commit':manifest['source_commit'],'main_current':os.readlink(CURRENT),'previous_https_sha256':digest(old),'nginx':baseline,'config_sha256':digest((CONFIG/'config.json').read_bytes()),'runtime_config_sha256':digest((CONFIG/'runtime.json').read_bytes()),'target_acceptance_sha256':digest((CONFIG/'TARGET_ACCEPTANCE.json').read_bytes()),'production_changes':0}
+    result={'source_tree':manifest['source_tree'],'artifact_tar_sha256':tar_sha,'scope_sha256':digest(canonical(manifest['files'])),**authority,'state':'READONLY_PLAN','transaction':TXN,'manifest_sha256':digest(raw),'source_commit':manifest['source_commit'],'main_current':os.readlink(CURRENT),'previous_https_sha256':digest(old),'nginx':baseline,'config_sha256':digest((CONFIG/'config.json').read_bytes()),'runtime_config_sha256':digest((CONFIG/'runtime.json').read_bytes()),'target_acceptance_sha256':digest((CONFIG/'TARGET_ACCEPTANCE.json').read_bytes()),'production_changes':0}
     if not first_install:result={'isolated_python':runtime_identity,'account_uid':account.pw_uid,'account_gid':account.pw_gid,**result}
     if login_only:
         result.update(deployment_profile=deployment.LOGIN_ONLY,permit_window_seconds=deployment.WINDOW_SECONDS,
@@ -218,6 +233,33 @@ def gate(comment_id,expected_plan,fetch=github):
     c=fetch('issues/comments/'+str(comment_id));need(c['id']==comment_id and c['user']['login']==OWNER and c['issue_url'].endswith('/issues/122') and c['body'].startswith('XUANJUN_CUSTOMER_INSTALL\n'),'APPROVAL_ORIGIN')
     a=json.loads(c['body'].split('\n',1)[1]);need(a['decision']=='INSTALL_APPROVED' and a['transaction']==TXN and a['plan_sha256']==digest(canonical(expected_plan)) and a['manifest_sha256']==expected_plan['manifest_sha256'] and a['source_commit']==expected_plan['source_commit'] and validate_approval(a)>=1 and a['rollback_approved'] is True,'APPROVAL_BINDING')
     deployment.validate_window(a,expected_plan,time.time())
+    if 'manual_operator' in expected_plan:
+        from scripts.pr122_customer_workflow import validate_contract
+        need(deployment.is_login(expected_plan) and 'review_trust_sha256' not in expected_plan
+             and 'review_comment_id' not in a and a.get('manual_operator')==expected_plan['manual_operator']
+             and a['manual_operator']==manual_operator(private_config(CONFIG/'config.json')),
+             'MANUAL_APPROVAL_SCOPE')
+        need(c['issue_url']=='https://api.github.com/repos/'+REPO+'/issues/122'
+             and a.get('source_writer_principal')==OWNER and a.get('separate_installer') is True
+             and a['manual_operator']['user']!=a['source_writer_principal'],'MANUAL_SEPARATION')
+        validate_contract(expected_plan,a)
+        for field in ('source_tree','scope_sha256','artifact_tar_sha256','login_acceptance_sha256'):
+            need(a[field]==expected_plan[field],'MANUAL_OBJECT_DRIFT:'+field)
+        commit=fetch('git/commits/'+a['source_commit'])
+        need(commit['sha']==a['source_commit'] and commit['tree']['sha']==a['source_tree'],'IMMUTABLE_GIT_TREE')
+        need(type(a.get('artifact_id')) is int and a['artifact_id']>0
+             and type(a.get('ci_run_id')) is int and a['ci_run_id']>0,'MANUAL_ARTIFACT_ID')
+        artifact=fetch('actions/artifacts/'+str(a['artifact_id']))
+        need(artifact['id']==a['artifact_id'] and artifact['expired'] is False
+             and artifact['workflow_run']['id']==a['ci_run_id']
+             and artifact['workflow_run']['head_sha']==a['source_commit']
+             and artifact['digest']=='sha256:'+a['artifact_zip_sha256'],'MANUAL_ARTIFACT_BINDING')
+    else:
+        verify_signed_review(c,a,comment_id,expected_plan,fetch)
+    ci=fetch('actions/runs/'+str(a['ci_run_id']));need(ci['conclusion']=='success' and ci['head_sha']==a['source_commit'] and ci['path']=='.github/workflows/pr122-customer-center.yml' and ci['event'] in ('push','workflow_dispatch'),'EXACT_CUSTOMER_CI')
+    return a
+
+def verify_signed_review(c,a,comment_id,expected_plan,fetch):
     r=fetch('issues/comments/'+str(a['review_comment_id']))
     need(r['id']!=comment_id and r['user']['login']==OWNER and r['issue_url'].endswith('/issues/122'),'REVIEW_RECORD_ORIGIN')
     trust_raw=private_path(CONFIG/'INDEPENDENT_REVIEW_TRUST.json').read_bytes()
@@ -226,8 +268,6 @@ def gate(comment_id,expected_plan,fetch=github):
     trust=private_config(CONFIG/'INDEPENDENT_REVIEW_TRUST.json')
     from scripts.pr122_customer_review import verify
     verify(r,c,a,expected_plan,trust,fetch)
-    ci=fetch('actions/runs/'+str(a['ci_run_id']));need(ci['conclusion']=='success' and ci['head_sha']==a['source_commit'] and ci['path']=='.github/workflows/pr122-customer-center.yml' and ci['event'] in ('push','workflow_dispatch'),'EXACT_CUSTOMER_CI')
-    return a
 
 def atomic_json(p,d):
     import secrets
@@ -380,7 +420,10 @@ def plan_without_absence(expected):
     value=dict(expected);value['nginx']=inventory();value['main_current']=os.readlink(CURRENT);value['previous_https_sha256']=digest(HTTPS.read_bytes())
     for key,path in [('config_sha256',CONFIG/'config.json'),('runtime_config_sha256',CONFIG/'runtime.json'),('target_acceptance_sha256',CONFIG/'TARGET_ACCEPTANCE.json')]:value[key]=digest(path.read_bytes())
     from scripts.pr122_customer_review import trust_digest
-    value['review_trust_sha256']=trust_digest(private_config(CONFIG/'INDEPENDENT_REVIEW_TRUST.json'))
+    if 'manual_operator' in expected:
+        value['manual_operator']=manual_operator(private_config(CONFIG/'config.json'))
+    else:
+        value['review_trust_sha256']=trust_digest(private_config(CONFIG/'INDEPENDENT_REVIEW_TRUST.json'))
     return value
 
 def rollback():

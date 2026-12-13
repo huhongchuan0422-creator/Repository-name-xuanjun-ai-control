@@ -766,6 +766,82 @@ class CliTests(OfflineCase):
 
 ORIGINAL_WORKFLOW_REQUEST = release.workflow_request
 
+class ManualFirstLoginTests(unittest.TestCase):
+    def setUp(self):
+        self.cfg = {'deployment_profile':release.deployment.LOGIN_ONLY,
+                    'initialization_mode':release.deployment.INITIAL_LOGIN}
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        for module, attr, value in [(os,'geteuid',0),(os,'isatty',True),
+                                    (release.pwd,'getpwuid',SimpleNamespace(pw_name='installer')),
+                                    (release.time,'time',101)]:
+            stack.enter_context(patch.object(module,attr,return_value=value,create=True))
+        stack.enter_context(patch.dict(os.environ,SUDO_UID='1234',SUDO_USER='installer'))
+        def read(path):
+            self.assertEqual(path.name,'config.json')
+            return self.cfg
+        stack.enter_context(patch.object(release,'private_config',side_effect=read))
+        contract = {'schema':1,'stages':[dict(stage=s,input_sha256='1'*64,
+            implementation_sha256='2'*64,adopt_receipt_sha256=None,recovery_actions=[])
+            for s in workflow.STAGES]}
+        self.plan = dict(manual_operator=release.manual_operator(self.cfg),
+            source_commit='a'*40,source_tree='b'*40,scope_sha256='3'*64,
+            manifest_sha256='4'*64,artifact_tar_sha256='5'*64,login_acceptance_sha256='6'*64,
+            deployment_profile=release.deployment.LOGIN_ONLY,permit_window_seconds=18000,
+            workflow_contract=contract)
+        self.approval = dict(self.plan,decision='INSTALL_APPROVED',transaction=release.TXN,
+            plan_sha256=digest(canonical(self.plan)),max_executions=5,attempt_policy=workflow.POLICY,
+            rollback_approved=True,issued_unix=100,expires_unix=18100,
+            workflow_contract_sha256=digest(canonical(contract)),artifact_id=7,ci_run_id=6,
+            source_writer_principal=release.OWNER,separate_installer=True,artifact_zip_sha256='7'*64)
+        self.artifact = dict(id=7,expired=False,digest='sha256:'+'7'*64,
+                             workflow_run=dict(id=6,head_sha='a'*40))
+        self.ci = dict(conclusion='success',head_sha='a'*40,
+                       path='.github/workflows/pr122-customer-center.yml',event='push')
+    def fetch(self,path):
+        if path=='issues/comments/4':
+            return dict(id=4,user=dict(login=release.OWNER),
+                issue_url='https://api.github.com/repos/'+release.REPO+'/issues/122',
+                body='XUANJUN_CUSTOMER_INSTALL\n'+json.dumps(self.approval))
+        return {'actions/artifacts/7':self.artifact,'actions/runs/6':self.ci,
+                'git/commits/'+'a'*40:dict(sha='a'*40,tree=dict(sha='b'*40))}[path]
+    def verify(self):
+        return release.gate(4,self.plan,self.fetch)
+    def test_manual_owner_exact_scope(self):
+        with patch.object(release,'verify_signed_review',side_effect=AssertionError):
+            self.assertEqual(self.verify(),self.approval)
+        self.assertIn('manual_operator',request.static_fields(self.plan))
+        self.assertNotIn('review_trust_sha256',request.static_fields(self.plan))
+    def test_no_implicit_fallback(self):
+        self.plan.pop('manual_operator')
+        self.assertIn('review_trust_sha256',request.static_fields(self.plan))
+        self.approval['plan_sha256']=digest(canonical(self.plan))
+        with patch.object(release,'verify_signed_review',side_effect=Denied('required')) as signed:
+            with self.assertRaises(Denied):self.verify()
+            signed.assert_called_once()
+    def test_operator_change_or_unattended(self):
+        with patch.dict(os.environ,SUDO_UID='1235'):
+            with self.assertRaises(Denied):self.verify()
+        with patch.object(os,'isatty',return_value=False):
+            with self.assertRaises(Denied):self.verify()
+        with patch.object(release.pwd,'getpwuid',return_value=SimpleNamespace(pw_name=release.OWNER)),patch.dict(os.environ,SUDO_USER=release.OWNER):
+            with self.assertRaises(Denied):release.manual_operator(self.cfg)
+    def test_full_and_existing_denied(self):
+        for cfg in ({},{'deployment_profile':release.deployment.LOGIN_ONLY}):
+            with self.assertRaises(Denied):release.manual_operator(cfg)
+    def test_manual_negative_bindings(self):
+        for key,value in [('issued_unix',102),('rollback_approved',False),('separate_installer',False),
+                          ('source_writer_principal','installer'),('plan_sha256','0'*64),
+                          ('workflow_contract_sha256','0'*64),('login_acceptance_sha256','0'*64),
+                          ('max_executions',6),('review_comment_id',5)]:
+            with self.subTest(key=key),patch.dict(self.approval,{key:value}),self.assertRaises(Denied):
+                self.verify()
+        with patch.object(release.time,'time',return_value=18100),self.assertRaises(Denied):self.verify()
+        for field,value in [('expired',True),('digest','sha256:'+'8'*64)]:
+            with patch.dict(self.artifact,{field:value}),self.assertRaises(Denied):self.verify()
+        with patch.dict(self.ci,conclusion='failure'),self.assertRaises(Denied):self.verify()
+
+
 
 if __name__ == '__main__':
     unittest.main()
