@@ -26,8 +26,8 @@ jobs:
           directory="$HOME/.cache/xuanjun-crm1533-intake"
           mkdir -p -- "$directory"
           test ! -L "$directory" && test -O "$directory"
-          target="$directory/pr122-customer-center-d3a11e5.zip"
-          expected=62f4e6e9d8ec9dc5e86e30b456822411551c3d3f8c5594ae81b5365cc4c3da0d
+          target="$directory/pr122-customer-center-9374873.zip"
+          expected=a4f4e287dbe01e7c9c95115fce9fdeccbe61bb3229d79d824ba9567b8fab7ace
           if [[ ! -e "$target" ]]; then
             temporary="$(mktemp "$directory/.artifact.XXXXXXXX")"
             trap 'rm -f -- "$temporary"' EXIT
@@ -35,7 +35,7 @@ jobs:
               --header "Authorization: Bearer $ARTIFACT_TOKEN" \
               --header 'Accept: application/vnd.github+json' \
               --output "$temporary" \
-              'https://api.github.com/repos/huhongchuan0422-creator/Repository-name-xuanjun-ai-control/actions/artifacts/16641653132/zip'
+              'https://api.github.com/repos/huhongchuan0422-creator/Repository-name-xuanjun-ai-control/actions/artifacts/16661291014/zip'
             printf '%s  %s\n' "$expected" "$temporary" | sha256sum --check --status
             mv --no-clobber -- "$temporary" "$target"
           fi
