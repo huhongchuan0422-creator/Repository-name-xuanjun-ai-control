@@ -135,7 +135,7 @@ def collect(folder, *, wheel_directory='/root/pr122-runtime-wheels', artifact_zi
             artifact_id=None, ci_run_id=None, release_module=None, runtime_module=None,
             account_module=None, bootstrap_module=None, channel_module=None,
             probe_receipt=None, platform=None, venv_tree=None, stdlib=None, native=None,
-            reports=None, fresh_probe=False, manual_install=False):
+            reports=None, fresh_probe=False, manual_install=False, reconcile_account=False):
     release_module = release_module or release
     runtime_module = runtime_module or runtime
     account_module = account_module or account
@@ -250,6 +250,14 @@ def collect(folder, *, wheel_directory='/root/pr122-runtime-wheels', artifact_zi
             artifact.update(artifact_zip_sha256=artifact_zip_sha256, artifact_id=artifact_id,
                             ci_run_id=ci_run_id)
             observations['artifact'] = artifact
+    if reconcile_account:
+        if not manual_install or fresh_probe or probe_sha is not None:
+            raise Denied('RECOVERY_MANUAL_SCOPE')
+        previous=workflow.read_private(release_module.STATE/(release_module.TXN+'.attempts.json'))
+        workflow.account_history(previous,release_module.TXN)
+        stages['PROBE']={'mode':'RECHECK_EXISTING_ACCOUNT','ledger_sha256':digest(canonical(previous))}
+        adoption['PROBE']=previous['checkpoints']['PROBE']['receipt_sha256']
+        adoption['ACCOUNT']=digest(operations.recovery_evidence(stages['ACCOUNT']))
     return observations
 
 

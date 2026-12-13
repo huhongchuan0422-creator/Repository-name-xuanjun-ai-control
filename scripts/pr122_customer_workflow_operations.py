@@ -42,6 +42,34 @@ def live_check(value):
         'observation_sha256':digest(canonical(value))}
 
 
+def recovery_evidence(value):
+    """Observe the existing OS account. Never create a user or a success file."""
+    root=Path(account.ACCOUNT_RECEIPT)
+    states=('ACCOUNT_STARTED_NO_RETRY','ACCOUNT_CREATE_INTENT_NO_RETRY','ACCOUNT_RESULT_UNKNOWN_NO_RETRY')
+    account.secure(root,directory=True)
+    need({p.name for p in root.iterdir()}=={s+'.json' for s in states},'ACCOUNT_HISTORY_FILES')
+    hashes={}
+    for state in states:
+        raw=account.read_public_config(root/(state+'.json')).encode()
+        need(json.loads(raw)==dict(host=account.HOST,account=account.ACCOUNT,
+                                   state=state,retry_allowed=False),'ACCOUNT_HISTORY_SCOPE')
+        hashes[state]=digest(raw)
+    ops=account.OS()
+    platform=ops.platform_preconditions()
+    need(digest(canonical(platform))==value['platform_sha256'],'ACCOUNT_PLATFORM_DRIFT')
+    post=preparation.account_postcheck(ops)
+    uid,gid=post['uid'],post['gid']
+    need(type(uid) is int and type(gid) is int and uid>0 and gid>0
+         and platform['uid_min']<=uid<=platform['uid_max'] and platform['gid_min']<=gid<=platform['gid_max']
+         and post['name']==post['primary_group']==account.ACCOUNT and post['group_gid']==gid
+         and post['home']=='/nonexistent' and post['shell']=='/usr/sbin/nologin'
+         and post['supplementary_groups']==[] and all(post[k] is True for k in
+             ('password_locked','home_absent','mail_spool_absent','no_subids','no_sudo_grants')),
+         'ACCOUNT_LIVE_POSTCONDITION')
+    return canonical(dict(state='LIVE_ACCOUNT_RECONCILED',receipts=hashes,uid=uid,gid=gid,
+                          platform_sha256=value['platform_sha256']))
+
+
 class OriginalOperations:
     def __init__(self,release,folder,plan,inputs):
         need(type(inputs) is dict and set(inputs)=={'schema','stages'} and inputs['schema']==1
@@ -68,11 +96,19 @@ class OriginalOperations:
         return {'state':'COMPLETE','receipt_sha256':digest(receipt),'effect_sha256':digest(canonical(effect)),
                 'source_commit':source or self.plan['source_commit']}
 
-    def account_identity(self):
+    def account_evidence(self):
+        if self.input('PROBE').get('mode')=='RECHECK_EXISTING_ACCOUNT':
+            need('manual_operator' in self.plan,'ACCOUNT_MANUAL_ONLY')
+            return recovery_evidence(self.input('ACCOUNT'))
         raw=account.read_public_config(Path(account.ACCOUNT_RECEIPT)/'ACCOUNT_CREATED_VERIFIED_NO_RETRY.json').encode()
         need(json.loads(raw)=={'state':'ACCOUNT_CREATED_VERIFIED_NO_RETRY','host':account.HOST,
                               'account':account.ACCOUNT,'retry_allowed':False},'ACCOUNT_SUCCESS_RECEIPT')
-        ops=account.OS();platform=ops.platform_preconditions();post=ops.private_postcheck()
+        return raw
+
+    def account_identity(self):
+        raw=self.account_evidence()
+        ops=account.OS();platform=ops.platform_preconditions()
+        post=preparation.account_postcheck(ops) if 'manual_operator' in self.plan else ops.private_postcheck()
         value=self.input('ACCOUNT')
         need(digest(canonical(platform))==value['platform_sha256'],'ACCOUNT_PLATFORM_DRIFT')
         uid,gid=post.get('uid'),post.get('gid')
@@ -91,7 +127,7 @@ class OriginalOperations:
 
     def _observe(self,stage):
         if stage=='PROBE':
-            if self.input(stage)=={'mode':'SIGNED_LIVE_READONLY'}:
+            if self.input(stage).get('mode') in ('SIGNED_LIVE_READONLY','RECHECK_EXISTING_ACCOUNT'):
                 record=self._record(stage,'PROBE_VERIFIED')
                 need(record['metadata']['approved_payload_sha256']==probe.APPROVED_SHA,'LIVE_PROBE_DRIFT')
                 return self._cp(canonical(record),record['metadata'])
@@ -104,7 +140,8 @@ class OriginalOperations:
             return self._cp(raw,value)
         if stage=='ACCOUNT':
             identity=self.account_identity()
-            raw=account.read_public_config(Path(account.ACCOUNT_RECEIPT)/'ACCOUNT_CREATED_VERIFIED_NO_RETRY.json').encode()
+            raw=self.account_evidence()
+            need(identity['receipt_sha256']==digest(raw),'ACCOUNT_OBSERVATION_DRIFT')
             return self._cp(raw,identity)
         if stage=='RUNTIME':
             record=self._record(stage,'RUNTIME_VERIFIED');report=record['metadata'];identity=self.account_identity()
@@ -182,6 +219,8 @@ class OriginalOperations:
 
     def execute(self,stage,lease):
         lease.assert_active()
+        if stage in ('PROBE','ACCOUNT') and self.input('PROBE').get('mode')=='RECHECK_EXISTING_ACCOUNT':
+            raise Denied('HOLD:RECONCILIATION_NEVER_CREATES_ACCOUNT')
         if stage=='PROBE':
             if self.input(stage)!={'mode':'SIGNED_LIVE_READONLY'}:
                 raise Denied('HOLD:EXISTING_SUCCESSFUL_PROBE_PIN_REQUIRED')

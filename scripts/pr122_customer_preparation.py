@@ -8,6 +8,22 @@ from scripts.pr122_account_admission import approved_account_prepare as account
 from scripts.pr122_account_admission import domestic_bootstrap as bootstrap
 
 
+def account_postcheck(ops):
+    """Recheck only the two distribution-specific command results."""
+    result = ops.private_postcheck()
+    if result.get('password_locked') is not True:
+        status = ops.command(('/usr/bin/passwd','-S',account.ACCOUNT))
+        result['password_locked'] = (status.returncode == 0 and not status.stderr.strip()
+            and status.stdout.split()[:2] == [account.ACCOUNT.encode(), b'LK'])
+    if result.get('no_sudo_grants') is not True:
+        check = ops.command(('/usr/bin/sudo','-n','-l','-U',account.ACCOUNT))
+        parts = [v.strip() for v in (check.stdout,check.stderr) if v.strip()]
+        expected = ('User '+account.ACCOUNT+' is not allowed to run sudo on '+account.HOST).encode()
+        result['no_sudo_grants'] = (check.returncode == 0 and len(parts)==1
+            and parts[0] in (expected,expected+b'.'))
+    return result
+
+
 def _guard(lease,stage,module,active=True):
     if active:lease.assert_active()
     else:lease.assert_fence()
@@ -29,6 +45,8 @@ def account_once(lease):
     original=account.OS()
     class LeaseCheckedAccount:
         def __getattr__(self,name):return getattr(original,name)
+        def private_postcheck(self):
+            return account_postcheck(original) if 'manual_operator' in getattr(lease,'plan',{}) else original.private_postcheck()
         def platform_preconditions(self):
             _guard(lease,'ACCOUNT',account)
             value=original.platform_preconditions()

@@ -120,7 +120,13 @@ def validate_inputs(plan,inputs,manifest,raw):
         need(type(value) is dict and digest(canonical(value))==row['input_sha256']
              and row['implementation_sha256']==files[IMPLEMENTATIONS[name]]['sha256'],'REQUEST_STAGE_BINDING')
     s=inputs['stages'];probe=s['PROBE']
-    if probe=={'mode':'SIGNED_LIVE_READONLY'}:
+    if probe.get('mode')=='RECHECK_EXISTING_ACCOUNT':
+        rows=plan['workflow_contract']['stages']
+        need('manual_operator' in plan and deployment.is_login(plan)
+             and set(probe)=={'mode','ledger_sha256'} and hex64(probe['ledger_sha256'])
+             and all(hex64(r['adopt_receipt_sha256']) for r in rows[:2])
+             and all(r['adopt_receipt_sha256'] is None for r in rows[2:]),'RECOVERY_MANUAL_SCOPE')
+    elif probe=={'mode':'SIGNED_LIVE_READONLY'}:
         need(all(row['adopt_receipt_sha256'] is None for row in plan['workflow_contract']['stages']),
              'FRESH_PROBE_FIRST_INSTALL_ONLY')
     else:

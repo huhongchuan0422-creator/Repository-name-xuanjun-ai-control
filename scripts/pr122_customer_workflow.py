@@ -51,6 +51,24 @@ def validate_contract(plan, approval, *, stages=STAGES, recovery=RECOVERY, polic
     return contract
 
 
+def account_history(data,txn):
+    """Only the first account-create ambiguity is eligible for this transition."""
+    need(data['schema']==3 and data['policy']==POLICY and data['state']=='HOLD'
+         and data['binding']['transaction']==txn and not data['recoveries']
+         and len(data['attempts'])==1 and set(data['checkpoints'])=={'PROBE'}
+         and data['intent']['stage']=='ACCOUNT' and data['intent']['attempt']==1
+         and len(data['failures'])==1 and data['failures'][0].get('cause_code')=='ACCOUNT_RESULT_UNKNOWN_NO_RETRY'
+         and [(r['stage'],r['phase']) for r in data['stage_records']]==[
+            ('PROBE','PROBE_VERIFIED'),('ACCOUNT','ACCOUNT_CREATE_INTENT'),('ACCOUNT','ACCOUNT_UNKNOWN_PRESERVE')],
+         'ACCOUNT_HISTORY_SCOPE')
+    row=data['attempts'][0]
+    need(row['number']==1 and row['state']=='FAILED_HOLD' and row['previous_sha256'] is None
+         and row['lease']['fence']==1 and row['lease']['binding_sha256']==digest(canonical(data['binding']))
+         and all(r['attempt']==1 for r in data['stage_records'])
+         and data['checkpoints']['PROBE']['receipt_sha256']==digest(canonical(data['stage_records'][0])),
+         'ACCOUNT_HISTORY_BINDING')
+
+
 class WorkflowStopped(Denied):
     def __init__(self, summary):
         super().__init__('HOLD:' + summary['state']); self.summary = summary
@@ -216,13 +234,39 @@ class Coordinator:
 
     def load(self):
         self.authority()
+        recovery=('manual_operator' in self.plan and
+                  self.ops.input('PROBE').get('mode')=='RECHECK_EXISTING_ACCOUNT')
         if os.path.lexists(self.path):
             data=read_private(self.path)
+            old_snapshot=canonical(data)
+            if recovery:
+                transitioning=data['binding']!=self.binding
+                prior=data if transitioning else data['recoveries'][0]['original']
+                account_history(prior,self.r.TXN)
+                need(digest(canonical(prior))==self.ops.input('PROBE')['ledger_sha256']
+                     and prior['binding']['host']==self.binding['host']
+                     and prior['binding']['executor_uid']==self.binding['executor_uid']
+                     and prior['intent']['input_sha256']==digest(canonical(self.ops.input('ACCOUNT')))
+                     and prior['attempts'][0]==data['attempts'][0]
+                     and prior['checkpoints']['PROBE']==data['checkpoints']['PROBE']
+                     and prior['binding']['approval_comment']!=self.comment,
+                     'ACCOUNT_RECOVERY_BINDING')
+                if transitioning:
+                    data=copy.deepcopy(prior)
+                    data['binding']=self.binding
+                    data['recoveries'].append(dict(stage='ACCOUNT',attempt=1,
+                        action='RECONCILE_ACCOUNT',original=prior))
+                    # In-memory only until both pinned checkpoints are proven.
+                    data['intent']=None
+                    data['state']='READY'
             need(type(data) is dict and set(data)=={'schema','policy','binding','state','attempts','checkpoints','intent','failures','recoveries','stage_records'}
                  and data['schema']==3 and data['policy']==self.POLICY and data['binding']==self.binding, 'WORKFLOW_LEGACY_OR_CHANGED_SCOPE_SEALED')
             need(type(data['attempts']) is list and 1 <= len(data['attempts']) <= self.approval['max_executions'], 'WORKFLOW_HISTORY')
             previous=None
             for number,row in enumerate(data['attempts'],1):
+                if recovery and number==1:
+                    previous=digest(canonical(row))
+                    continue
                 need(type(row) is dict and type(row.get('number')) is int and row['number']==number
                      and row.get('previous_sha256')==previous and row.get('state') in
                      ('STARTED_UNKNOWN','FAILED_HOLD','FAILED_RECONCILED','SUCCESS')
@@ -231,9 +275,10 @@ class Coordinator:
                           'binding_sha256':digest(canonical(self.binding))}, 'WORKFLOW_ATTEMPT_CHAIN')
                 previous=digest(canonical(row))
             need(set(data['checkpoints']) <= set(self.STAGES), 'WORKFLOW_CHECKPOINT_SCOPE')
-            self.data=data; self.snapshot=canonical(data)
+            self.data=data; self.snapshot=old_snapshot
             need(data['state'] != 'SUCCESS', 'WORKFLOW_FINISHED')
         else:
+            need(not recovery,'ACCOUNT_HISTORY_REQUIRED')
             # Never create a second budget around a consumed original transaction.
             need(not os.path.lexists(self.r.STATE/self.r.TXN),'WORKFLOW_LEGACY_TRANSACTION_SEALED')
             if self.r.STATE.exists():protected_directory(self.r.STATE)

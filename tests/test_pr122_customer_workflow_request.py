@@ -881,6 +881,71 @@ class ManualFirstLoginTests(unittest.TestCase):
             c._execute_stage(workflow.STAGES[0],1,{})
             self.assertEqual(gate.call_count,2)
             self.assertTrue(all(not x.kwargs for x in gate.call_args_list))
+    def test_account_command_variants(self):
+        from scripts import pr122_customer_preparation as prep
+        name=prep.account.ACCOUNT
+        denied=('User '+name+' is not allowed to run sudo on '+prep.account.HOST+'.').encode()
+        def check(password=b'LK',message=denied,extra=b'',rc=0):
+            def command(argv):
+                if argv[0]=='/usr/bin/passwd':
+                    return SimpleNamespace(returncode=0,stdout=name.encode()+b' '+password,stderr=b'')
+                return SimpleNamespace(returncode=rc,stdout=message,stderr=extra)
+            return prep.account_postcheck(SimpleNamespace(command=command,
+                private_postcheck=lambda:dict(password_locked=False,no_sudo_grants=False)))
+        self.assertEqual(check(),dict(password_locked=True,no_sudo_grants=True))
+        for password in (b'P',b'NP',b'LKX'):
+            self.assertFalse(check(password)['password_locked'])
+        for bad in (b'',denied+b'\n(ALL) ALL',denied.replace(name.encode(),b'other')):
+            self.assertFalse(check(message=bad)['no_sudo_grants'])
+        self.assertFalse(check(extra=b'warning')['no_sudo_grants'])
+        self.assertFalse(check(rc=2)['no_sudo_grants'])
+    def test_manual_recovery_original_attempt(self):
+        import copy
+        c,remote,clock=self.batch_fixture()
+        c.binding=dict(host='host',executor_uid=0,approval_comment=4,transaction=release.TXN)
+        binding=dict(c.binding,approval_comment=3)
+        one=dict(number=1,state='FAILED_HOLD',started_unix=55,previous_sha256=None,
+                 lease=dict(fence=1,expires_unix=120,binding_sha256=digest(canonical(binding))))
+        records=[dict(attempt=1,stage=s,phase=p,metadata={}) for s,p in [
+            ('PROBE','PROBE_VERIFIED'),('ACCOUNT','ACCOUNT_CREATE_INTENT'),('ACCOUNT','ACCOUNT_UNKNOWN_PRESERVE')]]
+        def cp(receipt):
+            return dict(state='COMPLETE',receipt_sha256=receipt,effect_sha256='3'*64,source_commit='a'*40)
+        probe=cp(digest(canonical(records[0])))
+        account=cp('2'*64)
+        old=dict(schema=3,binding=binding,state='HOLD',attempts=[one],policy=workflow.POLICY,
+            intent=dict(stage='ACCOUNT',attempt=1,input_sha256=digest(canonical({}))),
+            failures=[dict(cause_code='ACCOUNT_RESULT_UNKNOWN_NO_RETRY')],recoveries=[],
+            stage_records=records,checkpoints=dict(PROBE=probe))
+        pin=digest(canonical(old))
+        c.ops.input=lambda stage:dict(mode='RECHECK_EXISTING_ACCOUNT',ledger_sha256=pin) if stage=='PROBE' else {}
+        c.ops.inherited=lambda stage:{'ACCOUNT':account}[stage]
+        c.ops.verify=lambda stage,value:True
+        c.stage_contract=lambda stage:dict(input_sha256='1'*64,adopt_receipt_sha256=
+            {'PROBE':probe['receipt_sha256'],'ACCOUNT':account['receipt_sha256']}.get(stage))
+        c.verify_inputs=lambda stage:None
+        executed=[]
+        def execute(stage,lease):
+            executed.append(stage)
+            return cp('4'*64)
+        c.ops.execute=execute
+        c.path=Path('ledger')
+        c.snapshot=None
+        c.assert_fence=lambda:None
+        c.save=lambda **kw:None
+        with patch.object(os.path,'lexists',return_value=True),patch.object(workflow,'read_private',return_value=old) as read:
+            self.assertEqual(c.run()['state'],'SUCCESS')
+            self.assertEqual(executed,list(workflow.STAGES[2:]))
+            self.assertEqual(c.data['attempts'][0],one)
+            self.assertEqual(c.data['attempts'][1]['number'],2)
+            self.assertEqual(c.data['recoveries'][0]['original'],old)
+            read.return_value=copy.deepcopy(c.data)
+            with self.assertRaisesRegex(Denied,'WORKFLOW_FINISHED'):c.load()
+            read.return_value=dict(old,failures=[])
+            with self.assertRaises(Denied):c.load()
+            read.return_value=dict(old,binding=dict(binding,host='other'))
+            with self.assertRaises(Denied):c.load()
+        with patch.object(os.path,'lexists',return_value=False):
+            with self.assertRaisesRegex(Denied,'ACCOUNT_HISTORY_REQUIRED'):c.load()
     def test_manual_owner_exact_scope(self):
         with patch.object(release,'verify_signed_review',side_effect=AssertionError):
             self.assertEqual(self.verify(),self.approval)
