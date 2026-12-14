@@ -1,4 +1,4 @@
-name: F 0.13.39 original poster and square code preview via Shanghai artifact carrier
+name: F 0.13.39 review fixes private preview
 on:
   push:
     branches: [codex/f-r4-shanghai-v1-intake-20261210]
