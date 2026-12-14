@@ -1,0 +1,224 @@
+name: F 0.13.38 Love Mall preview via Shanghai artifact carrier
+on:
+  push:
+    branches: [codex/f-r4-shanghai-v1-intake-20261210]
+    paths: [.github/workflows/f-01338-shanghai-merchant-preview.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: f17-wx-development-0130-single
+  cancel-in-progress: false
+jobs:
+  carrier:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      digest: ${{ steps.pack.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - id: pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          git archive --format=zip -o "$RUNNER_TEMP/f-01338-preview-control.zip" "$GITHUB_SHA" -- scripts/community_mini_key.cjs
+          echo "digest=$(sha256sum "$RUNNER_TEMP/f-01338-preview-control.zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f-01338-preview-control-${{ github.run_id }}
+          path: ${{ runner.temp }}/f-01338-preview-control.zip
+          retention-days: 1
+  preview-once:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    needs: carrier
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 12
+    steps:
+      - name: Verify original Shanghai CI host and identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(hostname -s)" = iZvt5t8tlrm8oiZ
+          test "$(id -un)" = githubrunner
+          test "$(id -u)" -ne 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: f-01338-preview-control-${{ github.run_id }}
+          path: ${{ runner.temp }}/f-01338-preview-control-${{ github.run_id }}
+      - name: Compile the Love Mall candidate and generate a private preview
+        shell: bash
+        env:
+          ZIP_SHA: ${{ needs.carrier.outputs.digest }}
+          WECHAT_MINIPROGRAM_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
+          WECHAT_MINIPROGRAM_PRIVATE_KEY: ${{ secrets.WECHAT_MINIPROGRAM_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          base="$HOME/.f17-intake-738aa53e-20261206"
+          control="$RUNNER_TEMP/f-01338-preview-control-$GITHUB_RUN_ID"
+          test "$(sha256sum "$control/f-01338-preview-control.zip" | cut -d' ' -f1)" = "$ZIP_SHA"
+          unzip -p "$control/f-01338-preview-control.zip" scripts/community_mini_key.cjs > "$control/community_mini_key.cjs"
+          previous=( "$base"/f-01337-love-mall-preview-49229678387-* )
+          test "${#previous[@]}" = 1
+          source="${previous[0]}"
+          stage="$(mktemp -d "$base/f-01338-merchant-preview-$GITHUB_RUN_ID-XXXXXX")"
+          test -d "$source/project"
+          cp -a -- "$source/project" "$stage/project"
+          cp -- "$source/candidate-preview-proof.json" "$stage/preview-proof.json"
+          ln -s -- "$(readlink -f -- "$source/sdk")" "$stage/sdk"
+          base64 --decode <<'PAYLOAD' | gzip --decompress > "$control/project-delta.json"
+          H4sIALG+H2sC/41ZWZOqSrb+L/Va9t2ZyZgd0Q9VWg6oOINyoh9yAFEBOeWIN+5/vysBq6zaQ3fsbSiQZK7xW99a9b9P0T/EPklC
+          cdzsM/gpw//ZHp7++dcTtjkSkY2I5JhQrmGCkMlNRkxkIlvHQjelJimLGI6YLQRhwhSRLk1LEGJJ/tR4iqRpRIxqWDNNxkyBdCQN
+          piPDtCkKDZNIw+K2pUW6JiWKNKxLZNsI6bauE2aip8Zff5GG3nh6+nfjL6OBUeOp13wtguUUi1Rfi057y4iHBukx5+lkPZ4j2mvK
+          2XRxbU88t71E2JnvkmiC6HD+5rW8t2Q8T2hrjqZtp3hJnc3LeZlJnSeUr2Y4HTaRsVweilEX7QaFgYKli/pddxv4RtKfwfr1ft1r
+          vnyem73GAVncz72sfJmIgm5Zx4PnFMsmBbmmSdgUa2ezWvuFzLnfzoIZvfBUZIPmS8Z8rPY4s+w1CQopB2lyWpErDjrerd99jVfk
+          mMimcYR1v5YhDfKw4+2Wmlfw5gsFWdbSN3aBH8DZ3q7XXKW9z30OnLix7NCi10J0PHvFSr4Azgz8idVc/+tfytKYNkhp6pf156sv
+          tNdpays/Qb0OTkTq7le+gfod98wzULE7OQniJjxdHMAUW06uh8B3EfPpaUncc9BZgLqvVq8rzyI93pT4wXy/XhF6kh1PB9E0rjnv
+          QlPnwR6dANbhWLb2a4dgUCWJRNc5B5oT85lYR7Pdh7jEahC7Fld9ZjF4wn0PlpMT95NjMKus4pDkqDw00F5PQSHW4+L1Y10txkm2
+          6Wa1dBN3C+po01hk05tHEsSa64x5QXOOHW34duwGxM7AG+aDZUFliBgwyZI4sSAL4jaNm+y0C9l1l2w53feb4jzy92en2OW97tWu
+          xP/3vxtPOVuHhx9p+C5ilh1/bDIZXusk5LopGEG6bmo4JLZAGhEE29LEOtUphWSzbWIxZkcWZpagGqQNE5YeYhKGMoIMerKYziQP
+          dZ0bKqEx4kSDRSYVQtrCjATj2GLc4tgwdGZoGEdcUKkjS9ghI1glodEwGk/KSEKbrL+l02LmTYfTOcoMbp6MwXNs7NN3w2y+GoPT
+          yvi7eHZuh34ZVlYDIuupV4aMi3rddrEgiRnMsbsC+wxScPNmjUatl0OdFSdJkp3srPMBrPU69DKevyF3e+h/7AFhwrVpIpLpWbTw
+          tfxuHuHbzcN08Q5yFqNLFWZKdMjMPCAxGvsP7zUP4KsjAh8dgsVVZc1tkF4hlCX4PQdZjGRWvwd7VSGHG4TcVamiH5LowNsuCv1r
+          Mp6JbZCuru5tqN+1v0fpT6+Uv/e/NOrsqjF/ClLYxaAltP682krTG/D/P5wepOrkxzWr1AO4MSarMhghfzavVdAuY4ARfJapt+DF
+          +jJ4NOr3dVkbr/xpAXvkK+RikQWJ17H3taP+HjZ14s6uKScU1jsLrr28u+DQ+vkhSOkZEq105mDeQ0qlRxl5B6DIm577XZkHXQiK
+          TpwwX+7lT/KWjqrl/d0agMDOZf/9jO+2Gm4XRdAa3r7bC2Q9yRauAwNskk3U/t8CBXBq5wEIrPf97jSXnWsyUDoApvXn6PkB31Lm
+          Xw9e+Tuu9nh07xebH27u7Pgl8PqbuC4lh8tgu8j7D/iHKYLEwhUCyk6ci8K4QY18AyfF/e4RDDJNFp02Yq0csU4CQitA9jogEAhb
+          /p4FfnsXznMkMi8ZdF20UjX2ts8cDeVV1P8WqS7XNFFYZXBqk4hjgWQUMsEYiUhkhZpmQP2XWLeIDtBELWZRHVOmR6FpGERGVAea
+          YSIdsCoUIZORRaWIDAsRm5JQjzQJr2GkCZ1IDBTBBkISSUZtXQuRpumhqVlcM6PIsivCQOpi0LoS5nsa+PQAoH4bz5wjxCSU5/ZJ
+          NvGXGjUAwGG+vhnX5RU+duU3iKdO+yZuaMN9r1iROIY4OIJfDxzKvOwkZ76pY2TWe/4dBo6btIzJx/1rkFsLzdmCbFZYF6jSVV1M
+          e5vXo3IdPIuhLiYrbdphy8nmv9On2gv2iEWaxAP/GkP+H8azQZr1b8kpj9JkwNP3gbU77W/ZyZpn+97bZnDT+/dCOu6WeQDgeYXz
+          h7SXftb9gQ95ArEOMuWc6Eeegn5K//0sMgfNjbHv740B+WEYs71hzp6NVWEa+uZq8OeWEfgdg5nEyGdE2UbZ6bt94Lr0HVyXMa6p
+          AvTHGDyU9ZIZzAJmKTWEDS44txmluok1poUWlpE0UESRzU3OrNCwNaiqVOKIcsKJbRGsYtCidiiIFmFb2FqoGxowOWwA0aWwnBuM
+          mkwPIw0xAVdUWBpmhqAGkGSOTUKkikFLa1hm42nwB4utSLsIusfjaukAKuvmcB4XorteD1tHhcRFkF7P8pbvASGAzOnWKqUFJGox
+          WDpx0ElUchZu5lzC1nFT0hjNOSviN9q4gP0rq4peHAOiZnybKxKrEJmCb/5DFhgWsLNdoFDstr+5XTij+VIMq+9b+Q1nAlvbBcve
+          UaTtHVt6t9H2ZT1sviB3s1gP506py6B4ufRacH/7Wl6Pur+Rd/umDW9rq8wqrWf2CNSvDPX/ZD/IPAQZaIGcwCavMYDXhneAfN+O
+          qaoAg2VJAUy3VcpilWjexFrgJxnrTkz39nIZEYXii+OdFoy2b6eh9udzedoG+x1BZ/cCyGCMUkeR6vcRMNegA2tSYQ6308qX29Kn
+          n3rdeniYTm7DbzIOb9Nfy7hd/FrG28KSBOKhiTci9WJ2y6vvAisWvYsm+9Mf0KpqQn6lA3HOYRPf2DIv9figxXAO19ZWXcVB3t5F
+          ZK/6iNSVt7W/1T62YG99sKyq92i7uzjzhxiv7bJaeojfjkC/pzuItwx0qvdzgPVDFdzgAp7lcjk03flLMiKUQMym4F9tlMY52Dnh
+          21/FfUB/R6v/sd1vsi/c2iIEAyM2hRkSxkPKmKTQiRpaJG1NF7rQdNuE6kLN0GIICQwdqcFVOULMxFwAVmCBEcK2HQKqCKQYOZem
+          KRGPoBQiWRa80LIjamgUmZKFwrYioNzAwyk2uVXWK+i1QJKqyQWsaRBqVBcAYg0NldXstS7c7QvEeg7YUebrouqIEqG5bWAtRTi3
+          9+LzHh+2sR11DAwsKB9t4nqPKTSAb6fV8hV8n2wVk4O4/vH12riV7Cmd7FeKxcyMWHRfgZGo5hFiaAvNI7BIthwC02mjn55vvl/v
+          TJ55B978ZC3QZzQ0/Khc5ibyrRRuH4ICEADGCJSS/uKggjtol6wkGW1Uh99+82eS9ufH+l0nCeAjFA27s2TLbmhW2XBA9i6Bp6pG
+          rgNteRukUi1vsc6h5qbA2x41uQBSllEZdS9xTad2ikqppkDto6zOl6+ov3QS2YW2e6soFjR7oIiKdGgo6a/e86AZDKBlH2nVeQJ+
+          T8szY4Vi0CjuzCBtH6B5VNkKMnoTkdKjACT4dn9Rn2MCth1Uowpy3EYbkam++E4BQ9/Yzqv1XenD2c11fj8bUAzqqwT9gENj945u
+          e1nLCIalg5eq9uo2aei2VcWkbtOGTtFDG9eBmGxhwMhJ6mzaX2OMtE9TlcftV2As0xSw6ehsVrFfyLfFrt3xmuLgIHe8SJz2BE+d
+          OTKixc6beosEXDzJljMDYtA9SB8woYjVGae7tv05VdfmailjYEV34ptCqNzYm1sAoQVGUr5zgG6HjrPa6ql3lb4H3lpngrRJMBOH
+          kHzNq1FKD0Gr3P97ntRxfC2CZZALonIhV+t+QB3dqTCEyLqVe2xfoNtJEt6Z3kaqS0jRSdUpWU02gHx7h6A73NdyX8DTqkNI+rPL
+          abDR918jCGztY8zTBIWLZDfWVMThI+BeLrtJxPyJ+af10Ty3IDIOigMAUzWW2tQQnYXJCyMB3IA9dgele+DLs8h26r7SNwmgxoTL
+          q+0g2Z7vvNlkcckGCns7XlY+b+Xn8qxsGq+0iRqzZAvsTaZeLxs0ddAjhufT8+oGrB98WJ2VRPC5BPO8eqYhM4Qmo15/WxHvFCyH
+          P0LNBe7i3ZZaNYAT0OaEy9dklNXX9/dAnpKhppXvxC236kmU0qPab3bFwJ/AD/bpbgM1tHOQN/LevNmi7TgLtMjGxD5JH2oQND6K
+          0S4/4wK4xSKLluhwz8Te7G2/UiiieFKxSj9/GzdGksu0Q081lr6BbCl0pzlkVR5s1nEZdwvVPTtgk8m+P0vuQ02w0+rLvj3fUZ2f
+          qscnqHfbQCGPyrnmVcVd/oBCsHdc5aGqE81VWsXkvZkDzPbV/XIshaC25nXMxEE3iCHPkimgkOKCc+IWMzhfQnwqhCn3qc4E+1wP
+          n7D7ANk/5RBcd6F5VAjb/B0uyERxFNlMrF80rsBPHAS8Ll351xv48C636Tz7o+w5XByeN+fj8wbHI+anoa8dTrMfWegf09GznT77
+          z+9wvQ8/ntPds+9sQ3/892lzPhVl+fgYJqs8H2lY2XDD6grgbIKP34PsteBEwnr31n/wyWe9BVs938//fvbG3YTh/lwIsMd9/AUl
+          TnG4Fo4laefyowzCXksP9pvsHa22T5veVAVxiqv1HY/U9XdeMADuL0q+pwbDQSIyt1xb21hxqRKjBl2lk5qSLExVjdT0AnjjCfC6
+          vu91ALPn6ux7lSz1TRPodncHwKnT/T73kxNbXHOoNm2IXcCSyY/w++TWowcGe42yLxX3LLp3zlGuH6o1Kj9l18HB8gs+jFdpDtVq
+          cmLEM1RNWGlOlV9t76L2A+zIP8Z3LWoBry2WZAp8MkCADb9af/jGfSKoEQS48ad9H3C9wtKEDppvcb/zEQeQcw8xQY65eJueeY1J
+          0y70bNnkv8r/7z4aL+s4aX7eK3Pq8exM4bl3DjavD/FaUqiSI5dYRwKoB1Wf5xTJL9fdfblS9AvwfaF5G/ArWij61XHiFTnsS3vc
+          Yxcw7SdZHuwA/WoKMs8C/3pe+ao+4HLA9IFZajrRfbHu49nSLv50wjU3r3gmtoSain0Mrir8KO81r2lZQ9+UHd2z2H5dU9felgSb
+          Qe91WGleIUDmr4OwGo8enzWvR6W7mprw3+zNFbdYOjngUr2/Q0ek/uvIPR86NA6asdLvO4c4fPN/ZcOuYqWe2q9QNQo4Sx7+zBRL
+          HAjar2eh2Cz48tcU+Cdcq9ncn/uij0ke1ZkeGjaFf8ymlrAgFy3GdGFQzixomCT0N/DDEJyFjFgW1XXd0i3BkcbMcpKnE2nCLSho
+          uo4jSmydR5yYxI50aIO4xo2Qc2mHVEhd2NyAfgmHkWkSuBHpVHVGdgPY+7gb5MFSrKW2NqE20l52tL6y4ymNZr2HKZULXGCyGW+v
+          1UTpFKanZ99ej/xLDAh1PsHvZybeR+yYh/4lPTHx94mNd6OZmY9CFo9mP95h3Skcvay3l3M5R2np9ipT+EhPD9M34GyJ6m2NXp13
+          UJ8ucB94FvjXk6q+nuVyqvBT5cOm15kCZ1RcwtuVEz/tNalyRSodng2TWQYvXsZNuoH3EMTK87jjYNkFLPl6xnYF7B7yalieBfqr
+          OcjKV2dPShsBHlQcAnzf21rZyYzgoyV7dk7ifGcPSL3vVrcHWmnj5++9s4hDsdufjj/U5b1rhg6WI25hqlsmlWqwZug2sk0muQwZ
+          xpREyNRNwbFuUkpCgzOqRdBiQ5ww5dgnGkJrHFKsYRnaghpSMtuyCQ6JCKHhpjqxpBZGoWFp0IITicMQkVDqBlZ/92LlhI1Q6JPr
+          OW9HIRBUra5jeJD1UjGdmVRMRrFgZeGqC82GqqJ/yWSp1iOs/j5ZsldA/pJZqx7w3gk7wMK+sGtgPdBdq2fV2Hz28fym2EGJ2oWR
+          C9TGcL9kvRW7Vkj/bS/wvjpT/Uk29KoGt0RrDB3RYhoAUhNOkt0XVHl7eGe2/hjP/9//A+T5wFLMHwAA
+          PAYLOAD
+          python3 - "$stage/project" "$control/project-delta.json" <<'PY'
+          import base64, hashlib, json, pathlib, sys
+          project, delta = map(pathlib.Path, sys.argv[1:])
+          changes = json.loads(delta.read_bytes())
+          for name, (before, after, edits) in changes.items():
+              item = project / name
+              assert item.is_file() and item.resolve().is_relative_to(project.resolve())
+              original = item.read_bytes()
+              assert hashlib.sha256(original).hexdigest() == before
+              lines = original.splitlines(keepends=True)
+              for start, end, value in reversed(edits):
+                  lines[start:end] = [base64.b64decode(value, validate=True)]
+              result = b''.join(lines)
+              assert hashlib.sha256(result).hexdigest() == after
+              item.write_bytes(result)
+          PY
+          script="$control/f-01338-preview.cjs"
+          cat > "$script" <<'NODE'
+          'use strict';
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const crypto = require('node:crypto');
+          const { normalizeUploadKey } = require('./community_mini_key.cjs');
+          const APPID_PIN = 'd8f3512a938702c7b77f75749d485cdd3c548dfb0725adecf955b10747f6d0f2';
+          const sha = value => crypto.createHash('sha256').update(value).digest('hex');
+          const readJson = name => JSON.parse(fs.readFileSync(name, 'utf8'));
+          const check = (condition, code) => { if (!condition) throw Error(code); };
+          
+          function verifyProject(projectPath, expected) {
+            function list(dir, base = '') {
+              return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+                const name = base + entry.name;
+                if (entry.isDirectory()) return list(path.join(dir, entry.name), name + '/');
+                check(entry.isFile() && /^[A-Za-z0-9_./-]+$/.test(name), 'F_R4_UNSAFE_PROJECT_TREE');
+                return [name];
+              });
+            }
+            const names = list(projectPath).sort();
+            check(names.length === 69, 'F_R4_WRONG_SOURCE_COUNT');
+            const map = Object.fromEntries(names.map(name => [name, sha(fs.readFileSync(path.join(projectPath, name)))]));
+            check(sha(JSON.stringify(map)) === expected, 'F_R4_TARGET_TREE_MISMATCH');
+          }
+          
+          async function upload(stage) {
+            const proof = readJson(path.join(stage, 'preview-proof.json'));
+            check(proof.tree === '06282ebfc4b7c01f7a03846ff93ddde8aa5307c5d6ddf267520e71ca30536316' && /^[a-f0-9]{64}$/.test(proof.image_sha256) && String(proof.run) === '49229678387', 'F_R4_CONFIRMED_PREVIEW_REQUIRED');
+            const projectPath = path.join(stage, 'project');
+            const appid = process.env.WECHAT_MINIPROGRAM_APPID || '';
+            check(/^wx[0-9a-f]{16}$/.test(appid) && sha(appid) === APPID_PIN
+              && readJson(path.join(projectPath, 'project.config.json')).appid === appid, 'F_R4_WRONG_APPID');
+            verifyProject(projectPath, '372b95940ef1ffaf0550d220b5fdcacfd148ad4b15f07f5aa4b202cb6d74c419');
+            const ciRoot = path.join(stage, 'sdk', 'node_modules', 'miniprogram-ci');
+            check(readJson(path.join(ciRoot, 'package.json')).version === '2.1.31', 'F_R4_WRONG_OFFICIAL_CI');
+            const privateKey = normalizeUploadKey(process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY);
+            delete process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY;
+            const restore = [console.log, console.error, console.warn, process.stdout.write, process.stderr.write];
+            try {
+              console.log = console.error = console.warn = () => {};
+              process.stdout.write = process.stderr.write = () => true;
+              const ci = require(ciRoot);
+              const project = new ci.Project({ appid, type: 'miniProgram', projectPath, privateKey,
+                ignores: ['**/*.test.cjs', 'node_modules/**/*'] });
+              const setting = { es6: true, es7: true, minify: true };
+              const execution = { project, setting, robot: 1, threads: 1, onProgressUpdate: () => {} };
+              const compiled = await ci.getCompiledResult(execution);
+              check(compiled && Object.keys(compiled).some(name => name.endsWith('app.js')), 'F_R4_OFFICIAL_COMPILE_FAILED');
+              check(!Object.keys(compiled).filter(name => name.endsWith('.js'))
+                .some(name => /require\s*\([^)]*\.json/.test(String(compiled[name]))), 'F_R4_RUNTIME_JSON_REQUIRE');
+              const image = path.join(process.env.RUNNER_TEMP, 'f-01338-merchant-preview.jpg');
+              await ci.preview({ ...execution, desc: 'F 0.13.38 merchant onboarding and collection code', pagePath: 'pages/merchant/index', qrcodeFormat: 'image', qrcodeOutputDest: image });
+              const qr = fs.readFileSync(image);
+              check(qr[0] === 0xff && qr[1] === 0xd8, 'F_R4_PREVIEW_IMAGE_INVALID');
+              fs.writeFileSync(path.join(stage, 'candidate-preview-proof.json'), JSON.stringify({ tree: '372b95940ef1ffaf0550d220b5fdcacfd148ad4b15f07f5aa4b202cb6d74c419', image_sha256: sha(qr), run: process.env.GITHUB_RUN_ID }));
+            } finally {
+              [console.log, console.error, console.warn, process.stdout.write, process.stderr.write] = restore;
+            }
+          }
+          
+          upload(process.argv[2]).then(()=>console.log('F_01338_MERCHANT_PREVIEW_READY 372b95940ef1ffaf0550d220b5fdcacfd148ad4b15f07f5aa4b202cb6d74c419')).catch(error=>{
+            console.error(/^F_R4_[A-Z0-9_]+$/.test(error?.message) ? error.message : 'F_01338_PREVIEW_OUTCOME_UNVERIFIED');
+            process.exitCode=1;
+          });
+          NODE
+          "$HOME/actions-runner/externals/node20/bin/node" "$script" "$stage"
+
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f-01338-merchant-private-preview
+          path: ${{ runner.temp }}/f-01338-merchant-preview.jpg
+          if-no-files-found: error
+          retention-days: 1
