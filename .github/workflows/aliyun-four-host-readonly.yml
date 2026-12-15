@@ -333,7 +333,8 @@ jobs:
                           except (ValueError,UnicodeError):
                               pass
                           match = re.search(r"PREVIEW_(?:INDEX|DIRECTORY)_STATUS_[0-9]{3}|CANDIDATE_NOT_LOADED|base_index_policy_changed|FIRST_INSTALL_UNHEALTHY|UPGRADE_UNHEALTHY|FAILED_RELEASE_WAS_ACCEPTED|FAILURE_RECOVERY_UNHEALTHY|ROLLBACK_UNHEALTHY|PRODUCTION_PIDS_CHANGED|PRODUCTION_HEALTH_NOT_ESTABLISHED",raw)
-                          row['diagnosis'] = match[0] if match else 'OTHER_PUBLISH_ERROR'
+                          owner_exit=re.search(r"SHANGHAI_OWNER_OPERATION_EXIT ([a-z0-9-]{1,80}) ([0-9]{1,3})",raw)
+                          row['diagnosis'] = match[0] if match else ("OWNER_SCRIPT_EXIT_"+owner_exit[2] if owner_exit else 'OTHER_PUBLISH_ERROR')
                           raise Hold('COMMAND_NOT_SUCCESS')
                       if detail.get('InstanceId') != instance or detail.get('InvokeId') != invoke:
                           raise Hold('INVOCATION_IDENTITY_MISMATCH')
