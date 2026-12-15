@@ -19,7 +19,6 @@ jobs:
                   if body['operation'] in ('execute_refund_application','query_refund_application'):
                       commerce=getattr(self,'commerce',None)
                       if commerce is None:raise PermissionError('ORIGINAL_COMMERCE_REQUIRED')
-                      from scripts.community_refund_requests import RefundRequests
                       refunds=RefundRequests(commerce)
                       params=body['params']
                       if body['operation']=='execute_refund_application' and set(params)=={'application_id','expected_revision'}:
@@ -42,7 +41,7 @@ jobs:
                               raise ValueError('REFUND_REVIEW_STATE_OR_VERSION_CONFLICT')
                           params={'application_id':application_id}
                       return refunds.execute(self,session,csrf,body['workspace'],body['operation'],params)
-              raise ValueError('unexpected operation')
+                  raise ValueError('unexpected operation')
           
           events=[]
           class RefundRequests:
