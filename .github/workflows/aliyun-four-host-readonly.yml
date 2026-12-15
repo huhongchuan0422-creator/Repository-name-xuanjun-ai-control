@@ -5,8 +5,18 @@ on:
       operation:
         description: Stage the verified artifact or publish a staged workbench review
         type: choice
-        options: [publish-review, stage, export, recover-shanghai-runner, video-release-status, review-reload-status]
+        options: [publish-review, stage, export, recover-shanghai-runner, video-release-status, review-reload-status, service-maintenance]
         default: publish-review
+      service:
+        description: Existing Shanghai systemd service for routine maintenance
+        type: choice
+        options: [nginx, video-settings, magpie, customer-center, delivery-center]
+        default: video-settings
+      service_action:
+        description: Routine action on the selected service
+        type: choice
+        options: [status, logs, restart]
+        default: status
       artifact_sha256:
         description: SHA-256 of the staged archive for stage or publish
         type: string
@@ -28,6 +38,8 @@ jobs:
     steps:
       - name: Verify one Shanghai host through the existing automation role
         env:
+          XJ_SERVICE: ${{ inputs.service }}
+          XJ_SERVICE_ACTION: ${{ inputs.service_action }}
           XJ_RELEASE_OPERATION: ${{ inputs.operation }}
           XJ_PREVIEW_ARCHIVE_SHA: ${{ inputs.artifact_sha256 }}
           XJ_PREVIEW_PAGE_SHA: ${{ inputs.page_sha256 }}
@@ -123,7 +135,7 @@ jobs:
               archive = os.environ.get("XJ_PREVIEW_ARCHIVE_SHA","")
               page = os.environ.get("XJ_PREVIEW_PAGE_SHA","")
               operation = os.environ.get("XJ_RELEASE_OPERATION") or "publish-review"
-              if operation not in ("stage","export","publish-review","recover-shanghai-runner","video-release-status","review-reload-status"):
+              if operation not in ("stage","export","publish-review","recover-shanghai-runner","video-release-status","review-reload-status","service-maintenance"):
                   raise Hold("UNKNOWN_RELEASE_OPERATION")
               values = (archive,page) if operation=="publish-review" else (archive,) if operation in ("stage","export") else ()
               if not all(re.fullmatch(r"[0-9a-f]{64}",value) for value in values):
@@ -144,6 +156,13 @@ jobs:
                   payload = base64.b64decode("aW1wb3J0IGhhc2hsaWIsIGpzb24sIG9zLCByZSwgc3RhdCwgc3VicHJvY2Vzcywgc3lzLCB0YXJmaWxlCmZyb20gcGF0aGxpYiBpbXBvcnQgUGF0aApzb3VyY2U9UGF0aCgiL3Zhci90bXAveGotdjUtbGVnYWN5LWRlbGV0ZS50bjRadkx1eC9jYW5kaWRhdGUudGd6IikKaWYgc291cmNlLmlzX3N5bWxpbmsoKSBvciBzb3VyY2Uuc3RhdCgpLnN0X3NpemU+NjQqMTAyNCoxMDI0OgogICAgcmFpc2UgU3lzdGVtRXhpdCgiVjVfQVJDSElWRV9OT1RfVFJVU1RFRCIpCmlmIGhhc2hsaWIuc2hhMjU2KHNvdXJjZS5yZWFkX2J5dGVzKCkpLmhleGRpZ2VzdCgpIT0iYjRhOWRlZWY0NDdkYzcyOGVjMmU5N2RmMDgzZDQwNjA2NDE5Mjg2NjNkNmI2YzQ5YzM2MjliY2U0ZGFhODUyZCI6CiAgICByYWlzZSBTeXN0ZW1FeGl0KCJWNV9BUkNISVZFX0RSSUZUIikKbWVtYmVycz1bXQp3aXRoIHRhcmZpbGUub3BlbihzdHIoc291cmNlKSwicjpneiIpIGFzIGFyY2hpdmU6CiAgICBmb3IgZW50cnkgaW4gYXJjaGl2ZToKICAgICAgICBpZiBsZW4obWVtYmVycyk+PTEyOCBvciBub3QgcmUuZnVsbG1hdGNoKHIiKD86XC4vKT9bQS1aYS16MC05Xy8uKy1dezEsMTgwfXxcLiIsZW50cnkubmFtZSkgb3IgIi4uIiBpbiBlbnRyeS5uYW1lLnNwbGl0KCIvIikgb3Igbm90IChlbnRyeS5pc2RpcigpIG9yIGVudHJ5LmlzZmlsZSgpKToKICAgICAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgiVjVfQVJDSElWRV9NRU1CRVJfUkVKRUNURUQiKQogICAgICAgIG1lbWJlcnMuYXBwZW5kKHsibmFtZSI6ZW50cnkubmFtZSwic2l6ZSI6ZW50cnkuc2l6ZX0pCnNlcnZpY2VzPXt9CmZvciB1bml0IGluICgieGotdmlkZW8tc2V0dGluZ3Muc2VydmljZSIsInhqLXY1LW1hZ3BpZS5zZXJ2aWNlIik6CiAgICByYXc9c3VicHJvY2Vzcy5jaGVja19vdXRwdXQoWyIvdXNyL2Jpbi9zeXN0ZW1jdGwiLCJzaG93Iix1bml0LCItcCIsIk1haW5QSUQiLCItcCIsIkZyYWdtZW50UGF0aCIsIi1wIiwiRHJvcEluUGF0aHMiXSxzdGRlcnI9c3VicHJvY2Vzcy5ERVZOVUxMLHRpbWVvdXQ9NSkuZGVjb2RlKCkKICAgIHByb3BlcnRpZXM9ZGljdChsaW5lLnNwbGl0KCI9IiwxKSBmb3IgbGluZSBpbiByYXcuc3BsaXRsaW5lcygpIGlmICI9IiBpbiBsaW5lKQogICAgcGlkPWludChwcm9wZXJ0aWVzLmdldCgiTWFpblBJRCIpIG9yIDApCiAgICBhcmd2PVBhdGgoIi9wcm9jIixzdHIocGlkKSwiY21kbGluZSIpLnJlYWRfYnl0ZXMoKS5zcGxpdChiIlwwIikgaWYgcGlkPjAgZWxzZSBbXQogICAgcGF0aHM9W10KICAgIGZvciBhcmcgaW4gYXJndjoKICAgICAgICBpZiByZS5mdWxsbWF0Y2gocmIiLyg/OnVzci8oPzpiaW58bG9jYWwvbGliZXhlYyl8b3B0KS9bQS1aYS16MC05Xy4vKy1dKyIsYXJnKToKICAgICAgICAgICAgcGF0aD1QYXRoKG9zLmZzZGVjb2RlKGFyZykpCiAgICAgICAgICAgIGlmIHBhdGguc3VmZml4IGluICgiLmNqcyIsIi5qcyIsIi5tanMiLCIucHkiKSBvciBwYXRoLm5hbWUgaW4gKCJub2RlIiwibm9kZS0yMiIsIm1hZ3BpZSIpOgogICAgICAgICAgICAgICAgcGF0aHMuYXBwZW5kKHN0cihwYXRoKSkKICAgIHNlcnZpY2VzW3VuaXRdPXsicnVubmluZyI6cGlkPjAsImVudHJ5X3BhdGhzIjpwYXRocywiZHJvcF9pbnMiOmxlbihwcm9wZXJ0aWVzLmdldCgiRHJvcEluUGF0aHMiLCIiKS5zcGxpdCgpKX0KZmFjdHM9eyJhcmNoaXZlX21lbWJlcnMiOm1lbWJlcnMsInNlcnZpY2VzIjpzZXJ2aWNlc30KcHJpbnQoanNvbi5kdW1wcyh7Imhvc3RuYW1lIjpvcy51bmFtZSgpLm5vZGVuYW1lLCJ1aWQiOm9zLmdldGV1aWQoKSwicHl0aG9uIjpsaXN0KHN5cy52ZXJzaW9uX2luZm9bOjNdKSwibm9uY2UiOk5PTkNFLCJ2aWRlb19yZWxlYXNlX3N0YXR1cyI6ZmFjdHN9KSkK").decode("ascii")
               if operation=="review-reload-status":
                   payload = base64.b64decode("aW1wb3J0IGpzb24sIG9zLCByZSwgc3VicHJvY2Vzcywgc3lzCmZyb20gcGF0aGxpYiBpbXBvcnQgUGF0aApjb25mPVBhdGgoIi9ldGMvbmdpbngvY29uZi5kL3ByMTIyLXh1YW5qdW5haS1odHRwcy5jb25mIikKcGFnZT1QYXRoKCIvdmFyL3d3dy94ai1yZXZpZXctMDA3ZGUzNDcvaW5kZXguaHRtbCIpCmJhY2t1cD1QYXRoKCIvdmFyL2xpYi94ai1jbG91ZC1yZWxlYXNlLWludGFrZS9uZ2lueC1wcmV2aWV3LTAwN2RlMzQ3LmJlZm9yZSIpCnZlcnNpb249IjAwN2RlMzQ3IgpwYXR0ZXJucz17InBlcm1pc3Npb25fZGVuaWVkIjpiInBlcm1pc3Npb24gZGVuaWVkIiwibm90X2ZvdW5kIjpiIm5vIHN1Y2ggZmlsZSIsIm9wZW5fZmFpbGVkIjpiIm9wZW4oKSIsInJld3JpdGVfY3ljbGUiOmIicmV3cml0ZSBvciBpbnRlcm5hbCByZWRpcmVjdGlvbiBjeWNsZSJ9Cm1hdGNoZXM9e2tleTowIGZvciBrZXkgaW4gcGF0dGVybnN9Cm1hdGNoZWQ9MApmb3IgcGF0aCBpbiAoUGF0aCgiL3Zhci9sb2cvbmdpbngvZXJyb3IubG9nIiksKToKICAgIGlmIG5vdCBwYXRoLmlzX2ZpbGUoKToKICAgICAgICBjb250aW51ZQogICAgd2l0aCBwYXRoLm9wZW4oInJiIikgYXMgZjoKICAgICAgICBmLnNlZWsobWF4KDAscGF0aC5zdGF0KCkuc3Rfc2l6ZS0xMDI0KjEwMjQpKQogICAgICAgIGZvciBsaW5lIGluIGY6CiAgICAgICAgICAgIGlmIHZlcnNpb24uZW5jb2RlKCkgbm90IGluIGxpbmU6CiAgICAgICAgICAgICAgICBjb250aW51ZQogICAgICAgICAgICBtYXRjaGVkKz0xCiAgICAgICAgICAgIGxvd2VyPWxpbmUubG93ZXIoKQogICAgICAgICAgICBmb3Iga2V5LHZhbHVlIGluIHBhdHRlcm5zLml0ZW1zKCk6CiAgICAgICAgICAgICAgICBtYXRjaGVzW2tleV0rPXZhbHVlIGluIGxvd2VyCmpvdXJuYWw9c3VicHJvY2Vzcy5ydW4oWyIvdXNyL2Jpbi9qb3VybmFsY3RsIiwiLXUiLCJuZ2lueC5zZXJ2aWNlIiwiLW4iLCI0MCIsIi0tbm8tcGFnZXIiLCItbyIsImNhdCJdLHN0ZG91dD1zdWJwcm9jZXNzLlBJUEUsc3RkZXJyPXN1YnByb2Nlc3MuREVWTlVMTCx0aW1lb3V0PTYpLnN0ZG91dC5sb3dlcigpCmZhY3RzPXsiYXNzZXRfZXhpc3RzIjpwYWdlLmlzX2ZpbGUoKSwiY29uZmlnX2hhc190YXJnZXQiOnZlcnNpb24gaW4gY29uZi5yZWFkX3RleHQoKSwicHJpb3JfcmVzdG9yZWQiOmJhY2t1cC5pc19maWxlKCkgYW5kIGJhY2t1cC5yZWFkX2J5dGVzKCk9PWNvbmYucmVhZF9ieXRlcygpLCJuZXdfZXJyb3JfbG9nX3Jvd3MiOm1hdGNoZWQsImVycm9ycyI6bWF0Y2hlcywicmVsb2FkX2Vycm9ycyI6bGVuKHJlLmZpbmRhbGwocmIiKD86ZmFpbGVkIHRvIHJlbG9hZHxlbWVyZ3xiaW5kXChcKS4rZmFpbGVkKSIsam91cm5hbCkpfQpwcmludChqc29uLmR1bXBzKHsiaG9zdG5hbWUiOm9zLnVuYW1lKCkubm9kZW5hbWUsInVpZCI6b3MuZ2V0ZXVpZCgpLCJweXRob24iOmxpc3Qoc3lzLnZlcnNpb25faW5mb1s6M10pLCJub25jZSI6Tk9OQ0UsInZpZGVvX3JlbGVhc2Vfc3RhdHVzIjpmYWN0c30pKQo=").decode("ascii")
+              if operation=="service-maintenance":
+                  service=os.environ.get("XJ_SERVICE")
+                  action=os.environ.get("XJ_SERVICE_ACTION")
+                  if service not in ("nginx","video-settings","magpie","customer-center","delivery-center") or action not in ("status","logs","restart"):
+                      raise Hold("INVALID_MAINTENANCE_TARGET")
+                  body=base64.b64decode("aW1wb3J0IGpzb24sIG9zLCByZSwgc3VicHJvY2Vzcywgc3lzCnNlcnZpY2UgPSB7Im5naW54Ijoibmdpbnguc2VydmljZSIsInZpZGVvLXNldHRpbmdzIjoieGotdmlkZW8tc2V0dGluZ3Muc2VydmljZSIsIm1hZ3BpZSI6InhqLXY1LW1hZ3BpZS5zZXJ2aWNlIiwKICAgICAgICAgICAiY3VzdG9tZXItY2VudGVyIjoieHVhbmp1bi1jdXN0b21lci1jZW50ZXIuc2VydmljZSIsImRlbGl2ZXJ5LWNlbnRlciI6Inh1YW5qdW4tY3VzdG9tZXItZGVsaXZlcnkuc2VydmljZSJ9LmdldChTRVJWSUNFKQppZiBzZXJ2aWNlIGlzIE5vbmUgb3IgQUNUSU9OIG5vdCBpbiAoInN0YXR1cyIsImxvZ3MiLCJyZXN0YXJ0Iik6CiAgICByYWlzZSBTeXN0ZW1FeGl0KCJJTlZBTElEX01BSU5URU5BTkNFX1RBUkdFVCIpCmRlZiBjb21tYW5kKGFyZ3YpOgogICAgcmV0dXJuIHN1YnByb2Nlc3MuY2hlY2tfb3V0cHV0KGFyZ3Ysc3RkZXJyPXN1YnByb2Nlc3MuREVWTlVMTCx0aW1lb3V0PTE1KQpkZWYgc3RhdHVzKCk6CiAgICBvdXRwdXQ9Y29tbWFuZChbIi91c3IvYmluL3N5c3RlbWN0bCIsInNob3ciLHNlcnZpY2UsIi1wIiwiTG9hZFN0YXRlIiwiLXAiLCJBY3RpdmVTdGF0ZSIsIi1wIiwiU3ViU3RhdGUiLCItcCIsIk1haW5QSUQiLCItcCIsIk5SZXN0YXJ0cyJdKS5kZWNvZGUoKQogICAga2V5cz17IkxvYWRTdGF0ZSIsIkFjdGl2ZVN0YXRlIiwiU3ViU3RhdGUiLCJNYWluUElEIiwiTlJlc3RhcnRzIn0KICAgIGZpZWxkcz1kaWN0KGxpbmUuc3BsaXQoIj0iLDEpIGZvciBsaW5lIGluIG91dHB1dC5zcGxpdGxpbmVzKCkgaWYgIj0iIGluIGxpbmUpCiAgICBpZiBmaWVsZHMuZ2V0KCJMb2FkU3RhdGUiKSE9ImxvYWRlZCI6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgiU0VSVklDRV9OT1RfTE9BREVEIikKICAgIHJldHVybiB7a2V5OnZhbHVlIGZvciBrZXksdmFsdWUgaW4gZmllbGRzLml0ZW1zKCkgaWYga2V5IGluIGtleXMgYW5kIHJlLmZ1bGxtYXRjaChyIltBLVphLXowLTlfLV17MSwzMn0iLHZhbHVlKX0KcmVzdWx0PXN0YXR1cygpCmlmIEFDVElPTj09InJlc3RhcnQiOgogICAgaWYgcmVzdWx0LmdldCgiQWN0aXZlU3RhdGUiKSE9ImFjdGl2ZSI6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgiU0VSVklDRV9OT1RfQUNUSVZFIikKICAgIGNvbW1hbmQoWyIvdXNyL2Jpbi9zeXN0ZW1jdGwiLCJyZXN0YXJ0IixzZXJ2aWNlXSkKICAgIHJlc3VsdD1zdGF0dXMoKQogICAgaWYgcmVzdWx0LmdldCgiQWN0aXZlU3RhdGUiKSE9ImFjdGl2ZSI6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgiU0VSVklDRV9SRVNUQVJUX05PVF9IRUFMVEhZIikKaWYgQUNUSU9OPT0ibG9ncyI6CiAgICByYXc9Y29tbWFuZChbIi91c3IvYmluL2pvdXJuYWxjdGwiLCItcSIsIi0tbm8tcGFnZXIiLCItdSIsc2VydmljZSwiLW4iLCIxMDAiLCItbyIsImpzb24iLCItLW91dHB1dC1maWVsZHM9UFJJT1JJVFkiXSkKICAgIHJvd3M9W2pzb24ubG9hZHMobGluZSkgZm9yIGxpbmUgaW4gcmF3LnNwbGl0bGluZXMoKV0KICAgIHJlc3VsdFsiam91cm5hbF9yZWNvcmRzIl09bGVuKHJvd3MpCiAgICByZXN1bHRbImVycm9yX3ByaW9yaXR5X3JlY29yZHMiXT1zdW0oc3RyKHJvdy5nZXQoIlBSSU9SSVRZIikpIGluICgiMCIsIjEiLCIyIiwiMyIpIGZvciByb3cgaW4gcm93cykKcHJpbnQoanNvbi5kdW1wcyh7Imhvc3RuYW1lIjpvcy51bmFtZSgpLm5vZGVuYW1lLCJ1aWQiOm9zLmdldGV1aWQoKSwicHl0aG9uIjpsaXN0KHN5cy52ZXJzaW9uX2luZm9bOjNdKSwibm9uY2UiOk5PTkNFLCJtYWludGVuYW5jZSI6eyJ1bml0IjpzZXJ2aWNlLCJhY3Rpb24iOkFDVElPTiwicmVzdWx0IjpyZXN1bHR9fSkpCg==").decode("ascii")
+                  payload="SERVICE="+repr(service)+"\nACTION="+repr(action)+"\n"+body
               return "#!/bin/sh\nset -eu\n/usr/bin/python3 -IB - <<'XJ_INTAKE'\nNONCE=" + repr(nonce) + "\nARCHIVE_DIGEST=" + repr(archive) + "\nPAGE_DIGEST=" + repr(page) + "\n" + payload + "XJ_INTAKE\n"
           
           
@@ -162,6 +181,7 @@ jobs:
               base = {'hostname','uid','python','nonce'}
               fields = ({'staged','already_staged','artifact_sha256','artifact_bytes'} if operation=="stage"
                         else {'exported','artifact_sha256','artifact_bytes'} if operation=='export'
+                        else {'maintenance'} if operation=='service-maintenance'
                         else {'video_release_status'} if operation in ('video-release-status','review-reload-status')
                         else {'matches','candidate_units','active','restarted'} if operation=='recover-shanghai-runner'
                         else {'published','already_published','page_sha256'})
@@ -191,6 +211,10 @@ jobs:
                   if not isinstance(data['video_release_status'],dict):
                       raise Hold("VIDEO_RELEASE_RECEIPT_SCHEMA")
                   return {key: data[key] for key in fields | {'uid'}}
+              if operation=="service-maintenance":
+                  if not isinstance(data["maintenance"],dict) or data["maintenance"].get("action")!=os.environ.get("XJ_SERVICE_ACTION"):
+                      raise Hold("MAINTENANCE_RECEIPT_SCHEMA")
+                  return {key:data[key] for key in fields | {"uid"}}
               if data['published'] is not True or type(data['already_published']) is not bool or data['page_sha256']!=page:
                   raise Hold('PREVIEW_RECEIPT_SCHEMA')
               return {key: data[key] for key in ('uid','published','already_published','page_sha256')}
@@ -268,7 +292,7 @@ jobs:
                          'production_service_actions': 0, 'deployment_performed': False}
               for row in rows:
                   print(json.dumps({key: row.get(key) for key in
-                                    ('status','stage','uid','invoke_id','error_code','api_error_code','video_release_status','exported','staged','already_staged','artifact_sha256','artifact_bytes','matches','candidate_units','active','restarted','published','already_published','page_sha256','diagnosis')}), flush=True)
+                                    ('status','stage','uid','invoke_id','error_code','api_error_code','maintenance','video_release_status','exported','staged','already_staged','artifact_sha256','artifact_bytes','matches','candidate_units','active','restarted','published','already_published','page_sha256','diagnosis')}), flush=True)
               return 0 if receipt['status'] == 'PASS' else 2
           
           
