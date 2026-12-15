@@ -1,0 +1,210 @@
+name: F 0.13.63 development upload via Shanghai artifact carrier
+on:
+  push:
+    branches: [codex/f-r4-shanghai-v1-intake-20261210]
+    paths: [.github/workflows/f-01363-shanghai-carried-upload.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: f17-wx-development-0130-single
+  cancel-in-progress: false
+jobs:
+  carrier:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      digest: ${{ steps.pack.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - id: pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          git archive --format=zip -o "$RUNNER_TEMP/f-01363-upload-control.zip" "$GITHUB_SHA" -- scripts/community_mini_key.cjs
+          echo "digest=$(sha256sum "$RUNNER_TEMP/f-01363-upload-control.zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f-01363-upload-control-${{ github.run_id }}
+          path: ${{ runner.temp }}/f-01363-upload-control.zip
+          retention-days: 1
+  upload-once:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    needs: carrier
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 12
+    steps:
+      - name: Verify original Shanghai CI host and identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(hostname -s)" = iZvt5t8tlrm8oiZ
+          test "$(id -un)" = githubrunner
+          test "$(id -u)" -ne 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: f-01363-upload-control-${{ github.run_id }}
+          path: ${{ runner.temp }}/f-01363-upload-control-${{ github.run_id }}
+      - name: Upload the delivered preview tree as development only
+        shell: bash
+        env:
+          ZIP_SHA: ${{ needs.carrier.outputs.digest }}
+          WECHAT_MINIPROGRAM_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
+          WECHAT_MINIPROGRAM_PRIVATE_KEY: ${{ secrets.WECHAT_MINIPROGRAM_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          base="$HOME/.f17-intake-738aa53e-20261206"
+          previous=( "$base"/f-01362-development-49530382127-* )
+          test "${#previous[@]}" = 1
+          source="${previous[0]}"
+          stage="$(mktemp -d "$base/f-01363-development-$GITHUB_RUN_ID-XXXXXX")"
+          control="$RUNNER_TEMP/f-01363-upload-control-$GITHUB_RUN_ID"
+          test "$(sha256sum "$control/f-01363-upload-control.zip" | cut -d' ' -f1)" = "$ZIP_SHA"
+          unzip -p "$control/f-01363-upload-control.zip" scripts/community_mini_key.cjs > "$control/community_mini_key.cjs"
+          cp -a -- "$source/project" "$stage/project"
+          cp -- "$source/candidate-preview-proof.json" "$stage/candidate-preview-proof.json"
+          cp -- "$source/target-tree.txt" "$stage/target-tree.txt"
+          ln -s -- "$(readlink -f -- "$source/sdk")" "$stage/sdk"
+          cat > "$stage/apply-poster.py" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          
+          root = Path(sys.argv[1]) / 'pages'
+          files = json.loads("{\"load\":\"    if(!entryView&&options.platform_mall==='1'&&options.scene===PLATFORM_MALL_SCENE){\\n      const revision=Number(options.mall_revision),unit=Number(options.mall_unit);\\n      const offer=typeof options.mall_item==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(options.mall_item)&&\\n        Number.isSafeInteger(revision)&&revision>0&&Number.isSafeInteger(unit)&&unit>0?\\n        {item_id:options.mall_item,revision,unit_minor:unit}:null;\\n      return this.openPlatformMall({platform_self_operated:true,scene:PLATFORM_MALL_SCENE},offer);\\n    }\\n\",\"mall\":\"  async openPlatformMall(record,offer){\\n    if(!record||record.platform_self_operated!==true||typeof record.scene!=='string'||!/^[A-Za-z0-9_-]{1,32}$/.test(record.scene))return;\\n    if(entryView==='recommendations'){\\n      if(record.scene!==PLATFORM_MALL_SCENE||this._mallNavigationPending)return;\\n      this._mallNavigationPending=true;\\n      const item=offer?'&mall_item='+encodeURIComponent(offer.item_id)+'&mall_revision='+offer.revision+'&mall_unit='+offer.unit_minor:'';\\n      return wx.navigateTo({url:'/pages/checkout/index?view=services&scene='+encodeURIComponent(record.scene)+'&platform_mall=1'+item,\\n        complete:()=>{this._mallNavigationPending=false;},fail:()=>this.setData({detailError:'暂时无法打开购买页面，请重试。'})});\\n    }\\n\",\"profile\":\"  async readMerchantEntry(epoch,attempt){\\n    if(!this.session||!this.data.authenticated)return;\\n    const oldNative=this._boundMerchant;\\n    const nativeCurrent=()=>oldNative&&oldNative.direct&&this._boundMerchant===oldNative&&\\n      !this._dead&&!this._sceneStale&&this.data.authenticated&&this.session===oldNative.request.session&&\\n      this._loginAttempt===oldNative.request.attempt&&(this.scene||'')===oldNative.request.scene&&\\n      getApp().globalData.scene===oldNative.request.globalScene&&auth.active(oldNative.request.epoch)&&\\n      oldNative.request.generation!==null&&this.session.getGeneration()===oldNative.request.generation&&this.session.isAuthenticated();\\n    const stillRecent=()=>Date.now()-oldNative.verifiedAt>=0&&Date.now()-oldNative.verifiedAt<60000;\\n    const keepNative=this.data.merchantEntry==='ready'&&nativeCurrent();\\n    const transient=e=>e&&e.code!=='ACCESS_DENIED'&&e.message!=='SESSION_EXPIRED'&&e.message!=='SIGNED_OUT'&&\\n      (e.networkKind==='TIMEOUT'||[408,502,503,504].includes(e.httpStatus||e.statusCode||e.accessHttpStatus));\\n    const clearBound=()=>{this._boundMerchant=null;};\\n    let phase='OWNER_MINE';\\n    const note=e=>{\\n      const reason=e&&e.code==='ACCESS_DENIED'?'ACCESS_DENIED':transient(e)?'TIMEOUT_OR_UPSTREAM':null;\\n      if(reason&&typeof console!=='undefined'&&typeof console.debug==='function')\\n        console.debug('MERCHANT_ENTRY_DISCOVERY',phase,reason);\\n    };\\n    const unavailable={merchantEntry:'unknown',merchantEntryLabel:'商家服务',merchantEntryHint:'暂时无法确认门店，请稍后再试'};\\n    const applicationProgress={merchantEntry:'progress',merchantEntryLabel:'入驻进度',merchantEntryHint:'查看申请及门店开通状态'};\\n    const workspaceUnavailable={merchantEntry:'workspace-unavailable',merchantEntryLabel:'商家工作台',merchantEntryHint:'暂时无法确认工作台权限，点击重试'};\\n    const request={session:this.session,scene:this.scene||'',epoch,attempt,generation:typeof this.session.getGeneration==='function'?this.session.getGeneration():null,globalScene:getApp().globalData.scene};this._merchantRequest=request;this._merchantTarget=null;if(!keepNative)clearBound();\\n    // Empty-scene sessions are valid for onboarding, never a fabricated workspace.\\n    const valid=()=>!this._dead&&!this._sceneStale&&this._merchantRequest===request&&this.session===request.session&&(this.scene||'')===request.scene&&auth.active(epoch)&&attempt===this._loginAttempt&&getApp().globalData.scene===request.globalScene&&(request.generation===null||request.session.getGeneration()===request.generation);\\n    this.setData(keepNative?{merchantEntryPending:true}:{merchantEntry:'unknown',merchantEntryPending:true,merchantEntryLabel:'商家服务',merchantEntryHint:'正在确认门店'});\\n    try{\\n      let exact=null,exactGrant=null,nativeRead=null,hasOpenedApplication=false;\\n      try{\\n        const applications=[],cursors=new Set();\\n        let cursor=null;\\n        do{\\n          const page=await request.session.merchant('','onboarding',{operation:'mine',params:cursor?{cursor}:{}});\\n          if(!valid())return;\\n          if(!Array.isArray(page?.applications)||page.applications.some(row=>!row||typeof row.application!=='string'||typeof row.status!=='string'))throw Error('入驻申请返回未确认');\\n          applications.push(...page.applications);\\n          cursor=page.next_cursor??null;\\n          if(cursor!==null&&(typeof cursor!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(cursor)||cursors.has(cursor)))throw Error('入驻申请分页未确认');\\n          if(cursor)cursors.add(cursor);\\n        }while(cursor);\\n        nativeRead={applications,next_cursor:null};\\n        const byWorkspace=new Map();\\n        for(const row of applications){\\n          let application=row;\\n          let target=auth.openingTarget(application);\\n          if(!target&&typeof row?.application==='string'&&\\n            (row.opening_state==='OPENED'||auth.hasOnboardingProgress(row))){\\n            application=await request.session.merchant('','onboarding',{operation:'read',params:{application:row.application}});\\n            if(!valid())return;\\n            if(application?.application!==row.application)throw Error('APPLICATION_IDENTITY_MISMATCH');\\n            target=auth.openingTarget(application);\\n          }\\n          if(application?.opening_state==='OPENED')hasOpenedApplication=true;\\n          if(target)byWorkspace.set(JSON.stringify([target.scene,target.workspace]),{application,target});\\n        }\\n        const workspaces=[];\\n        for(const item of byWorkspace.values()){\\n          const {scene,workspace}=item.target;\\n          let granted;\\n          try{granted=await request.session.merchant(scene,'workspaces',{});}\\n          catch(error){\\n            if(!valid())return;\\n            if(error.accessHttpStatus===403&&error.sessionPreserved===true)continue;\\n            throw error;\\n          }\\n          if(!valid())return;\\n          const native=/^wxn_[a-f0-9]{28}$/.test(scene);\\n          if(Array.isArray(granted?.workspaces)&&granted.workspaces.includes(workspace)&&\\n            (!native||(granted.workspaces.length===1&&/^wxw_[a-f0-9]{48}$/.test(workspace)))){\\n            workspaces.push({...item,granted});\\n          }\\n        }\\n        const inCurrentScene=request.scene?workspaces.filter(item=>item.target.scene===request.scene):[];\\n        const match=inCurrentScene.length===1?inCurrentScene[0]:workspaces.length===1?workspaces[0]:null;\\n        if(match){exact=match.application;exactGrant=match.granted;}\\n        else if(workspaces.length){\\n          clearBound();\\n          this._merchantOptions={items:workspaces,request};\\n          this.setData({merchantEntry:'choose',merchantEntryLabel:'商家工作台',merchantEntryHint:'选择已开通的门店'});\\n          return;\\n        }\\n        if(byWorkspace.size&&!workspaces.length){clearBound();this.setData(workspaceUnavailable);return;}\\n      }catch(e){if(!valid())return;throw e;}\\n      if(exact){\\n        phase='EXACT_WORKSPACE';\\n        const direct=nativeOpeningTarget(exact);\\n        // Retain a verified route only when a transient reply concerns same app/workspace.\\n        if(keepNative&&(!direct||direct.scene!==oldNative.direct.scene||direct.workspace!==oldNative.direct.workspace||\\n           exact.application!==oldNative.exact.application))clearBound();\\n        this._boundMerchant={exact,request,direct,granted:exactGrant,verifiedAt:Date.now()};\\n        this.setData({merchantEntry:'ready',merchantEntryLabel:'商家工作台',merchantEntryHint:'管理已授权门店的日常经营'});return;\\n      }\\n      clearBound();\\n      if(request.scene){\\n        phase='CURRENT_WORKSPACE';\\n        const workspace=await request.session.merchant(request.scene,'workspaces',{});\\n        if(!valid())return;\\n        if(!workspace||!Array.isArray(workspace.workspaces)||workspace.workspaces.some(x=>typeof x!=='string'||!x))throw Error('商家授权返回未确认');\\n        if(workspace.workspaces.length){this.setData({merchantEntry:'ready',merchantEntryLabel:'商家工作台',merchantEntryHint:'管理已授权门店的日常经营'});return;}\\n      }\\n      const defaults=this._merchantDefaultContext;\\n      if(!request.globalScene&&defaults&&defaults.scene===request.scene&&defaults.session===request.session&&defaults.epoch===epoch&&defaults.attempt===attempt&&defaults.generation===request.generation){\\n        phase='LEGACY_DISCOVERY';\\n        const target=await discover(defaults.r,request.scene,scene=>request.session.merchant(scene,'workspaces',{}),valid);\\n        if(!valid())return;\\n        if(target){this._merchantTarget={...target,request};this.setData({merchantEntry:'ready',merchantEntryLabel:'商家工作台',merchantEntryHint:'管理已授权门店的日常经营'});return;}\\n      }\\n      phase='APPLICATION_LIST';\\n      const result=nativeRead;\\n      if(!valid())return;\\n      if(!result||!Array.isArray(result.applications)||result.applications.some(a=>!a||typeof a.application!=='string'||typeof a.status!=='string'))throw Error('入驻申请返回未确认');\\n      if(!result.applications.length&&result.next_cursor!=null){this.setData(unavailable);return;}\\n      this.setData(hasOpenedApplication?workspaceUnavailable:result.applications.some(auth.hasOnboardingProgress)?applicationProgress:{merchantEntry:'none',merchantEntryLabel:'申请入驻',merchantEntryHint:'开始申请成为商家'});\\n    }catch(e){note(e);if(valid()&&!(keepNative&&nativeCurrent()&&stillRecent()&&transient(e))){clearBound();this.setData(unavailable);}}\\n    finally{\\n      if(valid()){this._merchantRequest=null;this.setData({merchantEntryPending:false});}\\n      else if(this._merchantRequest===request&&this.session===request.session&&this._loginAttempt===request.attempt){\\n        this._merchantRequest=null;this._merchantTarget=null;clearBound();\\n        this.setData({...unavailable,merchantEntryPending:false});\\n      }\\n    }\\n  },\\n\",\"wxml\":\"<view wx:if=\\\"{{!nativeCollectionEntry}}\\\" class=\\\"xj-nav\\\"><button class=\\\"nav-item {{activeSection==='home'?'is-active':''}}\\\" data-section=\\\"home\\\" bindtap=\\\"navigateSection\\\"><view class=\\\"nav-icon icon-home\\\"></view><text>首页</text></button><button class=\\\"nav-item {{activeSection==='recommendations'?'is-active':''}}\\\" data-section=\\\"recommendations\\\" bindtap=\\\"navigateSection\\\"><view class=\\\"nav-icon icon-recommendations\\\"></view><text>推荐</text></button><button class=\\\"nav-item {{activeSection==='orders'?'is-active':''}}\\\" data-section=\\\"orders\\\" bindtap=\\\"navigateSection\\\"><view class=\\\"nav-icon icon-orders\\\"></view><text>订单</text></button><button class=\\\"nav-item {{activeSection==='profile'?'is-active':''}}\\\" data-section=\\\"profile\\\" bindtap=\\\"navigateSection\\\"><view class=\\\"nav-icon icon-profile\\\"></view><text>我的</text></button></view>\\n<view wx:if=\\\"{{viewMode!=='store-detail'}}\\\" class=\\\"page recommendations-page\\\" style=\\\"padding-bottom:180rpx;box-sizing:border-box;\\\">\\n  <view class=\\\"recommend-section\\\">\\n    <text class=\\\"recommend-section-title\\\">爱心积分商城</text>\\n    <view wx:if=\\\"{{localShowcase}}\\\" class=\\\"card shop-card recommend-card\\\" bindtap=\\\"openLocalShowcase\\\" role=\\\"button\\\" aria-label=\\\"查看白心蜜柚商品详情\\\">\\n      <image class=\\\"shop-photo-placeholder recommend-product-image\\\" src=\\\"{{localShowcase.image}}\\\" mode=\\\"aspectFill\\\"/>\\n      <view class=\\\"shop-copy\\\">\\n        <text class=\\\"recommend-item-name\\\">{{localShowcase.productName}}</text>\\n        <text class=\\\"recommend-price\\\">¥{{localShowcase.displayPrice}} / 份</text>\\n      </view>\\n      <text class=\\\"recommend-chevron\\\" aria-hidden=\\\"true\\\">›</text>\\n    </view>\\n  </view>\\n  <view class=\\\"recommend-section\\\">\\n    <text class=\\\"recommend-section-title\\\">附近爱心商家</text>\\n    <scroll-view wx:if=\\\"{{sessionReady && (visibleDirectoryCount || categoryId) && categories.length}}\\\" scroll-x class=\\\"industry-tabs\\\">\\n      <button data-id=\\\"\\\" bindtap=\\\"chooseCategory\\\" class=\\\"{{!categoryId?'selected':''}}\\\">全部</button>\\n      <button wx:for=\\\"{{categories}}\\\" wx:key=\\\"id\\\" data-id=\\\"{{item.id}}\\\" bindtap=\\\"chooseCategory\\\" class=\\\"{{categoryId===item.id?'selected':''}}\\\">{{item.name}}</button>\\n    </scroll-view>\\n    <view wx:if=\\\"{{directoryState==='LOADING' && !visibleDirectoryCount}}\\\" class=\\\"card recommend-state\\\" aria-live=\\\"polite\\\">正在查找附近爱心商家…</view>\\n    <view wx:elif=\\\"{{directoryState==='FAILED' || (directoryState==='NOT_QUERIED' && !sessionReady)}}\\\" class=\\\"card recommend-state\\\">\\n      <text>暂时无法查看附近爱心商家。</text>\\n      <button class=\\\"text-link\\\" bindtap=\\\"retryRecommendations\\\">再试一次</button>\\n    </view>\\n    <view wx:elif=\\\"{{directoryState==='READY' && !visibleDirectoryCount && !directoryMore}}\\\" class=\\\"card recommend-state\\\">\\n      <text>{{categoryId?'这个分类暂时没有门店。':'暂无可展示的门店。'}}</text>\\n    </view>\\n    <block wx:for=\\\"{{directory}}\\\" wx:key=\\\"id\\\">\\n      <view wx:if=\\\"{{item.visible!==false}}\\\" class=\\\"card shop-card recommend-card\\\" data-id=\\\"{{item.id}}\\\" bindtap=\\\"openRecommendation\\\" role=\\\"button\\\">\\n        <image wx:if=\\\"{{item.storefront_photo}}\\\" class=\\\"recommend-product-image\\\" src=\\\"{{item.storefront_photo}}\\\" mode=\\\"aspectFill\\\"/><image wx:elif=\\\"{{!item.storefront_photo && (item.name === '益亩田' || item.name === '垫江县益亩田农产品经营部' || item.name === '垫江县益亩田农产品经营部(个体工商户)' || item.name === '垫江县益亩田农产品经营部（个体工商户）')}}\\\" class=\\\"recommend-product-image\\\" src=\\\"/assets/yimutian-introduction.jpg\\\" mode=\\\"aspectFit\\\" aria-label=\\\"益亩田门店介绍封面\\\"/><image wx:elif=\\\"{{!item.storefront_photo && (item.name === '渝北区玄钧科技工作室' || item.name === '渝北区玄钧科技工作室（个体工商户）' || item.name === '渝北区玄钧科技工作室(个体工商户)' || item.name === '渝北区玄钧科技工作室 （个体工商户）')}}\\\" class=\\\"recommend-product-image\\\" src=\\\"/assets/xuanjun-introduction.jpg\\\" mode=\\\"aspectFit\\\" aria-label=\\\"玄钧科技门店介绍封面\\\"/><view wx:else class=\\\"recommend-store-icon\\\" aria-hidden=\\\"true\\\">店</view>\\n        <view class=\\\"shop-copy\\\">\\n          <text class=\\\"recommend-item-name\\\">{{item.name}}</text>\\n          <text wx:if=\\\"{{item.category_name}}\\\" class=\\\"recommend-item-caption\\\">{{item.category_name}}</text>\\n          <text wx:if=\\\"{{item.description}}\\\" class=\\\"recommend-item-caption\\\">{{item.description}}</text>\\n        </view>\\n        <text class=\\\"recommend-chevron\\\" aria-hidden=\\\"true\\\">›</text>\\n      </view>\\n    </block>\\n    <button wx:if=\\\"{{directoryMore}}\\\" bindtap=\\\"loadDirectory\\\" data-more=\\\"true\\\" disabled=\\\"{{directoryState==='LOADING'}}\\\">查看更多</button>\\n  </view>\\n</view>\\n<view wx:else class=\\\"page\\\" style=\\\"padding-bottom:180rpx;box-sizing:border-box;\\\"><button class=\\\"text-link\\\" bindtap=\\\"backRecommendations\\\">‹ 返回店铺列表</button><view wx:if=\\\"{{localShowcaseDetail&&!(detailState==='READY'&&selectedRecommendation&&selectedRecommendation.platform_showcase)}}\\\" class=\\\"showcase-detail\\\"><view class=\\\"hero\\\"><text class=\\\"title\\\">{{localShowcase.productName}}</text></view><image class=\\\"showcase-cover\\\" src=\\\"{{localShowcase.image}}\\\" mode=\\\"widthFix\\\" aria-label=\\\"白心蜜柚\\\"/><view class=\\\"card\\\"><text class=\\\"showcase-price\\\">¥{{localShowcase.displayPrice}} / 份</text><text class=\\\"description\\\">{{localShowcase.description}}</text><button wx:if=\\\"{{localMallOffer}}\\\" class=\\\"primary\\\" bindtap=\\\"buyShowcaseItem\\\" disabled=\\\"{{pending}}\\\">立即购买</button><text wx:else class=\\\"hint\\\">展示数量：{{localShowcase.displayQuantity}} 份</text></view><view wx:if=\\\"{{detailState==='LOADING'}}\\\" class=\\\"hint\\\">商品资料正在同步…</view></view><view wx:if=\\\"{{detailState==='LOADING'&&!localShowcaseDetail}}\\\" class=\\\"card\\\">正在加载店铺资料…</view><view wx:elif=\\\"{{detailState==='READY'&&selectedRecommendation&&selectedRecommendation.platform_showcase}}\\\" class=\\\"showcase-detail\\\"><view class=\\\"hero\\\"><text class=\\\"showcase-label\\\">{{selectedRecommendation.showcase_item.purchase_offer ? '平台自营' : '仅展示 · 无交易'}}</text><text class=\\\"title\\\">{{selectedRecommendation.showcase_item.name}}</text></view><image wx:if=\\\"{{!selectedRecommendation.showcase_item.gallery}}\\\" class=\\\"showcase-cover\\\" src=\\\"{{selectedRecommendation.showcase_item.image_data}}\\\" mode=\\\"widthFix\\\"/><view class=\\\"card\\\"><text class=\\\"showcase-price\\\">¥{{selectedRecommendation.showcase_item.price_yuan}} / 份</text><text class=\\\"description\\\">{{selectedRecommendation.showcase_item.description}}</text><button wx:if=\\\"{{selectedRecommendation.showcase_item.purchase_offer}}\\\" class=\\\"primary\\\" bindtap=\\\"buyShowcaseItem\\\" disabled=\\\"{{pending}}\\\">立即购买</button><text wx:else class=\\\"hint\\\">展示库存：{{selectedRecommendation.showcase_item.quantity_label}} 份</text></view><view wx:for=\\\"{{selectedRecommendation.showcase_item.gallery}}\\\" wx:key=\\\"image_data\\\" class=\\\"card showcase-gallery\\\"><image src=\\\"{{item.image_data}}\\\" mode=\\\"widthFix\\\"/><text class=\\\"section-title\\\">{{item.label}}</text><text class=\\\"hint\\\">{{item.credit}}</text></view></view><view wx:elif=\\\"{{detailState==='READY'&&selectedRecommendation}}\\\"><image wx:if=\\\"{{selectedRecommendation.storefront_photo}}\\\" class=\\\"detail-photo\\\" src=\\\"{{selectedRecommendation.storefront_photo}}\\\" mode=\\\"aspectFit\\\"/><view wx:elif=\\\"{{!selectedRecommendation.storefront_photo && (selectedRecommendation.name === '益亩田' || selectedRecommendation.name === '垫江县益亩田农产品经营部' || selectedRecommendation.name === '垫江县益亩田农产品经营部(个体工商户)' || selectedRecommendation.name === '垫江县益亩田农产品经营部（个体工商户）')}}\\\" class=\\\"card\\\"><image class=\\\"showcase-cover\\\" src=\\\"/assets/yimutian-introduction.jpg\\\" mode=\\\"widthFix\\\" aria-label=\\\"益亩田门店介绍封面\\\"/><text class=\\\"hint\\\">门店介绍封面</text></view><view wx:elif=\\\"{{!selectedRecommendation.storefront_photo && (selectedRecommendation.name === '渝北区玄钧科技工作室' || selectedRecommendation.name === '渝北区玄钧科技工作室（个体工商户）' || selectedRecommendation.name === '渝北区玄钧科技工作室(个体工商户)' || selectedRecommendation.name === '渝北区玄钧科技工作室 （个体工商户）')}}\\\" class=\\\"card\\\"><image class=\\\"showcase-cover\\\" src=\\\"/assets/xuanjun-introduction.jpg\\\" mode=\\\"widthFix\\\" aria-label=\\\"玄钧科技门店介绍封面\\\"/><text class=\\\"hint\\\">门店介绍封面</text></view><image wx:elif=\\\"{{selectedRecommendation.is_demo&&!demoPhotoFailed}}\\\" class=\\\"detail-photo\\\" src=\\\"{{demoImagePath}}\\\" mode=\\\"aspectFill\\\" binderror=\\\"demoImageError\\\"/><view wx:else class=\\\"shop-photo-placeholder detail-photo\\\"><view class=\\\"storefront-symbol\\\" aria-label=\\\"商家图标\\\">⌂</view></view><view class=\\\"hero\\\"><text class=\\\"title\\\">{{selectedRecommendation.name}}</text><text wx:if=\\\"{{selectedRecommendation.category_name}}\\\" class=\\\"subtitle\\\">{{selectedRecommendation.category_name}}</text></view><view wx:if=\\\"{{selectedRecommendation.description && selectedRecommendation.description!==selectedRecommendation.name}}\\\" class=\\\"card\\\"><text class=\\\"section-title\\\">关于这家店</text><text class=\\\"description\\\">{{selectedRecommendation.description}}</text></view></view><view wx:elif=\\\"{{detailState==='READY'&&sceneStorefront}}\\\"><view class=\\\"shop-photo-placeholder detail-photo\\\"><view class=\\\"storefront-symbol\\\" aria-label=\\\"商家图标\\\">⌂</view></view><view class=\\\"hero\\\"><text class=\\\"title\\\">{{sceneStorefront.name}}</text><text class=\\\"subtitle\\\">门店介绍</text></view><view class=\\\"card\\\"><text class=\\\"section-title\\\">关于这家店</text><text class=\\\"description\\\">{{sceneStorefront.description}}</text></view></view><view wx:if=\\\"{{!(localShowcaseDetail&&localShowcase)&&(detailState==='FAILED'||detailState==='NOT_QUERIED')}}\\\" class=\\\"card\\\"><text>{{detailError||'店铺资料暂时无法加载，请返回重试。'}}</text><button bindtap=\\\"retryStoreDetail\\\">重新加载</button></view></view>\\n\"}")
+          
+          def put(target, original, revised):
+              if b'\r\n' in original:
+                  revised = revised.replace(b'\n', b'\r\n')
+              target.write_bytes(revised)
+          
+          target = root / 'profile/index.js'
+          original = target.read_bytes()
+          normalized = original.replace(b'\r\n', b'\n')
+          start = normalized.index(b'  async readMerchantEntry(')
+          end = normalized.index(b'  async openMerchantEntry(', start)
+          assert b'const byWorkspace=new Map();' in normalized[start:end]
+          assert b'let exact=null,nativeRead=null,hasOpenedApplication=false;' in normalized[start:end]
+          put(target, original, normalized[:start] + files['profile'].encode() + normalized[end:])
+          
+          target = root / 'checkout/page.js'
+          original = target.read_bytes()
+          normalized = original.replace(b'\r\n', b'\n')
+          start = normalized.index(b'  async openPlatformMall(')
+          end = normalized.index(b'    getApp().globalData.scene=record.scene;', start)
+          assert b'platform_mall=1' not in normalized[start:end]
+          normalized = normalized[:start] + files['mall'].encode() + normalized[end:]
+          anchor = b'  async onLoad(options = {}) {\n'
+          assert normalized.count(anchor) == 1
+          put(target, original, normalized.replace(anchor,anchor + files['load'].encode()))
+          
+          target = root / 'recommendations/index.wxml'
+          original = target.read_bytes()
+          assert b'bindtap="openLocalShowcase"' in original and b'bindtap="buyShowcaseItem"' not in original
+          revised = files['wxml'].encode()
+          assert revised.count(b'bindtap="buyShowcaseItem"') == 2
+          put(target, original, revised)
+          PY
+          script="$control/f-01363-upload.cjs"
+          cat > "$script" <<'NODE'
+          'use strict';
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const crypto = require('node:crypto');
+          const { normalizeUploadKey } = require('./community_mini_key.cjs');
+          const APPID_PIN = 'd8f3512a938702c7b77f75749d485cdd3c548dfb0725adecf955b10747f6d0f2';
+          const sha = value => crypto.createHash('sha256').update(value).digest('hex');
+          const readJson = name => JSON.parse(fs.readFileSync(name, 'utf8'));
+          const check = (condition, code) => { if (!condition) throw Error(code); };
+          
+          function verifyProject(projectPath, expected) {
+            function list(dir, base = '') {
+              return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+                const name = base + entry.name;
+                if (entry.isDirectory()) return list(path.join(dir, entry.name), name + '/');
+                check(entry.isFile() && /^[A-Za-z0-9_./-]+$/.test(name), 'F_R4_UNSAFE_PROJECT_TREE');
+                return [name];
+              });
+            }
+            const names = list(projectPath).sort();
+            const map = Object.fromEntries(names.map(name => [name, sha(fs.readFileSync(path.join(projectPath, name)))]));
+            check(sha(JSON.stringify(map)) === expected, 'F_R4_TARGET_TREE_MISMATCH');
+          }
+          
+          function backup(stage, projectPath, expectedTree) {
+            const parent = path.join(path.dirname(stage), 'development-backups');
+            fs.mkdirSync(parent, { recursive: true, mode: 0o700 });
+            const destination = fs.mkdtempSync(path.join(parent, 'f-0.13.63-'));
+            const archive = path.join(destination, 'F-0.13.63-source.tar.gz');
+            const { execFileSync } = require('node:child_process');
+            execFileSync('tar', ['-czf', archive, '-C', stage, 'project', 'target-tree.txt', 'candidate-preview-proof.json']);
+            const restored = fs.mkdtempSync(path.join(destination, 'verify-'));
+            try {
+              execFileSync('tar', ['-xzf', archive, '-C', restored]);
+              verifyProject(path.join(restored, 'project'), expectedTree);
+            } finally {
+              fs.rmSync(restored, { recursive: true, force: true });
+            }
+            const digest = sha(fs.readFileSync(archive));
+            fs.writeFileSync(archive + '.sha256', digest + '  F-0.13.63-source.tar.gz\n');
+            console.log('F_01363_BACKUP_VERIFIED ' + archive + ' ' + digest);
+          }
+          
+          async function upload(stage) {
+            const proof = readJson(path.join(stage, 'candidate-preview-proof.json'));
+            const expectedTree = fs.readFileSync(path.join(stage, 'target-tree.txt'), 'utf8');
+            check(/^[a-f0-9]{64}$/.test(expectedTree) && proof.tree === 'e77aa0a8f427ef7deabd0cc15822eb68b99997cb8bee92bb660c2933feba7b72' && expectedTree === '3620b831305eb327719a55cfc637c505f624158c935e42765ccd127fe0e8c214' && proof.image_sha256 === '84fb77a72c888243a9647bef49b9ed15e11c79699fd2acef2bbb46faade3b6ca' && String(proof.run) === '49501701332', 'F_R4_CONFIRMED_PREVIEW_REQUIRED');
+            const projectPath = path.join(stage, 'project');
+            const appid = process.env.WECHAT_MINIPROGRAM_APPID || '';
+            check(/^wx[0-9a-f]{16}$/.test(appid) && sha(appid) === APPID_PIN
+              && readJson(path.join(projectPath, 'project.config.json')).appid === appid, 'F_R4_WRONG_APPID');
+            verifyProject(projectPath, expectedTree);
+            const { execFileSync } = require('node:child_process');
+            execFileSync('python3', [path.join(stage,'apply-poster.py'), projectPath]);
+
+            for (const page of ['profile','merchant-join']) {
+              execFileSync(process.execPath, ['--check', path.join(projectPath, 'pages', page, 'index.js')]);
+            }
+            execFileSync(process.execPath, ['--check', path.join(projectPath, 'customer-auth.js')]);
+            execFileSync(process.execPath, ['--check', path.join(projectPath, 'pages', 'checkout', 'page.js')]);
+            const files = fs.readdirSync(projectPath, { recursive: true }).filter(name => fs.statSync(path.join(projectPath,name)).isFile()).sort();
+            const releaseTree = sha(JSON.stringify(Object.fromEntries(files.map(name => [name, sha(fs.readFileSync(path.join(projectPath,name)))]))));
+            verifyProject(projectPath, releaseTree);
+            fs.writeFileSync(path.join(stage, 'target-tree.txt'), releaseTree);
+            console.log('F_01363_SOURCE_TREE_VERIFIED ' + releaseTree);
+            backup(stage, projectPath, releaseTree);
+            const ciRoot = path.join(stage, 'sdk', 'node_modules', 'miniprogram-ci');
+            check(readJson(path.join(ciRoot, 'package.json')).version === '2.1.31', 'F_R4_WRONG_OFFICIAL_CI');
+            const privateKey = normalizeUploadKey(process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY);
+            delete process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY;
+            const restore = [console.log, console.error, console.warn, process.stdout.write, process.stderr.write];
+            try {
+              console.log = console.error = console.warn = () => {};
+              process.stdout.write = process.stderr.write = () => true;
+              const ci = require(ciRoot);
+              const project = new ci.Project({ appid, type: 'miniProgram', projectPath, privateKey,
+                ignores: ['**/*.test.cjs', 'node_modules/**/*'] });
+              const setting = { es6: true, es7: true, minify: true };
+              const execution = { project, setting, robot: 1, threads: 1, onProgressUpdate: () => {} };
+              const compiled = await ci.getCompiledResult(execution);
+              check(compiled && Object.keys(compiled).some(name => name.endsWith('app.js')), 'F_R4_OFFICIAL_COMPILE_FAILED');
+              check(!Object.keys(compiled).filter(name => name.endsWith('.js'))
+                .some(name => /require\s*\([^)]*\.json/.test(String(compiled[name]))), 'F_R4_RUNTIME_JSON_REQUIRE');
+              const result = await ci.upload({ ...execution, version: '0.13.63', desc: 'F 0.13.63 Restore live checkout and filter revoked merchant workspaces' });
+              check(result && (!Number.isInteger(result.errCode) || result.errCode === 0), 'F_R4_PROVIDER_UPLOAD_FAILED');
+            } finally {
+              [console.log, console.error, console.warn, process.stdout.write, process.stderr.write] = restore;
+            }
+          }
+          
+          upload(process.argv[2]).then(()=>console.log('F_01363_DEVELOPMENT_VERSION_UPLOADED 0.13.63 SOURCE_TREE_VERIFIED')).catch(error=>{
+            console.error(/^F_R4_[A-Z0-9_]+$/.test(error?.message) ? error.message : 'F_01363_UPLOAD_OUTCOME_UNVERIFIED');
+            process.exitCode=1;
+          });
+          NODE
+          "$HOME/actions-runner/externals/node20/bin/node" "$script" "$stage"
+
