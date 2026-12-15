@@ -1,4 +1,4 @@
-name: Shanghai production preview route readback
+name: Publish Shanghai workbench review preview
 on:
   workflow_dispatch:
 permissions:
@@ -103,7 +103,7 @@ jobs:
           
           
           def command(hostname, nonce):
-              payload = base64.b64decode("aW1wb3J0IGpzb24sIG9zLCByZSwgc3lzCmZyb20gcGF0aGxpYiBpbXBvcnQgUGF0aApjb25mID0gUGF0aCgiL2V0Yy9uZ2lueC9jb25mLmQvcHIxMjIteHVhbmp1bmFpLWh0dHBzLmNvbmYiKQpsaW5lcyA9IGNvbmYucmVhZF90ZXh0KCkuc3BsaXRsaW5lcygpCmhpdHMgPSBbaSBmb3IgaSxsaW5lIGluIGVudW1lcmF0ZShsaW5lcykgaWYgIi9kZWxpdmVyeS9wcmV2aWV3cy90Yy1qb2ludC13b3JrYmVuY2gvMjliM2NkOGUvIiBpbiBsaW5lIGFuZCBsaW5lLmxzdHJpcCgpLnN0YXJ0c3dpdGgoImxvY2F0aW9uICIpXQpibG9ja3MgPSBbXQpmb3IgaSBpbiBoaXRzOgogICAgYmxvY2sgPSBbXQogICAgZm9yIGxpbmUgaW4gbGluZXNbaTppKzE4XToKICAgICAgICBsaW5lID0gbGluZS5zdHJpcCgpCiAgICAgICAgaWYgcmUuZnVsbG1hdGNoKHIiKD86bG9jYXRpb258YWxpYXN8cm9vdHxpbmRleHx0cnlfZmlsZXN8cmV0dXJuKSBbYS16QS1aMC05Xy4vJD89IC1dK1s7e118fSIsIGxpbmUpOgogICAgICAgICAgICBibG9jay5hcHBlbmQobGluZSkKICAgICAgICBlbHNlOgogICAgICAgICAgICBibG9jay5hcHBlbmQoIk9USEVSICIgKyByZS5zcGxpdChyIlxzKyIsbGluZSlbMF0pCiAgICAgICAgaWYgbGluZSA9PSAifSI6CiAgICAgICAgICAgIGJyZWFrCiAgICBibG9ja3MuYXBwZW5kKGJsb2NrKQpwcmludChqc29uLmR1bXBzKHsiaG9zdG5hbWUiOiBvcy51bmFtZSgpLm5vZGVuYW1lLCAidWlkIjogb3MuZ2V0ZXVpZCgpLCAicHl0aG9uIjogbGlzdChzeXMudmVyc2lvbl9pbmZvWzozXSksICJub25jZSI6IE5PTkNFLCAiYmxvY2tzIjogYmxvY2tzLCAidGFyZ2V0X3ByZXNlbnQiOiBhbnkoIi8yY2EwMjVkYS8iIGluIGxpbmUgZm9yIGxpbmUgaW4gbGluZXMpfSkpCg==").decode("ascii")
+              payload = base64.b64decode("aW1wb3J0IGZjbnRsLCBoYXNobGliLCBqc29uLCBvcywgcmUsIHNodXRpbCwgc3RhdCwgc3VicHJvY2Vzcywgc3lzLCB0ZW1wZmlsZSwgemlwZmlsZQpmcm9tIHBhdGhsaWIgaW1wb3J0IFBhdGgKCmJhc2UgPSAiL2RlbGl2ZXJ5L3ByZXZpZXdzL3RjLWpvaW50LXdvcmtiZW5jaC8iCm9sZCA9ICIyOWIzY2Q4ZSIKbmV3ID0gIjJjYTAyNWRhIgpkaWdlc3QgPSAiN2ZiOGJkZWVlYzM2Nzc1ZDg3MzIzZjU0MzE5MWYyZDQ2NGJmZGNkZGFmOTE3ODhlOGRjZmVhZTBmYTk3YWQwNiIKcGFnZV9kaWdlc3QgPSAiMmNhMDI1ZGE3MGM0YTVmNTMyNGI4YjI3MzRkZWQxOTczN2Q1NDIzMjMxN2UxNDk1Y2NiYWJiY2I2MmI1OWQxYyIKcm9vdCA9IFBhdGgoIi92YXIvbGliL3hqLWNsb3VkLXJlbGVhc2UtaW50YWtlIikKY29uZiA9IFBhdGgoIi9ldGMvbmdpbngvY29uZi5kL3ByMTIyLXh1YW5qdW5haS1odHRwcy5jb25mIikKYXNzZXQgPSBQYXRoKCIvdmFyL3d3dy94ai1yZXZpZXctIiArIG5ldykKdXJsID0gImh0dHBzOi8veHVhbmp1bmFpLnhpbiIgKyBiYXNlICsgbmV3ICsgIi8iCmRlZiBzaGEoZGF0YSk6CiAgICByZXR1cm4gaGFzaGxpYi5zaGEyNTYoZGF0YSkuaGV4ZGlnZXN0KCkKZGVmIGNoZWNrZWQoY21kKToKICAgIHJldHVybiBzdWJwcm9jZXNzLmNoZWNrX291dHB1dChjbWQsIHN0ZGVycj1zdWJwcm9jZXNzLkRFVk5VTEwsIHRpbWVvdXQ9MTIpCmRlZiBhdG9taWNfY29uZmlnKGNvbnRlbnQsIHNvdXJjZSk6CiAgICB3aXRoIHRlbXBmaWxlLk5hbWVkVGVtcG9yYXJ5RmlsZShkaXI9c3RyKGNvbmYucGFyZW50KSwgcHJlZml4PSIueGotcm91dGUtIiwgZGVsZXRlPUZhbHNlKSBhcyBvdXQ6CiAgICAgICAgdGVtcCA9IFBhdGgob3V0Lm5hbWUpCiAgICAgICAgb3V0LndyaXRlKGNvbnRlbnQpCiAgICAgICAgb3V0LmZsdXNoKCkKICAgICAgICBvcy5mc3luYyhvdXQuZmlsZW5vKCkpCiAgICB0cnk6CiAgICAgICAgc2h1dGlsLmNvcHlzdGF0KHN0cihzb3VyY2UpLCBzdHIodGVtcCkpCiAgICAgICAgaW5mbyA9IHNvdXJjZS5zdGF0KCkKICAgICAgICBvcy5jaG93bihzdHIodGVtcCksIGluZm8uc3RfdWlkLCBpbmZvLnN0X2dpZCkKICAgICAgICBvcy5yZXBsYWNlKHN0cih0ZW1wKSwgc3RyKGNvbmYpKQogICAgZmluYWxseToKICAgICAgICBpZiB0ZW1wLmV4aXN0cygpOgogICAgICAgICAgICB0ZW1wLnVubGluaygpCmRlZiB2ZXJpZnlfcGFnZShhZGRyZXNzKToKICAgIHNlcnZlZCA9IGNoZWNrZWQoWyIvdXNyL2Jpbi9jdXJsIiwiLS1zaWxlbnQiLCItLWZhaWwiLCItLW1heC10aW1lIiwiOCIsIi0tcmVzb2x2ZSIsCiAgICAgICAgICAgICAgICAgICAgICAieHVhbmp1bmFpLnhpbjo0NDM6MTI3LjAuMC4xIixhZGRyZXNzXSkKICAgIGlmIHNoYShzZXJ2ZWQpICE9IHBhZ2VfZGlnZXN0OgogICAgICAgIHJhaXNlIFJ1bnRpbWVFcnJvcigicGFnZV9yZWFkYmFjayIpCmlmIG9zLmdldGV1aWQoKSE9MCBvciBjb25mLnJlc29sdmUoKSE9Y29uZiBvciByb290LnJlc29sdmUoKSE9cm9vdDoKICAgIHJhaXNlIFN5c3RlbUV4aXQoInVuZXhwZWN0ZWRfaG9zdF9wZXJtaXNzaW9ucyIpCnBhY2thZ2UgPSByb290IC8gInZlcmlmaWVkIiAvIChkaWdlc3QgKyAiLnppcCIpCmluZm8gPSBwYWNrYWdlLmxzdGF0KCkKaWYgbm90IHN0YXQuU19JU1JFRyhpbmZvLnN0X21vZGUpIG9yIGluZm8uc3RfdWlkIT0wIG9yIGluZm8uc3RfbW9kZSAmIDBvMDc3IG9yIHNoYShwYWNrYWdlLnJlYWRfYnl0ZXMoKSkhPWRpZ2VzdDoKICAgIHJhaXNlIFN5c3RlbUV4aXQoInVudmVyaWZpZWRfYXJ0aWZhY3QiKQp3aXRoIHppcGZpbGUuWmlwRmlsZShzdHIocGFja2FnZSkpIGFzIGFyY2hpdmU6CiAgICBpZiBhcmNoaXZlLm5hbWVsaXN0KCkhPVsiaW5kZXguaHRtbCJdIG9yIGFyY2hpdmUuZ2V0aW5mbygiaW5kZXguaHRtbCIpLmZpbGVfc2l6ZSA+IDgqMTAyNCoxMDI0OgogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoImludmFsaWRfc3RhdGljX3BhY2thZ2UiKQogICAgcGFnZSA9IGFyY2hpdmUucmVhZCgiaW5kZXguaHRtbCIpCmlmIHNoYShwYWdlKSE9cGFnZV9kaWdlc3Q6CiAgICByYWlzZSBTeXN0ZW1FeGl0KCJpbnZhbGlkX3N0YXRpY19kaWdlc3QiKQp3aXRoIChyb290IC8gIm5naW54LXByZXZpZXcubG9jayIpLm9wZW4oImEiKSBhcyBsb2NrOgogICAgZmNudGwuZmxvY2sobG9jaywgZmNudGwuTE9DS19FWCkKICAgIG9yaWdpbmFsID0gY29uZi5yZWFkX2J5dGVzKCkKICAgIGxpbmVzID0gb3JpZ2luYWwuZGVjb2RlKCJ1dGYtOCIpLnNwbGl0bGluZXMoa2VlcGVuZHM9VHJ1ZSkKICAgIHJvdXRlX3BhdHRlcm4gPSByZS5jb21waWxlKHIiXHMqbG9jYXRpb25ccys9XHMrIiArIHJlLmVzY2FwZShiYXNlK29sZCkgKyByIi8oPzppbmRleFwuaHRtbCk/XHMrXHtbXnt9XStcfVxzKiIpCiAgICByZWZzID0gW2xpbmUgZm9yIGxpbmUgaW4gbGluZXMgaWYgcm91dGVfcGF0dGVybi5mdWxsbWF0Y2gobGluZSldCiAgICBpZiBsZW4ocmVmcykhPTIgb3IgYW55KCIvdmFyL3d3dy94ai1yZXZpZXctIitvbGQrIi9pbmRleC5odG1sIiBub3QgaW4gbGluZSBmb3IgbGluZSBpbiByZWZzKToKICAgICAgICByYWlzZSBTeXN0ZW1FeGl0KCJvcmlnaW5hbF9yb3V0ZV9zaGFwZV9taXNtYXRjaCIpCiAgICBjYW5kaWRhdGUgPSAiIi5qb2luKGxpbmUgKyBsaW5lLnJlcGxhY2Uob2xkLG5ldykgaWYgbGluZSBpbiByZWZzIGVsc2UgbGluZSBmb3IgbGluZSBpbiBsaW5lcykuZW5jb2RlKCJ1dGYtOCIpCiAgICBpZiBiYXNlLmVuY29kZSgpK25ldy5lbmNvZGUoKStiIi8iIGluIG9yaWdpbmFsOgogICAgICAgIGlmIGFueShsaW5lLnJlcGxhY2Uob2xkLG5ldykuZW5jb2RlKCkgbm90IGluIG9yaWdpbmFsIGZvciBsaW5lIGluIHJlZnMpOgogICAgICAgICAgICByYWlzZSBTeXN0ZW1FeGl0KCJyb3V0ZV9jb25mbGljdCIpCiAgICAgICAgdmVyaWZ5X3BhZ2UodXJsKQogICAgZWxzZToKICAgICAgICBjaGVja2VkKFsiL3Vzci9zYmluL25naW54IiwiLXQiXSkKICAgICAgICBiYWNrdXAgPSByb290IC8gKCJuZ2lueC1wcmV2aWV3LSIrbmV3KyIuYmVmb3JlIikKICAgICAgICB3aXRoIGJhY2t1cC5vcGVuKCJ4YiIpIGFzIGJhY2t1cF9zdHJlYW06CiAgICAgICAgICAgIGJhY2t1cF9zdHJlYW0ud3JpdGUob3JpZ2luYWwpCiAgICAgICAgICAgIGJhY2t1cF9zdHJlYW0uZmx1c2goKQogICAgICAgICAgICBvcy5mc3luYyhiYWNrdXBfc3RyZWFtLmZpbGVubygpKQogICAgICAgIGJhY2t1cC5jaG1vZCgwbzYwMCkKICAgICAgICBhc3NldC5ta2Rpcihtb2RlPTBvNzU1KQogICAgICAgIGluZGV4ID0gYXNzZXQgLyAiaW5kZXguaHRtbCIKICAgICAgICB0cnk6CiAgICAgICAgICAgIHdpdGggaW5kZXgub3BlbigieGIiKSBhcyBvdXQ6CiAgICAgICAgICAgICAgICBvdXQud3JpdGUocGFnZSkKICAgICAgICAgICAgICAgIG91dC5mbHVzaCgpCiAgICAgICAgICAgICAgICBvcy5mc3luYyhvdXQuZmlsZW5vKCkpCiAgICAgICAgICAgIGluZGV4LmNobW9kKDBvNjQ0KQogICAgICAgICAgICBpZiBjb25mLnJlYWRfYnl0ZXMoKSE9b3JpZ2luYWw6CiAgICAgICAgICAgICAgICByYWlzZSBSdW50aW1lRXJyb3IoImNvbmZpZ3VyYXRpb25fZHJpZnQiKQogICAgICAgICAgICBhdG9taWNfY29uZmlnKGNhbmRpZGF0ZSwgY29uZikKICAgICAgICAgICAgY2hlY2tlZChbIi91c3Ivc2Jpbi9uZ2lueCIsIi10Il0pCiAgICAgICAgICAgIGNoZWNrZWQoWyIvdXNyL2Jpbi9zeXN0ZW1jdGwiLCJyZWxvYWQiLCJuZ2lueC5zZXJ2aWNlIl0pCiAgICAgICAgICAgIHZlcmlmeV9wYWdlKHVybCkKICAgICAgICAgICAgY2hlY2tlZChbIi91c3IvYmluL3N5c3RlbWN0bCIsImlzLWFjdGl2ZSIsIm5naW54LnNlcnZpY2UiXSkKICAgICAgICBleGNlcHQgRXhjZXB0aW9uOgogICAgICAgICAgICBpZiBjb25mLnJlYWRfYnl0ZXMoKT09Y2FuZGlkYXRlOgogICAgICAgICAgICAgICAgYXRvbWljX2NvbmZpZyhvcmlnaW5hbCxjb25mKQogICAgICAgICAgICAgICAgY2hlY2tlZChbIi91c3Ivc2Jpbi9uZ2lueCIsIi10Il0pCiAgICAgICAgICAgICAgICBjaGVja2VkKFsiL3Vzci9iaW4vc3lzdGVtY3RsIiwicmVsb2FkIiwibmdpbnguc2VydmljZSJdKQogICAgICAgICAgICBpZiBjb25mLnJlYWRfYnl0ZXMoKT09b3JpZ2luYWw6CiAgICAgICAgICAgICAgICBpZiBpbmRleC5leGlzdHMoKToKICAgICAgICAgICAgICAgICAgICBpbmRleC51bmxpbmsoKQogICAgICAgICAgICAgICAgYXNzZXQucm1kaXIoKQogICAgICAgICAgICByYWlzZQpwcmludChqc29uLmR1bXBzKHsiaG9zdG5hbWUiOiBvcy51bmFtZSgpLm5vZGVuYW1lLCAidWlkIjogb3MuZ2V0ZXVpZCgpLCAicHl0aG9uIjogbGlzdChzeXMudmVyc2lvbl9pbmZvWzozXSksICJub25jZSI6IE5PTkNFLCAicHVibGlzaGVkIjogVHJ1ZSwgInBhZ2Vfc2hhMjU2IjogcGFnZV9kaWdlc3R9KSkK").decode("ascii")
               return "#!/bin/sh\nset -eu\n/usr/bin/python3 -IB - <<'XJ_INTAKE'\nNONCE=" + repr(nonce) + "\n" + payload + "XJ_INTAKE\n"
           
           
@@ -118,16 +118,16 @@ jobs:
                       data = json.loads(base64.b64decode(output.strip(), validate=True))
                   except Exception:
                       raise Hold('OUTPUT_NOT_PROBE_JSON') from None
-              if not isinstance(data, dict) or set(data) != {'hostname', 'uid', 'python', 'nonce', 'blocks', 'target_present'}:
+              if not isinstance(data, dict) or set(data) != {'hostname', 'uid', 'python', 'nonce', 'published', 'page_sha256'}:
                   raise Hold('PROBE_SCHEMA_MISMATCH')
               if data['hostname'] != expected or type(data['uid']) is not int or data['uid'] != 0 or data['nonce'] != nonce:
                   raise Hold('HOST_ROOT_OR_NONCE_MISMATCH')
               version = data['python']
               if not isinstance(version, list) or len(version) != 3 or any(type(v) is not int or v < 0 or v > 100 for v in version):
                   raise Hold('PYTHON_VERSION_INVALID')
-              if not isinstance(data['blocks'], list) or type(data['target_present']) is not bool:
-                  raise Hold('ROUTE_RECEIPT_SCHEMA')
-              return {key: data[key] for key in ('uid','blocks','target_present')}
+              if data['published'] is not True or data['page_sha256']!='2ca025da70c4a5f5324b8b2734ded19737d54232317e1495ccbabbcb62b59d1c':
+                  raise Hold('PREVIEW_RECEIPT_SCHEMA')
+              return {key: data[key] for key in ('uid','published','page_sha256')}
           
           
           def probe(host, master):
@@ -149,7 +149,7 @@ jobs:
                   result = rpc(endpoint, '2020-06-01', 'RunCommand', credentials,
                                CommandContent=command(expected, nonce), RegionId=region,
                                Type='RunShellScript', InstanceId=instance, WorkingUser='root',
-                               WorkingDir='/root', Timeout=30, Name='xuanjun-readonly-identity-check')
+                               WorkingDir='/root', Timeout=90, Name='xuanjun-shanghai-review-preview')
                   invoke = result.get('InvokeId')
                   if not isinstance(invoke, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,180}', invoke):
                       raise Hold('DISPATCH_RESULT_UNKNOWN_NO_RETRY')
@@ -194,7 +194,7 @@ jobs:
                          'production_service_actions': 0, 'deployment_performed': False}
               for row in rows:
                   print(json.dumps({key: row.get(key) for key in
-                                    ('status','stage','uid','invoke_id','error_code','api_error_code','blocks','target_present')}), flush=True)
+                                    ('status','stage','uid','invoke_id','error_code','api_error_code','published','page_sha256')}), flush=True)
               return 0 if receipt['status'] == 'PASS' else 2
           
           
