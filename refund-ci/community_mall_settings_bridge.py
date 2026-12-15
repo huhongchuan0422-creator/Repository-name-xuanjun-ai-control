@@ -1,0 +1,267 @@
+"""Forward the platform's authenticated mall setting requests to the F service."""
+
+import json
+import os
+import socket
+import stat
+import struct
+
+
+OPERATIONS = {
+    'mall_refunds': {'after_id'},
+    'mall_refund_approve': {'application_id','expected_revision'},
+    'mall_refund_query': {'application_id'},
+    'mall_payee_options': set(),
+    'mall_payee_read': {'scene'},
+    'mall_payee_save': {'scene', 'expected_revision', 'merchant_locator',
+                       'sub_mchid', 'payee_name'},
+}
+MAX_REQUEST = 4096
+MAX_RESPONSE = 65536
+
+
+def _read(connection, limit):
+    with connection.makefile('rb') as stream:
+        data = stream.readline(limit + 1)
+    if len(data) > limit or not data.endswith(b'\n'):
+        raise ValueError('INVALID_MALL_SETTINGS_MESSAGE')
+    value = json.loads(data)
+    if type(value) is not dict:
+        raise ValueError('INVALID_MALL_SETTINGS_MESSAGE')
+    return value
+
+
+def _send(connection, value, limit):
+    data = json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode('utf-8') + b'\n'
+    if len(data) > limit:
+        raise ValueError('INVALID_MALL_SETTINGS_MESSAGE')
+    connection.sendall(data)
+
+
+def _validate_operation(operation, params, scene):
+    if (type(operation) is not str or operation not in OPERATIONS or type(params) is not dict
+            or set(params) != OPERATIONS[operation]
+            or ('scene' in params and params['scene'] != scene)):
+        raise ValueError('INVALID_PLATFORM_MALL_SETTINGS_REQUEST')
+
+
+def resolve_mall_grant(binding, actor, f_owners):
+    """Use the original system-owned F realm for an explicitly mapped portal root."""
+    owner = f_owners.get(actor)
+    if owner != 'system_community_platform':
+        return None
+    identity = binding.application.identity
+    scene = binding.settings_scene
+    registered = identity.scenes.get(scene)
+    if registered is None:
+        return None
+    project = registered['project']
+    scope = identity.runtime.bindings.get(registered['principal'])
+    if scope is None or not binding.application.commerce.is_platform_mall(project, scope):
+        return None
+    center = identity.center
+    row = center.db.execute('SELECT * FROM projects WHERE id=? AND active=1', (project,)).fetchone()
+    if row is None or row['owner'] != owner or row['tenant'] != scope['tenant_id'] or row['expires'] <= center.now():
+        return None
+    document = json.loads(center.decrypt(row['payload'], 'project:' + project))
+    if (document.get('kind') != 'COMMUNITY_PLATFORM_REALM'
+            or document.get('source') != 'OWNER_APPROVED_FIRST_INSTALL'
+            or document.get('authority_ref') != row['authority_ref'] or document.get('requirements') != []):
+        return None
+    return {'role': 'PLATFORM_OWNER', 'project': project, 'scope': scope,
+            'user_id': owner, 'portal_actor': actor}
+
+
+
+def _mall_refunds(binding, resolve_grant, actor, operation, params):
+    from types import SimpleNamespace
+    from scripts.community_admin_route_gate import community_project
+    from scripts.community_refund_requests import RefundRequests
+
+    app = binding.application
+    actions = app.provider_actions
+    if actions is None:
+        raise PermissionError('PLATFORM_MALL_PROVIDER_ACTIONS_UNAVAILABLE')
+
+    def authorize():
+        mapped = resolve_grant(actor)
+        if mapped is None:
+            raise PermissionError('PLATFORM_MALL_REFUND_APPROVER_REQUIRED')
+        candidates = [grant for grant in actions.operations.grants.values()
+                      if grant['role'] == 'PLATFORM_OWNER' and grant['user_id'] == mapped['user_id']
+                      and grant['project'] == mapped['project'] and grant['scope'] == mapped['scope']]
+        if len(candidates) != 1:
+            raise PermissionError('PLATFORM_MALL_REFUND_GRANT_REQUIRED')
+        grant = candidates[0]
+        principal = grant['principal']
+        project, _, _ = community_project(actions.center, grant['user_id'], grant['project'], grant['project_roles'])
+        policy = actions.bindings.get(tuple(grant['scope'][name] for name in ('tenant_id','merchant_id','store_id')))
+        if (principal.role != grant['role'] or principal.tenant_id != grant['tenant']
+                or actions.runtime.bindings.get(principal) != grant['scope']
+                or project['tenant'] != grant['tenant'] or policy is None or 'REFUND' not in policy['enabled_operations']):
+            raise PermissionError('PLATFORM_MALL_REFUND_GRANT_REQUIRED')
+        return grant, policy
+
+    grant, policy = authorize()
+    refunds = RefundRequests(app.commerce)
+    if operation == 'mall_refunds':
+        page = refunds.directory(grant, params)
+        return dict(page, records=[{key: record[key] for key in
+            ('application_id','reference','amount_minor','reason','status','revision')}
+            for record in page['records']])
+    application = params['application_id']
+    record = refunds.review(grant, 'refund_application_read', {'application_id':application})
+    actions._order_policy(grant, policy, record['reference'], 'REFUND')
+    if operation == 'mall_refund_approve' and record['status']=='SUBMITTED':
+        if type(params['expected_revision']) is not int or params['expected_revision']<1:
+            raise ValueError('INVALID_REFUND_REVIEW_VERSION')
+        refunds.review(grant, 'refund_decide', dict(application_id=application,
+            expected_revision=params['expected_revision'],decision='APPROVED',opinion='平台同意退款'))
+
+    def provider_dispatch(session, csrf, body):
+        if body['operation'] not in ('refund','query_refund','status_refund'):
+            raise PermissionError('PLATFORM_MALL_REFUND_OPERATION_REQUIRED')
+        return actions._dispatch(session, csrf, body, authorize=authorize)
+
+    proxy = SimpleNamespace(_authorize=lambda *_:authorize(), dispatch=provider_dispatch)
+    execute = 'execute_refund_application' if operation == 'mall_refund_approve' else 'query_refund_application'
+    result = refunds.execute(proxy, None, None, binding.settings_scene, execute, {'application_id':application})
+    return {key:result[key] for key in ('application_id','status','amount_minor') if key in result}
+
+def send_mall_settings(path, root_account, operation, params, *, scene):
+    """The portal calls this only after verifying the session and CSRF."""
+    if not root_account or root_account.get('kind') != 'ROOT':
+        raise PermissionError('PLATFORM_MALL_SETTINGS_ROOT_REQUIRED')
+    actor = root_account.get('user_id')
+    if not isinstance(actor, str) or not 1 <= len(actor) <= 128:
+        raise PermissionError('PLATFORM_MALL_SETTINGS_ROOT_REQUIRED')
+    _validate_operation(operation, params, scene)
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+            connection.settimeout(24 if operation.startswith('mall_refund') else 5)
+            connection.connect(path)
+            _send(connection, {'actor': actor, 'operation': operation, 'params': params}, MAX_REQUEST)
+            response = _read(connection, MAX_RESPONSE)
+    except OSError as error:
+        raise RuntimeError('PLATFORM_MALL_SETTINGS_UNAVAILABLE') from error
+    if set(response) == {'result'} and isinstance(response['result'], dict):
+        return response['result']
+    if response == {'error': 'MALL_PAYEE_SETTINGS_VERSION_CONFLICT'}:
+        raise ValueError('MALL_PAYEE_SETTINGS_VERSION_CONFLICT')
+    if response == {'error': 'PLATFORM_MALL_SETTINGS_DENIED'}:
+        raise PermissionError('PLATFORM_MALL_SETTINGS_DENIED')
+    raise RuntimeError('PLATFORM_MALL_SETTINGS_UNAVAILABLE')
+
+
+def serve_mall_settings(connection, *, portal_uid, resolve_grant, binding, scene):
+    """Resolve the verified portal actor to its original F platform grant."""
+    if type(portal_uid) is not int or portal_uid <= 0:
+        raise ValueError('INVALID_PLATFORM_MALL_SETTINGS_PEER')
+    connection.settimeout(0.5)
+    credentials = connection.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize('3i'))
+    _, uid, _ = struct.unpack('3i', credentials)
+    try:
+        if uid != portal_uid:
+            raise PermissionError('PLATFORM_MALL_SETTINGS_PEER_DENIED')
+        request = _read(connection, MAX_REQUEST)
+        if set(request) != {'actor', 'operation', 'params'}:
+            raise ValueError('INVALID_PLATFORM_MALL_SETTINGS_REQUEST')
+        actor, operation, params = (request[key] for key in ('actor', 'operation', 'params'))
+        if not isinstance(actor, str) or not 1 <= len(actor) <= 128:
+            raise PermissionError('PLATFORM_MALL_SETTINGS_ACTOR_DENIED')
+        _validate_operation(operation, params, scene)
+        grant = resolve_grant(actor)
+        if grant is None or grant.get('role') != 'PLATFORM_OWNER':
+            raise PermissionError('PLATFORM_MALL_SETTINGS_ACTOR_DENIED')
+        result = (_mall_refunds(binding, resolve_grant, actor, operation, params)
+                  if operation in ('mall_refunds','mall_refund_approve','mall_refund_query')
+                  else binding.settings(grant, operation, params))
+        response = {'result': result}
+    except PermissionError:
+        response = {'error': 'PLATFORM_MALL_SETTINGS_DENIED'}
+    except ValueError as error:
+        response = {'error': (
+            'MALL_PAYEE_SETTINGS_VERSION_CONFLICT'
+            if str(error) == 'MALL_PAYEE_SETTINGS_VERSION_CONFLICT'
+            else 'INVALID_PLATFORM_MALL_SETTINGS_REQUEST'
+        )}
+    except RuntimeError:
+        response = {'error': 'PLATFORM_MALL_SETTINGS_UNAVAILABLE'}
+    _send(connection, response, MAX_RESPONSE)
+
+
+def attach_settings_listener(server, listener, *, portal_uid, binding, f_owners):
+    """Poll the local listener on the F server's own thread and Center connection."""
+    if listener.family != socket.AF_UNIX or not listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN):
+        raise ValueError('LISTENING_UNIX_MALL_SETTINGS_SOCKET_REQUIRED')
+    if not f_owners or any(type(key) is not str or type(value) is not str or not key or not value
+                           for key, value in f_owners.items()):
+        raise ValueError('EXACT_PORTAL_TO_F_OWNER_MAPPING_REQUIRED')
+    f_owners = dict(f_owners)
+    listener.setblocking(False)
+    original_service_actions = server.service_actions
+    original_close = server.server_close
+
+    def service_actions():
+        original_service_actions()
+        try:
+            connection, _ = listener.accept()
+        except BlockingIOError:
+            return
+        with connection:
+            try:
+                serve_mall_settings(
+                    connection, portal_uid=portal_uid,
+                    resolve_grant=lambda actor: resolve_mall_grant(binding, actor, f_owners),
+                    binding=binding, scene=binding.settings_scene,
+                )
+            except (OSError, ValueError):
+                # A caller disconnecting must not interrupt the mini-program server.
+                return
+
+    def server_close():
+        try:
+            listener.close()
+        finally:
+            original_close()
+
+    server.service_actions = service_actions
+    server.server_close = server_close
+
+
+def open_settings_listener(path, group):
+    """Bind within a service-owned directory provisioned by the release."""
+    if not os.path.isabs(path) or type(group) is not int or group <= 0:
+        raise ValueError('EXACT_MALL_SETTINGS_SOCKET_AND_GROUP_REQUIRED')
+    parent = os.stat(os.path.dirname(path), follow_symlinks=False)
+    if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != os.getuid() or parent.st_mode & 0o022:
+        raise PermissionError('PROTECTED_MALL_SETTINGS_SOCKET_DIRECTORY_REQUIRED')
+    try:
+        previous = os.stat(path, follow_symlinks=False)
+    except FileNotFoundError:
+        previous = None
+    if previous is not None:
+        if not stat.S_ISSOCK(previous.st_mode) or previous.st_uid != os.getuid():
+            raise PermissionError('MALL_SETTINGS_SOCKET_PATH_OCCUPIED')
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as existing:
+            existing.settimeout(0.1)
+            try:
+                existing.connect(path)
+            except ConnectionRefusedError:
+                os.unlink(path)
+            else:
+                raise OSError('MALL_SETTINGS_SOCKET_ALREADY_ACTIVE')
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    bound = False
+    try:
+        listener.bind(path)
+        bound = True
+        os.chown(path, -1, group)
+        os.chmod(path, 0o660)
+        listener.listen(8)
+    except BaseException:
+        listener.close()
+        if bound:
+            os.unlink(path)
+        raise
+    return listener
