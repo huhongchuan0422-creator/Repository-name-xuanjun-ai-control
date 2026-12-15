@@ -1,4 +1,4 @@
-name: Publish Shanghai workbench review preview
+name: Read back Shanghai preview publication failure
 on:
   workflow_dispatch:
 permissions:
@@ -145,14 +145,7 @@ jobs:
                       print('::add-mask::' + value, flush=True)
                   endpoint = 'swas.' + region + '.aliyuncs.com'
                   nonce = uuid.uuid4().hex
-                  row['stage'] = 'DISPATCH_ONCE'
-                  result = rpc(endpoint, '2020-06-01', 'RunCommand', credentials,
-                               CommandContent=command(expected, nonce), RegionId=region,
-                               Type='RunShellScript', InstanceId=instance, WorkingUser='root',
-                               WorkingDir='/root', Timeout=90, Name='xuanjun-shanghai-review-preview')
-                  invoke = result.get('InvokeId')
-                  if not isinstance(invoke, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,180}', invoke):
-                      raise Hold('DISPATCH_RESULT_UNKNOWN_NO_RETRY')
+                  invoke = 't-sh07669zz7wq5ts'
                   row['invoke_id'] = invoke
                   row['stage'] = 'QUERY_RESULT'
                   print(json.dumps({'host': name, 'invoke_id': invoke, 'status': 'DISPATCHED'}), flush=True)
@@ -168,6 +161,16 @@ jobs:
                       row['invocation_status'] = safe(status)
                       if status != 'Success' or detail.get('ExitCode') != 0:
                           row['api_error_code'] = safe(detail.get('ErrorCode'))
+                          raw = str(detail.get('Output',''))
+                          try:
+                              raw += '\n' + base64.b64decode(raw.strip(),validate=True).decode('utf-8')
+                          except (ValueError,UnicodeError):
+                              pass
+                          reasons = ('original_route_shape_mismatch','unverified_artifact','invalid_static_package',
+                                     'invalid_static_digest','unexpected_host_permissions','route_conflict',
+                                     'configuration_drift','page_readback','PermissionError','FileExistsError',
+                                     'CalledProcessError','TimeoutExpired','SyntaxError')
+                          row['diagnosis'] = next((reason for reason in reasons if reason in raw),'unclassified')
                           raise Hold('COMMAND_NOT_SUCCESS')
                       if detail.get('InstanceId') != instance or detail.get('InvokeId') != invoke:
                           raise Hold('INVOCATION_IDENTITY_MISMATCH')
@@ -194,7 +197,7 @@ jobs:
                          'production_service_actions': 0, 'deployment_performed': False}
               for row in rows:
                   print(json.dumps({key: row.get(key) for key in
-                                    ('status','stage','uid','invoke_id','error_code','api_error_code','published','page_sha256')}), flush=True)
+                                    ('status','stage','uid','invoke_id','error_code','api_error_code','published','page_sha256','diagnosis')}), flush=True)
               return 0 if receipt['status'] == 'PASS' else 2
           
           
