@@ -63,6 +63,7 @@ jobs:
           import urllib.parse
           import urllib.request
           import uuid
+          import zlib
           from pathlib import Path
           
           CN = 'acs:ram::1384884686754410:role/xuanjun-automation'
@@ -112,6 +113,8 @@ jobs:
                   try:
                       data = json.loads(error.read(262145))
                       code = safe(data.get('Code'))
+                      if code == 'DETAIL_WITHHELD':
+                          code = 'HTTP_' + str(error.code)
                   except Exception:
                       code = 'HTTP_' + str(error.code)
                   raise Hold(code) from None
@@ -163,7 +166,9 @@ jobs:
                       raise Hold("INVALID_MAINTENANCE_TARGET")
                   body=base64.b64decode("aW1wb3J0IGpzb24sIG9zLCByZSwgc3VicHJvY2Vzcywgc3lzCnNlcnZpY2UgPSB7Im5naW54Ijoibmdpbnguc2VydmljZSIsInZpZGVvLXNldHRpbmdzIjoieGotdmlkZW8tc2V0dGluZ3Muc2VydmljZSIsIm1hZ3BpZSI6InhqLXY1LW1hZ3BpZS5zZXJ2aWNlIiwKICAgICAgICAgICAiY3VzdG9tZXItY2VudGVyIjoieHVhbmp1bi1jdXN0b21lci1jZW50ZXIuc2VydmljZSIsImRlbGl2ZXJ5LWNlbnRlciI6Inh1YW5qdW4tY3VzdG9tZXItZGVsaXZlcnkuc2VydmljZSJ9LmdldChTRVJWSUNFKQppZiBzZXJ2aWNlIGlzIE5vbmUgb3IgQUNUSU9OIG5vdCBpbiAoInN0YXR1cyIsImxvZ3MiLCJyZXN0YXJ0Iik6CiAgICByYWlzZSBTeXN0ZW1FeGl0KCJJTlZBTElEX01BSU5URU5BTkNFX1RBUkdFVCIpCmRlZiBjb21tYW5kKGFyZ3YpOgogICAgcmV0dXJuIHN1YnByb2Nlc3MuY2hlY2tfb3V0cHV0KGFyZ3Ysc3RkZXJyPXN1YnByb2Nlc3MuREVWTlVMTCx0aW1lb3V0PTE1KQpkZWYgc3RhdHVzKCk6CiAgICBvdXRwdXQ9Y29tbWFuZChbIi91c3IvYmluL3N5c3RlbWN0bCIsInNob3ciLHNlcnZpY2UsIi1wIiwiTG9hZFN0YXRlIiwiLXAiLCJBY3RpdmVTdGF0ZSIsIi1wIiwiU3ViU3RhdGUiLCItcCIsIk1haW5QSUQiLCItcCIsIk5SZXN0YXJ0cyJdKS5kZWNvZGUoKQogICAga2V5cz17IkxvYWRTdGF0ZSIsIkFjdGl2ZVN0YXRlIiwiU3ViU3RhdGUiLCJNYWluUElEIiwiTlJlc3RhcnRzIn0KICAgIGZpZWxkcz1kaWN0KGxpbmUuc3BsaXQoIj0iLDEpIGZvciBsaW5lIGluIG91dHB1dC5zcGxpdGxpbmVzKCkgaWYgIj0iIGluIGxpbmUpCiAgICBpZiBmaWVsZHMuZ2V0KCJMb2FkU3RhdGUiKSE9ImxvYWRlZCI6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgiU0VSVklDRV9OT1RfTE9BREVEIikKICAgIHJldHVybiB7a2V5OnZhbHVlIGZvciBrZXksdmFsdWUgaW4gZmllbGRzLml0ZW1zKCkgaWYga2V5IGluIGtleXMgYW5kIHJlLmZ1bGxtYXRjaChyIltBLVphLXowLTlfLV17MSwzMn0iLHZhbHVlKX0KcmVzdWx0PXN0YXR1cygpCmlmIEFDVElPTj09InJlc3RhcnQiOgogICAgaWYgcmVzdWx0LmdldCgiQWN0aXZlU3RhdGUiKSE9ImFjdGl2ZSI6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgiU0VSVklDRV9OT1RfQUNUSVZFIikKICAgIGNvbW1hbmQoWyIvdXNyL2Jpbi9zeXN0ZW1jdGwiLCJyZXN0YXJ0IixzZXJ2aWNlXSkKICAgIHJlc3VsdD1zdGF0dXMoKQogICAgaWYgcmVzdWx0LmdldCgiQWN0aXZlU3RhdGUiKSE9ImFjdGl2ZSI6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgiU0VSVklDRV9SRVNUQVJUX05PVF9IRUFMVEhZIikKaWYgQUNUSU9OPT0ibG9ncyI6CiAgICByYXc9Y29tbWFuZChbIi91c3IvYmluL2pvdXJuYWxjdGwiLCItcSIsIi0tbm8tcGFnZXIiLCItdSIsc2VydmljZSwiLW4iLCIxMDAiLCItbyIsImpzb24iLCItLW91dHB1dC1maWVsZHM9UFJJT1JJVFkiXSkKICAgIHJvd3M9W2pzb24ubG9hZHMobGluZSkgZm9yIGxpbmUgaW4gcmF3LnNwbGl0bGluZXMoKV0KICAgIHJlc3VsdFsiam91cm5hbF9yZWNvcmRzIl09bGVuKHJvd3MpCiAgICByZXN1bHRbImVycm9yX3ByaW9yaXR5X3JlY29yZHMiXT1zdW0oc3RyKHJvdy5nZXQoIlBSSU9SSVRZIikpIGluICgiMCIsIjEiLCIyIiwiMyIpIGZvciByb3cgaW4gcm93cykKcHJpbnQoanNvbi5kdW1wcyh7Imhvc3RuYW1lIjpvcy51bmFtZSgpLm5vZGVuYW1lLCJ1aWQiOm9zLmdldGV1aWQoKSwicHl0aG9uIjpsaXN0KHN5cy52ZXJzaW9uX2luZm9bOjNdKSwibm9uY2UiOk5PTkNFLCJtYWludGVuYW5jZSI6eyJ1bml0IjpzZXJ2aWNlLCJhY3Rpb24iOkFDVElPTiwicmVzdWx0IjpyZXN1bHR9fSkpCg==").decode("ascii")
                   payload="SERVICE="+repr(service)+"\nACTION="+repr(action)+"\n"+body
-              return "#!/bin/sh\nset -eu\n/usr/bin/python3 -IB - <<'XJ_INTAKE'\nNONCE=" + repr(nonce) + "\nARCHIVE_DIGEST=" + repr(archive) + "\nPAGE_DIGEST=" + repr(page) + "\nOPERATION=" + repr(operation) + "\n" + payload + "XJ_INTAKE\n"
+              code="NONCE="+repr(nonce)+"\nARCHIVE_DIGEST="+repr(archive)+"\nPAGE_DIGEST="+repr(page)+"\nOPERATION="+repr(operation)+"\n"+payload
+              encoded=base64.b64encode(zlib.compress(code.encode("utf-8"),9)).decode("ascii")
+              return "#!/bin/sh\nset -eu\n/usr/bin/python3 -IB - <<'XJ_COMMAND'\nimport base64,zlib\nexec(compile(zlib.decompress(base64.b64decode("+repr(encoded)+")),'xj-cloud-operation','exec'))\nXJ_COMMAND\n"
           
           
           def validate_output(output, expected, nonce):
