@@ -5,7 +5,7 @@ on:
       operation:
         description: Stage the verified artifact or publish a staged workbench review
         type: choice
-        options: [publish-review, stage, export, recover-shanghai-runner, video-release-status, review-reload-status, service-maintenance, plan-review-rollback, rollback-review, video-service-preflight, service-lifecycle-check]
+        options: [publish-review, stage, export, recover-shanghai-runner, video-release-status, review-reload-status, service-maintenance, plan-review-rollback, rollback-review, video-service-preflight, service-lifecycle-check, repository-operation]
         default: publish-review
       service:
         description: Existing Shanghai systemd service for routine maintenance
@@ -17,6 +17,12 @@ on:
         type: choice
         options: [status, logs, restart]
         default: status
+      operation_script:
+        description: Name of the reviewed script in operations/ at the dispatched commit
+        type: string
+      operation_script_digest:
+        description: SHA-256 of the exact reviewed script
+        type: string
       artifact_sha256:
         description: SHA-256 of the staged archive for stage or publish
         type: string
@@ -40,6 +46,9 @@ jobs:
         env:
           XJ_SERVICE: ${{ inputs.service }}
           XJ_SERVICE_ACTION: ${{ inputs.service_action }}
+          XJ_OPERATION_SCRIPT: ${{ inputs.operation_script }}
+          XJ_OPERATION_DIGEST: ${{ inputs.operation_script_digest }}
+          XJ_OPERATION_TOKEN: ${{ inputs.operation == 'repository-operation' && github.token || '' }}
           XJ_RELEASE_OPERATION: ${{ inputs.operation }}
           XJ_PREVIEW_ARCHIVE_SHA: ${{ inputs.artifact_sha256 }}
           XJ_PREVIEW_PAGE_SHA: ${{ inputs.page_sha256 }}
@@ -138,12 +147,24 @@ jobs:
               archive = os.environ.get("XJ_PREVIEW_ARCHIVE_SHA","")
               page = os.environ.get("XJ_PREVIEW_PAGE_SHA","")
               operation = os.environ.get("XJ_RELEASE_OPERATION") or "publish-review"
-              if operation not in ("stage","export","publish-review","recover-shanghai-runner","video-release-status","review-reload-status","service-maintenance","plan-review-rollback","rollback-review","video-service-preflight","service-lifecycle-check"):
+              if operation not in ("stage","export","publish-review","recover-shanghai-runner","video-release-status","review-reload-status","service-maintenance","plan-review-rollback","rollback-review","video-service-preflight","service-lifecycle-check","repository-operation"):
                   raise Hold("UNKNOWN_RELEASE_OPERATION")
               values = (archive,page) if operation in ("publish-review","plan-review-rollback","rollback-review") else (archive,) if operation in ("stage","export") else ()
               if not all(re.fullmatch(r"[0-9a-f]{64}",value) for value in values):
                   raise Hold("INVALID_PREVIEW_DIGEST")
               return operation,archive,page
+
+
+          def operation_coordinates():
+              name=os.environ.get("XJ_OPERATION_SCRIPT","")
+              expected=os.environ.get("XJ_OPERATION_DIGEST","")
+              commit=os.environ.get("GITHUB_SHA","")
+              if not (re.fullmatch(r"[a-z0-9][a-z0-9-]{0,79}",name) and re.fullmatch(r"[a-f0-9]{64}",expected)
+                      and re.fullmatch(r"[a-f0-9]{40}",commit)
+                      and os.environ.get("GITHUB_EVENT_NAME")=="workflow_dispatch"
+                      and os.environ.get("GITHUB_REF")=="refs/heads/codex/shanghai-cloud-executor-probe"):
+                  raise Hold("OPERATION_NOT_PINNED")
+              return name,expected,commit
 
 
           def command(hostname, nonce):
@@ -170,6 +191,27 @@ jobs:
                   payload = base64.b64decode("aW1wb3J0IGhhc2hsaWIsIGpzb24sIG9zLCByZSwgc3RhdCwgc3VicHJvY2Vzcywgc3lzLCB0ZW1wZmlsZQpmcm9tIHBhdGhsaWIgaW1wb3J0IFBhdGgKdW5pdD0ieGotdmlkZW8tc2V0dGluZ3Muc2VydmljZSIKc3lzdGVtY3RsPSIvdXNyL2Jpbi9zeXN0ZW1jdGwiCmRlZiBxdWVyeSgqYXJncyk6CiAgICByZXR1cm4gc3VicHJvY2Vzcy5jaGVja19vdXRwdXQoW3N5c3RlbWN0bCwqYXJnc10sc3RkZXJyPXN1YnByb2Nlc3MuREVWTlVMTCx0aW1lb3V0PTgpLmRlY29kZSgpCnBpZD1xdWVyeSgic2hvdyIsdW5pdCwiLXAiLCJNYWluUElEIiwiLS12YWx1ZSIpLnN0cmlwKCkKaWYgbm90IHBpZC5pc2RpZ2l0KCkgb3IgaW50KHBpZCk8MjoKICAgIHJhaXNlIFN5c3RlbUV4aXQoIlZJREVPX1NFUlZJQ0VfTk9UX1JVTk5JTkciKQphcmdzPShQYXRoKCIvcHJvYyIpL3BpZC8iY21kbGluZSIpLnJlYWRfYnl0ZXMoKS5zcGxpdChiIlwwIikKbGl2ZT1bUGF0aChvcy5mc2RlY29kZShhcmcpKSBmb3IgYXJnIGluIGFyZ3MgaWYgcmUuZnVsbG1hdGNoKHJiIi9vcHQveGotdmlkZW8tc2V0dGluZ3MvW2EtekEtWjAtOS1dKy9mb3VyLXNsb3QtZmRcLmNqcyIsYXJnKV0KaWYgbGVuKGxpdmUpIT0xIG9yIGxpdmVbMF0ucmVzb2x2ZSgpIT1saXZlWzBdOgogICAgcmFpc2UgU3lzdGVtRXhpdCgiVklERU9fTElWRV9SRUxFQVNFX05PVF9VTklRVUUiKQpydW50aW1lPVBhdGgoIi91c3IvYmluL25vZGUtMjIiKQppZiBub3QgcnVudGltZS5pc19maWxlKCk6CiAgICByYWlzZSBTeXN0ZW1FeGl0KCJWSURFT19OT0RFX1VOQVZBSUxBQkxFIikKZmlsZXM9W10KZm9yIHBhdGggaW4gc29ydGVkKGxpdmVbMF0ucGFyZW50Lmdsb2IoIiouY2pzIikpOgogICAgaW5mbz1wYXRoLmxzdGF0KCkKICAgIGlmIChwYXRoLnJlc29sdmUoKSE9cGF0aCBvciBub3Qgc3RhdC5TX0lTUkVHKGluZm8uc3RfbW9kZSkgb3IgaW5mby5zdF91aWQhPTAKICAgICAgICBvciBpbmZvLnN0X21vZGUmMG8wMjIgb3Igbm90IDA8aW5mby5zdF9zaXplPD00MTk0MzA0KToKICAgICAgICByYWlzZSBTeXN0ZW1FeGl0KCJWSURFT19TT1VSQ0VfVU5TQUZFIikKICAgIGZpbGVzLmFwcGVuZCgocGF0aCxwYXRoLnJlYWRfYnl0ZXMoKSkpCmlmIG5vdCBmaWxlcyBvciBsZW4oZmlsZXMpPjk2OgogICAgcmFpc2UgU3lzdGVtRXhpdCgiVklERU9fU09VUkNFX1NFVCIpCmZpbmdlcnByaW50PWhhc2hsaWIuc2hhMjU2KCkKd2l0aCB0ZW1wZmlsZS5UZW1wb3JhcnlEaXJlY3RvcnkocHJlZml4PSJ4ai12aWRlby1jbG91ZC1wcmVmbGlnaHQtIixkaXI9Ii9ydW4iKSBhcyBkaXJlY3Rvcnk6CiAgICB0YXJnZXQ9UGF0aChkaXJlY3RvcnkpCiAgICB0YXJnZXQuY2htb2QoMG83NTUpCiAgICBmb3IgcGF0aCxjb250ZW50IGluIGZpbGVzOgogICAgICAgIGNvcHk9dGFyZ2V0L3BhdGgubmFtZQogICAgICAgIGNvcHkud3JpdGVfYnl0ZXMoY29udGVudCkKICAgICAgICBjb3B5LmNobW9kKDBvNjQ0KQogICAgICAgIGZpbmdlcnByaW50LnVwZGF0ZShwYXRoLm5hbWUuZW5jb2RlKCkrYiJcMCIraGFzaGxpYi5zaGEyNTYoY29udGVudCkuZGlnZXN0KCkpCiAgICAgICAgY2hlY2s9c3VicHJvY2Vzcy5ydW4oW3N0cihydW50aW1lKSwiLS1jaGVjayIsc3RyKGNvcHkpXSxzdGRvdXQ9c3VicHJvY2Vzcy5ERVZOVUxMLAogICAgICAgICAgICAgICAgICAgICAgICAgICAgIHN0ZGVycj1zdWJwcm9jZXNzLkRFVk5VTEwsdGltZW91dD04LGNoZWNrPUZhbHNlKQogICAgICAgIGlmIGNoZWNrLnJldHVybmNvZGU6CiAgICAgICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoIlZJREVPX1NZTlRBWF9QUkVDSEVDSyIpCiAgICBjaGVjaz1zdWJwcm9jZXNzLnJ1bihbIi91c3IvYmluL3N5c3RlbWQtYW5hbHl6ZSIsInZlcmlmeSIsdW5pdF0sc3Rkb3V0PXN1YnByb2Nlc3MuREVWTlVMTCwKICAgICAgICAgICAgICAgICAgICAgICAgIHN0ZGVycj1zdWJwcm9jZXNzLkRFVk5VTEwsdGltZW91dD0xMixjaGVjaz1GYWxzZSkKICAgIGlmIGNoZWNrLnJldHVybmNvZGU6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgiVklERU9fU1lTVEVNRF9QUkVDSEVDSyIpCiAgICBmb3IgcGF0aCxjb250ZW50IGluIGZpbGVzOgogICAgICAgIGlmIHBhdGgucmVhZF9ieXRlcygpIT1jb250ZW50OgogICAgICAgICAgICByYWlzZSBTeXN0ZW1FeGl0KCJWSURFT19SRUxFQVNFX0RSSUZUIikKaWYgcXVlcnkoInNob3ciLHVuaXQsIi1wIiwiTWFpblBJRCIsIi0tdmFsdWUiKS5zdHJpcCgpIT1waWQ6CiAgICByYWlzZSBTeXN0ZW1FeGl0KCJWSURFT19NQUlOX1BJRF9DSEFOR0VEIikKZmFjdHM9eyJyZWxlYXNlIjpsaXZlWzBdLnBhcmVudC5uYW1lLCJzeW50YXhfY2hlY2tzIjpsZW4oZmlsZXMpLCJzb3VyY2Vfc2V0X3NoYTI1NiI6ZmluZ2VycHJpbnQuaGV4ZGlnZXN0KCksInVuaXRfcHJlZmxpZ2h0IjpUcnVlLCJtYWluX3BpZF91bmNoYW5nZWQiOlRydWV9CnByaW50KGpzb24uZHVtcHMoeyJob3N0bmFtZSI6b3MudW5hbWUoKS5ub2RlbmFtZSwidWlkIjpvcy5nZXRldWlkKCksInB5dGhvbiI6bGlzdChzeXMudmVyc2lvbl9pbmZvWzozXSksIm5vbmNlIjpOT05DRSwidmlkZW9fcmVsZWFzZV9zdGF0dXMiOmZhY3RzfSkpCg==").decode("ascii")
               if operation=="service-lifecycle-check":
                   payload = base64.b64decode("aW1wb3J0IG9zLCBqc29uLCBzdGF0LCBzdWJwcm9jZXNzLCBzeXMsIHRlbXBmaWxlLCB1dWlkCmZyb20gcGF0aGxpYiBpbXBvcnQgUGF0aAoKZGVmIHJlc29sdmUocHJvamVjdCwgdmVyc2lvbik6CiAgICB0ZW1wb3Jhcnk9cHJvamVjdC8oIm5leHQtIit1dWlkLnV1aWQ0KCkuaGV4KQogICAgdGVtcG9yYXJ5LnN5bWxpbmtfdG8oInZlcnNpb25zLyIrdmVyc2lvbikKICAgIG9zLnJlcGxhY2Uoc3RyKHRlbXBvcmFyeSksc3RyKHByb2plY3QvImN1cnJlbnQiKSkKCmRlZiBsYXVuY2gocHJvamVjdCwgdmVyc2lvbiwgZXhwZWN0ZWQpOgogICAgaWYgb3MucmVhZGxpbmsoc3RyKHByb2plY3QvImN1cnJlbnQiKSkhPXN0cihQYXRoKCJ2ZXJzaW9ucyIpL3ZlcnNpb24pOgogICAgICAgIHJhaXNlIFJ1bnRpbWVFcnJvcigiRUZGRUNUSVZFX1ZFUlNJT05fTUlTTUFUQ0giKQogICAgdW5pdD0ieGotZ2l0aHViLWxpZmVjeWNsZS0iK3V1aWQudXVpZDQoKS5oZXgrIi5zZXJ2aWNlIgogICAgZmxhZ3M9WyItLXF1aWV0IiwiLS13YWl0IiwiLS1waXBlIiwiLS1jb2xsZWN0IiwiLS11bml0PSIrdW5pdCwKICAgICAgICAgICAiLXAiLCJEeW5hbWljVXNlcj15ZXMiLCItcCIsIk5vTmV3UHJpdmlsZWdlcz15ZXMiLCItcCIsIlByaXZhdGVOZXR3b3JrPXllcyIsCiAgICAgICAgICAgIi1wIiwiUHJvdGVjdFN5c3RlbT1zdHJpY3QiLCItcCIsIlRpbWVvdXRTdGFydFNlYz01Il0KICAgIHJlc3VsdD1zdWJwcm9jZXNzLnJ1bihbIi91c3IvYmluL3N5c3RlbWQtcnVuIiwqZmxhZ3MsIi91c3IvYmluL3B5dGhvbjMiLCItSUIiLAogICAgICAgICAgICAgICAgICAgICAgICAgICBzdHIocHJvamVjdC8iY3VycmVudCIvInNlcnZpY2UucHkiKV0sCiAgICAgICAgICAgICAgICAgICAgICAgICAgc3Rkb3V0PXN1YnByb2Nlc3MuUElQRSxzdGRlcnI9c3VicHJvY2Vzcy5QSVBFLHRpbWVvdXQ9MTApCiAgICByZXR1cm4gcmVzdWx0LnJldHVybmNvZGU9PTAgYW5kIHJlc3VsdC5zdGRvdXQuc3RyaXAoKT09ZXhwZWN0ZWQKCnVuaXRzPSgibmdpbnguc2VydmljZSIsInhqLXZpZGVvLXNldHRpbmdzLnNlcnZpY2UiLCJ4ai12NS1tYWdwaWUuc2VydmljZSIpCmRlZiBjdXJyZW50X3BpZHMoKToKICAgIHJldHVybiBbc3VicHJvY2Vzcy5jaGVja19vdXRwdXQoWyIvdXNyL2Jpbi9zeXN0ZW1jdGwiLCJzaG93Iix1bml0LCItcCIsIk1haW5QSUQiLCItLXZhbHVlIl0sdGltZW91dD01KS5zdHJpcCgpIGZvciB1bml0IGluIHVuaXRzXQpiZWZvcmU9Y3VycmVudF9waWRzKCkKaWYgYW55KG5vdCB2YWx1ZS5pc2RpZ2l0KCkgb3IgaW50KHZhbHVlKT09MCBmb3IgdmFsdWUgaW4gYmVmb3JlKToKICAgIHJhaXNlIFN5c3RlbUV4aXQoIlBST0RVQ1RJT05fSEVBTFRIX05PVF9FU1RBQkxJU0hFRCIpCndpdGggdGVtcGZpbGUuVGVtcG9yYXJ5RGlyZWN0b3J5KHByZWZpeD0ieGotc2gtc2VydmljZS1saWZlY3ljbGUtIixkaXI9Ii9ydW4iKSBhcyBkaXJlY3Rvcnk6CiAgICBwcm9qZWN0PVBhdGgoZGlyZWN0b3J5KQogICAgcHJvamVjdC5jaG1vZCgwbzc1NSkKICAgIChwcm9qZWN0LyJ2ZXJzaW9ucyIpLm1rZGlyKG1vZGU9MG83NTUpCiAgICBjb250ZW50cz17InYxIjoicHJpbnQoJ1hKX1NIX1JFTEVBU0VfVjEnKVxuIiwidjIiOiJwcmludCgnWEpfU0hfUkVMRUFTRV9WMicpXG4iLCJiYWQiOiJyYWlzZSBTeXN0ZW1FeGl0KDE5KVxuIn0KICAgIGZvciB2ZXJzaW9uLHNvdXJjZSBpbiBjb250ZW50cy5pdGVtcygpOgogICAgICAgIHJlbGVhc2U9cHJvamVjdC8idmVyc2lvbnMiL3ZlcnNpb24KICAgICAgICByZWxlYXNlLm1rZGlyKG1vZGU9MG83NTUpCiAgICAgICAgZW50cnk9cmVsZWFzZS8ic2VydmljZS5weSIKICAgICAgICBlbnRyeS53cml0ZV90ZXh0KHNvdXJjZSxlbmNvZGluZz0iYXNjaWkiKQogICAgICAgIGVudHJ5LmNobW9kKDBvNjQ0KQogICAgcmVzb2x2ZShwcm9qZWN0LCJ2MSIpCiAgICBpZiBub3QgbGF1bmNoKHByb2plY3QsInYxIixiIlhKX1NIX1JFTEVBU0VfVjEiKToKICAgICAgICByYWlzZSBTeXN0ZW1FeGl0KCJGSVJTVF9JTlNUQUxMX1VOSEVBTFRIWSIpCiAgICByZXNvbHZlKHByb2plY3QsInYyIikKICAgIGlmIG5vdCBsYXVuY2gocHJvamVjdCwidjIiLGIiWEpfU0hfUkVMRUFTRV9WMiIpOgogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoIlVQR1JBREVfVU5IRUFMVEhZIikKICAgIHJlc29sdmUocHJvamVjdCwiYmFkIikKICAgIGlmIGxhdW5jaChwcm9qZWN0LCJiYWQiLGIiWEpfU0hfQkFEX1NIT1VMRF9OT1RfUEFTUyIpOgogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoIkZBSUxFRF9SRUxFQVNFX1dBU19BQ0NFUFRFRCIpCiAgICByZXNvbHZlKHByb2plY3QsInYyIikKICAgIGlmIG5vdCBsYXVuY2gocHJvamVjdCwidjIiLGIiWEpfU0hfUkVMRUFTRV9WMiIpOgogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoIkZBSUxVUkVfUkVDT1ZFUllfVU5IRUFMVEhZIikKICAgIHJlc29sdmUocHJvamVjdCwidjEiKQogICAgaWYgbm90IGxhdW5jaChwcm9qZWN0LCJ2MSIsYiJYSl9TSF9SRUxFQVNFX1YxIik6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgiUk9MTEJBQ0tfVU5IRUFMVEhZIikKaWYgY3VycmVudF9waWRzKCkhPWJlZm9yZToKICAgIHJhaXNlIFN5c3RlbUV4aXQoIlBST0RVQ1RJT05fUElEU19DSEFOR0VEIikKZmFjdHM9eyJmaXJzdF9pbnN0YWxsIjpUcnVlLCJ1cGdyYWRlIjpUcnVlLCJmYWlsZWRfcmVsZWFzZV9yZWplY3RlZCI6VHJ1ZSwiZmFpbHVyZV9yZWNvdmVyeSI6VHJ1ZSwKICAgICAgICJyb2xsYmFjayI6VHJ1ZSwicHJvZHVjdGlvbl9waWRzX3VuY2hhbmdlZCI6VHJ1ZX0KcHJpbnQoanNvbi5kdW1wcyh7Imhvc3RuYW1lIjpvcy51bmFtZSgpLm5vZGVuYW1lLCJ1aWQiOm9zLmdldGV1aWQoKSwicHl0aG9uIjpsaXN0KHN5cy52ZXJzaW9uX2luZm9bOjNdKSwibm9uY2UiOk5PTkNFLCJ2aWRlb19yZWxlYXNlX3N0YXR1cyI6ZmFjdHN9KSkK").decode("ascii")
+              if operation=="repository-operation":
+                  name,expected,commit=operation_coordinates()
+                  path="operations/"+name+".sh"
+                  url="https://api.github.com/repos/huhongchuan0422-creator/Repository-name-xuanjun-ai-control/contents/"+path+"?ref="+commit
+                  req=urllib.request.Request(url,headers={"Authorization":"Bearer "+os.environ["XJ_OPERATION_TOKEN"],
+                                                          "User-Agent":"xuanjun-ops","Accept":"application/vnd.github+json"})
+                  try:
+                      with urllib.request.build_opener(NoRedirect()).open(req,timeout=10) as stream:
+                          item=json.loads(stream.read(65536))
+                  except (ValueError,OSError):
+                      raise Hold("OPERATION_SOURCE_UNAVAILABLE") from None
+                  if item.get("path")!=path or item.get("type")!="file" or item.get("encoding")!="base64":
+                      raise Hold("OPERATION_SOURCE_TYPE")
+                  source=base64.b64decode("".join(item["content"].splitlines()),validate=True)
+                  if not 0<len(source)<=8192 or hashlib.sha256(source).hexdigest()!=expected:
+                      raise Hold("OPERATION_DIGEST_MISMATCH")
+                  packed=base64.b64encode(zlib.compress(source,9)).decode("ascii")
+                  if len(packed)>6000:
+                      raise Hold("OPERATION_TRANSPORT_LIMIT")
+                  inputs={"OPERATION_NAME":name,"OPERATION_DIGEST":expected,"OPERATION_COMMIT":commit,"OPERATION_BYTES":packed}
+                  payload="".join(key+"="+repr(value)+"\n" for key,value in inputs.items())+base64.b64decode("aW1wb3J0IGJhc2U2NCwgaGFzaGxpYiwganNvbiwgb3MsIHN1YnByb2Nlc3MsIHN5cywgdGVtcGZpbGUsIHpsaWIKc2NyaXB0PXpsaWIuZGVjb21wcmVzcyhiYXNlNjQuYjY0ZGVjb2RlKE9QRVJBVElPTl9CWVRFUyx2YWxpZGF0ZT1UcnVlKSkKaWYgb3MuZ2V0ZXVpZCgpIT0wIG9yIGhhc2hsaWIuc2hhMjU2KHNjcmlwdCkuaGV4ZGlnZXN0KCkhPU9QRVJBVElPTl9ESUdFU1Q6CiAgICByYWlzZSBTeXN0ZW1FeGl0KCJPUEVSQVRJT05fSU5URUdSSVRZIikKd2l0aCB0ZW1wZmlsZS5UZW1wb3JhcnlEaXJlY3RvcnkocHJlZml4PSJ4ai1vd25lci1vcGVyYXRpb24tIixkaXI9Ii9ydW4iKSBhcyB3b3JrOgogICAgcGF0aD1vcy5wYXRoLmpvaW4od29yaywib3BlcmF0aW9uLnNoIikKICAgIHdpdGggb3BlbihwYXRoLCJ4YiIpIGFzIG91dDoKICAgICAgICBvdXQud3JpdGUoc2NyaXB0KQogICAgc3ludGF4PXN1YnByb2Nlc3MucnVuKFsiL3Vzci9iaW4vYmFzaCIsIi1uIixwYXRoXSxzdGRvdXQ9c3VicHJvY2Vzcy5ERVZOVUxMLHN0ZGVycj1zdWJwcm9jZXNzLkRFVk5VTEwsdGltZW91dD01KQogICAgaWYgc3ludGF4LnJldHVybmNvZGU6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgiT1BFUkFUSU9OX1NZTlRBWCIpCiAgICByZXN1bHQ9c3VicHJvY2Vzcy5ydW4oWyIvdXNyL2Jpbi9iYXNoIiwiLS1ub3Byb2ZpbGUiLCItLW5vcmMiLHBhdGhdLGN3ZD13b3JrLAogICAgICAgICAgICAgICAgICAgICAgICAgIHN0ZGluPXN1YnByb2Nlc3MuREVWTlVMTCxzdGRvdXQ9c3VicHJvY2Vzcy5ERVZOVUxMLHN0ZGVycj1zdWJwcm9jZXNzLkRFVk5VTEwsCiAgICAgICAgICAgICAgICAgICAgICAgICAgZW52PXsiUEFUSCI6Ii91c3Ivc2JpbjovdXNyL2Jpbjovc2JpbjovYmluIiwiTENfQUxMIjoiQyJ9LHRpbWVvdXQ9NDUpCiAgICBpZiByZXN1bHQucmV0dXJuY29kZToKICAgICAgICBwcmludCgiU0hBTkdIQUlfT1dORVJfT1BFUkFUSU9OX0VYSVQiLE9QRVJBVElPTl9OQU1FLHJlc3VsdC5yZXR1cm5jb2RlKQogICAgICAgIHN5cy5leGl0KDIwKQpwcmludChqc29uLmR1bXBzKHsiaG9zdG5hbWUiOm9zLnVuYW1lKCkubm9kZW5hbWUsInVpZCI6b3MuZ2V0ZXVpZCgpLCJweXRob24iOmxpc3Qoc3lzLnZlcnNpb25faW5mb1s6M10pLCJub25jZSI6Tk9OQ0UsCiAgICAgICAgICAgICAgICAgICJvd25lcl9vcGVyYXRpb24iOnsibmFtZSI6T1BFUkFUSU9OX05BTUUsImRpZ2VzdCI6T1BFUkFUSU9OX0RJR0VTVCwiY29tbWl0IjpPUEVSQVRJT05fQ09NTUlUfX0pKQo=").decode("ascii")
               code="NONCE="+repr(nonce)+"\nARCHIVE_DIGEST="+repr(archive)+"\nPAGE_DIGEST="+repr(page)+"\nOPERATION="+repr(operation)+"\n"+payload
               encoded=base64.b64encode(zlib.compress(code.encode("utf-8"),9)).decode("ascii")
               return "#!/bin/sh\nset -eu\n/usr/bin/python3 -IB - <<'XJ_COMMAND'\nimport base64,zlib\nexec(compile(zlib.decompress(base64.b64decode("+repr(encoded)+")),'xj-cloud-operation','exec'))\nXJ_COMMAND\n"
@@ -193,6 +235,7 @@ jobs:
                         else {'maintenance'} if operation=='service-maintenance'
                         else {'video_release_status'} if operation in ('video-release-status','review-reload-status','video-service-preflight','service-lifecycle-check')
                         else {'matches','candidate_units','active','restarted'} if operation=='recover-shanghai-runner'
+                        else {'owner_operation'} if operation=='repository-operation'
                         else {'rollback_status','route_count','page_sha256'} if operation in ('plan-review-rollback','rollback-review')
                         else {'published','already_published','page_sha256'})
               if not isinstance(data, dict) or set(data) != base | fields:
@@ -224,6 +267,11 @@ jobs:
               if operation=="service-maintenance":
                   if not isinstance(data["maintenance"],dict) or data["maintenance"].get("action")!=os.environ.get("XJ_SERVICE_ACTION"):
                       raise Hold("MAINTENANCE_RECEIPT_SCHEMA")
+                  return {key:data[key] for key in fields | {"uid"}}
+              if operation=="repository-operation":
+                  name,digest,commit=operation_coordinates()
+                  if data["owner_operation"]!={"name":name,"digest":digest,"commit":commit}:
+                      raise Hold("OPERATION_RECEIPT_SCHEMA")
                   return {key:data[key] for key in fields | {"uid"}}
               if operation in ("plan-review-rollback","rollback-review"):
                   expected="READY" if operation=="plan-review-rollback" else "REMOVED"
@@ -307,7 +355,7 @@ jobs:
                          'production_service_actions': 0, 'deployment_performed': False}
               for row in rows:
                   print(json.dumps({key: row.get(key) for key in
-                                    ('status','stage','uid','invoke_id','error_code','api_error_code','rollback_status','route_count','maintenance','video_release_status','exported','staged','already_staged','artifact_sha256','artifact_bytes','matches','candidate_units','active','restarted','published','already_published','page_sha256','diagnosis')}), flush=True)
+                                    ('status','stage','uid','invoke_id','error_code','api_error_code','owner_operation','rollback_status','route_count','maintenance','video_release_status','exported','staged','already_staged','artifact_sha256','artifact_bytes','matches','candidate_units','active','restarted','published','already_published','page_sha256','diagnosis')}), flush=True)
               return 0 if receipt['status'] == 'PASS' else 2
           
           
