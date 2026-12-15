@@ -171,6 +171,9 @@ jobs:
                                      'configuration_drift','page_readback','PermissionError','FileExistsError',
                                      'CalledProcessError','TimeoutExpired','SyntaxError')
                           row['diagnosis'] = next((reason for reason in reasons if reason in raw),'unclassified')
+                          match = re.search(r"Command '\['(/usr/bin/curl|/usr/sbin/nginx|/usr/bin/systemctl)'[^\n]{0,650}returned non-zero exit status ([0-9]{1,3})", raw)
+                          if match:
+                              row['diagnosis'] += ':' + match[1].rsplit('/',1)[-1] + ':' + match[2]
                           raise Hold('COMMAND_NOT_SUCCESS')
                       if detail.get('InstanceId') != instance or detail.get('InvokeId') != invoke:
                           raise Hold('INVOCATION_IDENTITY_MISMATCH')
