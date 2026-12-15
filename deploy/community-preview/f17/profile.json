@@ -1,0 +1,18 @@
+{
+  "profile": "f-0130-uk-candidate",
+  "version": "0.13.0",
+  "archiveName": "F-0.13.0-isolated-staged-review.zip",
+  "archiveSize": 548587,
+  "archiveSha256": "738aa53ec26452eda3c38c1ce9b124fb55a9b1ea9f8ff3a5e3e4d2256b1d3b70",
+  "manifestSha256": "6fb38202fef87c4681bc8770a29cf984ef96349f744351a8d0168f0254046da1",
+  "sourceCount": 60,
+  "expectedAppIdSha256": "d8f3512a938702c7b77f75749d485cdd3c548dfb0725adecf955b10747f6d0f2",
+  "baseUrl": "https://uk.wenwenwenyiyiyi.work/community-f-0130",
+  "healthUrl": "https://uk.wenwenwenyiyiyi.work/community-f-0130/community/health",
+  "originalUploader": "scripts/community_mini_preview.cjs",
+  "originalUploaderBlob": "e89b2ee4e7089493696a1b6adf349916efb12aa0",
+  "existingAppReference": "WECHAT_MINIPROGRAM_APPID",
+  "existingUploadKeyReference": "WECHAT_MINIPROGRAM_PRIVATE_KEY",
+  "operation": "verify-only",
+  "uploadEnabled": false
+}

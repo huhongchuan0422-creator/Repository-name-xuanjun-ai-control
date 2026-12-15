@@ -1,0 +1,51 @@
+name: F17 approved one-time UK encrypted handoff
+on:
+  push:
+    branches: [dots/f17-ci-binding-review-20261206]
+    paths: [.github/workflows/f17-sealed-uk-login-custody.yml]
+permissions:
+  contents: read
+concurrency:
+  group: f17-login-sealed-send-1535243a
+  cancel-in-progress: false
+jobs:
+  send:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 6
+    steps:
+      - name: Abort on any host other than original V1 domestic host and identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(hostname -s)" = iZvt5t8tlrm8oiZ
+          test "$(id -un)" = githubrunner
+          test "$(id -u)" -ne 0
+      - name: Seal once for the exact UK host without printing material
+        shell: bash
+        env:
+          F17_WX_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
+          F17_WX_SECRET: ${{ secrets.WECHAT_MINIPROGRAM_APP_SECRET }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          "$HOME/actions-runner/externals/node20/bin/node" - <<'JS'
+          const c=require('node:crypto'), fs=require('node:fs'), path=require('node:path');
+          const h=d=>c.createHash('sha256').update(d).digest('hex');
+          const pin='ad56c003fdb67a8ac3b865af61d20d9fc90fd00b85c326f400199d68765291bc';
+          const pub=Buffer.from('MCowBQYDK2VuAyEA2GKE+jfJvffbiMObCmQ6YgS/Brgc94R3LTu2KhN/7jo=','base64');
+          const app=process.env.F17_WX_APPID||'', s=(process.env.F17_WX_SECRET||'').trim();
+          delete process.env.F17_WX_APPID; delete process.env.F17_WX_SECRET;
+          if (!/^wx[0-9a-f]{16}$/.test(app) || h(app)!=='d8f3512a938702c7b77f75749d485cdd3c548dfb0725adecf955b10747f6d0f2' || !/^[a-fA-F0-9]{32}$/.test(s) || h(pub)!==pin) { process.stderr.write('F17_ONCE_INPUT_REFUSED\n'); process.exit(4); }
+          const t=c.generateKeyPairSync('x25519');
+          const e=t.publicKey.export({format:'der',type:'spki'});
+          const shared=c.diffieHellman({privateKey:t.privateKey,publicKey:c.createPublicKey({key:pub,format:'der',type:'spki'})});
+          const info=Buffer.from('F17 UK once v1');
+          const k=Buffer.from(c.hkdfSync('sha256',shared,Buffer.from(pin,'hex'),info,32)); shared.fill(0);
+          const iv=c.randomBytes(12), cipher=c.createCipheriv('aes-256-gcm',k,iv); k.fill(0); cipher.setAAD(info);
+          const raw=Buffer.from(JSON.stringify({appid:app, app_secret:s}));const encrypted=Buffer.concat([cipher.update(raw),cipher.final()]);raw.fill(0);
+          const blob=Buffer.concat([e,iv,cipher.getAuthTag(),encrypted]);
+          fs.writeFileSync(path.join(process.env.HOME,'.f17-uk-once-ad56c003.bin'),blob,{flag:'wx',mode:0o600});
+          process.stdout.write('F17_ONCE_CIPHER_SHA='+h(blob)+'\n');
+          JS
