@@ -1,0 +1,173 @@
+name: F 0.13.54 review private preview retry
+on:
+  push:
+    branches: [codex/f-r4-shanghai-v1-intake-20261210]
+    paths: [.github/workflows/f-01354-shanghai-review-fix-preview-retry.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: f17-wx-development-0130-single
+  cancel-in-progress: false
+jobs:
+  carrier:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      digest: ${{ steps.pack.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - id: pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          git archive --format=zip -o "$RUNNER_TEMP/f-01354-preview-control.zip" "$GITHUB_SHA" -- scripts/community_mini_key.cjs
+          echo "digest=$(sha256sum "$RUNNER_TEMP/f-01354-preview-control.zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f-01354-preview-control-${{ github.run_id }}
+          path: ${{ runner.temp }}/f-01354-preview-control.zip
+          retention-days: 1
+  preview-once:
+    if: github.repository == 'huhongchuan0422-creator/Repository-name-xuanjun-ai-control' && github.actor_id == '332398908' && github.run_attempt == '1'
+    needs: carrier
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 12
+    steps:
+      - name: Verify original Shanghai CI host and identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(hostname -s)" = iZvt5t8tlrm8oiZ
+          test "$(id -un)" = githubrunner
+          test "$(id -u)" -ne 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: f-01354-preview-control-${{ github.run_id }}
+          path: ${{ runner.temp }}/f-01354-preview-control-${{ github.run_id }}
+      - name: Compile profile and merchant access changes for private preview
+        shell: bash
+        env:
+          ZIP_SHA: ${{ needs.carrier.outputs.digest }}
+          WECHAT_MINIPROGRAM_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID }}
+          WECHAT_MINIPROGRAM_PRIVATE_KEY: ${{ secrets.WECHAT_MINIPROGRAM_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          base="$HOME/.f17-intake-738aa53e-20261206"
+          control="$RUNNER_TEMP/f-01354-preview-control-$GITHUB_RUN_ID"
+          test "$(sha256sum "$control/f-01354-preview-control.zip" | cut -d' ' -f1)" = "$ZIP_SHA"
+          unzip -p "$control/f-01354-preview-control.zip" scripts/community_mini_key.cjs > "$control/community_mini_key.cjs"
+          previous=( "$base"/f-01353-review-fix-preview-49498426198-* )
+          test "${#previous[@]}" = 1
+          source="${previous[0]}"
+          stage="$(mktemp -d "$base/f-01354-review-fix-preview-$GITHUB_RUN_ID-XXXXXX")"
+          test -d "$source/project"
+          cp -a -- "$source/project" "$stage/project"
+          cp -- "$source/candidate-preview-proof.json" "$stage/preview-proof.json"
+          ln -s -- "$(readlink -f -- "$source/sdk")" "$stage/sdk"
+          python3 - "$stage/project" <<'PY'
+          import base64, hashlib, json, pathlib, sys
+          project = pathlib.Path(sys.argv[1])
+          def tree_digest(root):
+              files = sorted((p for p in root.rglob('*') if p.is_file()), key=lambda p: p.relative_to(root).as_posix())
+              assert all(not p.is_symlink() and p.resolve().is_relative_to(root.resolve()) for p in files)
+              manifest = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+              return hashlib.sha256(json.dumps(manifest, separators=(',', ':')).encode()).hexdigest()
+          base_tree = (project.parent / 'preview-proof.json').read_text()
+          expected = json.loads(base_tree)['tree']
+          assert tree_digest(project) == expected
+          (project.parent / 'base-tree.txt').write_text(expected)
+          assert expected == '09fc6ee328f07163a1b147b09050fb40143a47b9f70e7e161b2c35b995cdc7be'
+          changes = [
+              ["merchant-form.js","function materialGroups(profile,options,materials,stage){","const present=v=>typeof v==='string'?!!v.trim():Array.isArray(v)?v.length>0:v!==undefined&&v!==null&&v!==false;\nfunction materialGroups(profile,options,materials,stage){"],
+              ["merchant-form.js","function reviewRequirements(profile,options,materials,application){\n const present=v=>typeof v==='string'?!!v.trim():Array.isArray(v)?v.length>0:v!==undefined&&v!==null&&v!==false;\n","function reviewRequirements(profile,options,materials,application){\n"],
+          ]
+          for name, before, after in changes:
+              target = project / name
+              original = target.read_bytes()
+              old, new = before.encode(), after.encode()
+              if b'\r\n' in original:
+                  old, new = (value.replace(b'\n', b'\r\n') for value in (old, new))
+              assert original.count(old) == 1, name
+              target.write_bytes(original.replace(old, new))
+          (project.parent / 'target-tree.txt').write_text(tree_digest(project))
+          PY
+          script="$control/f-01354-preview.cjs"
+          cat > "$script" <<'NODE'
+          'use strict';
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const crypto = require('node:crypto');
+          const { normalizeUploadKey } = require('./community_mini_key.cjs');
+          const APPID_PIN = 'd8f3512a938702c7b77f75749d485cdd3c548dfb0725adecf955b10747f6d0f2';
+          const sha = value => crypto.createHash('sha256').update(value).digest('hex');
+          const readJson = name => JSON.parse(fs.readFileSync(name, 'utf8'));
+          const check = (condition, code) => { if (!condition) throw Error(code); };
+          
+          function verifyProject(projectPath, expected) {
+            function list(dir, base = '') {
+              return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+                const name = base + entry.name;
+                if (entry.isDirectory()) return list(path.join(dir, entry.name), name + '/');
+                check(entry.isFile() && /^[A-Za-z0-9_./-]+$/.test(name), 'F_R4_UNSAFE_PROJECT_TREE');
+                return [name];
+              });
+            }
+            const names = list(projectPath).sort();
+            const map = Object.fromEntries(names.map(name => [name, sha(fs.readFileSync(path.join(projectPath, name)))]));
+            check(sha(JSON.stringify(map)) === expected, 'F_R4_TARGET_TREE_MISMATCH');
+          }
+          
+          async function upload(stage) {
+            const proof = readJson(path.join(stage, 'preview-proof.json'));
+            check(proof.tree === fs.readFileSync(path.join(stage, 'base-tree.txt'), 'utf8') && /^[a-f0-9]{64}$/.test(proof.image_sha256) && String(proof.run) === '49498426198', 'F_R4_CONFIRMED_PREVIEW_REQUIRED');
+            const projectPath = path.join(stage, 'project');
+            const appid = process.env.WECHAT_MINIPROGRAM_APPID || '';
+            check(/^wx[0-9a-f]{16}$/.test(appid) && sha(appid) === APPID_PIN
+              && readJson(path.join(projectPath, 'project.config.json')).appid === appid, 'F_R4_WRONG_APPID');
+            const targetTree = fs.readFileSync(path.join(stage, 'target-tree.txt'), 'utf8');
+            check(/^[a-f0-9]{64}$/.test(targetTree), 'F_R4_TARGET_TREE_MISMATCH');
+            verifyProject(projectPath, targetTree);
+            const ciRoot = path.join(stage, 'sdk', 'node_modules', 'miniprogram-ci');
+            check(readJson(path.join(ciRoot, 'package.json')).version === '2.1.31', 'F_R4_WRONG_OFFICIAL_CI');
+            const privateKey = normalizeUploadKey(process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY);
+            delete process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY;
+            console.log('F_01354_INPUT_TREE_VERIFIED ' + targetTree);
+            const restore = [console.log, console.error, console.warn, process.stdout.write, process.stderr.write];
+            try {
+              console.log = console.error = console.warn = () => {};
+              process.stdout.write = process.stderr.write = () => true;
+              const ci = require(ciRoot);
+              const project = new ci.Project({ appid, type: 'miniProgram', projectPath, privateKey,
+                ignores: ['**/*.test.cjs', 'node_modules/**/*'] });
+              const setting = { es6: true, es7: true, minify: true };
+              const execution = { project, setting, robot: 1, threads: 1, onProgressUpdate: () => {} };
+              const image = path.join(process.env.RUNNER_TEMP, 'f-01354-review-fix-preview.jpg');
+              restore[0]('F_01354_OFFICIAL_PREVIEW_START');
+              await ci.preview({ ...execution, desc: 'F 0.13.54 merchant entry render regression fix', pagePath: 'pages/merchant-join/index', qrcodeFormat: 'image', qrcodeOutputDest: image });
+              const qr = fs.readFileSync(image);
+              check(qr[0] === 0xff && qr[1] === 0xd8, 'F_R4_PREVIEW_IMAGE_INVALID');
+              fs.writeFileSync(path.join(stage, 'candidate-preview-proof.json'), JSON.stringify({ tree: targetTree, image_sha256: sha(qr), run: process.env.GITHUB_RUN_ID }));
+            } finally {
+              [console.log, console.error, console.warn, process.stdout.write, process.stderr.write] = restore;
+            }
+          }
+          
+          upload(process.argv[2]).then(()=>console.log('F_01354_REVIEW_FIX_PREVIEW_READY')).catch(error=>{
+            console.error(/^F_R4_[A-Z0-9_]+$/.test(error?.message) ? error.message : 'F_01354_PREVIEW_OUTCOME_UNVERIFIED');
+            process.exitCode=1;
+          });
+          NODE
+          "$HOME/actions-runner/externals/node20/bin/node" "$script" "$stage"
+
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f-01354-review-fix-private-preview
+          path: ${{ runner.temp }}/f-01354-review-fix-preview.jpg
+          if-no-files-found: error
+          retention-days: 1
