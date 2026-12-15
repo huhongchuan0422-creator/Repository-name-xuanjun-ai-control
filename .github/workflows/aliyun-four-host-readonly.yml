@@ -1,4 +1,4 @@
-name: Shanghai legacy cloud identity readback
+name: Shanghai cloud intake and production journal readback
 on:
   workflow_dispatch:
 permissions:
@@ -103,11 +103,8 @@ jobs:
           
           
           def command(hostname, nonce):
-              # Compatible with Python 3.6; no application imports or file modifications.
-              code = ('import json,os,sys; '
-                      'print(json.dumps({"hostname":os.uname().nodename,"uid":os.geteuid(),'
-                      '"python":list(sys.version_info[:3]),"nonce":' + repr(nonce) + '}))')
-              return '#!/bin/sh\nset -eu\nPYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -I -B -c ' + "'" + code.replace("'", "'\\''") + "'\n"
+              payload = base64.b64decode("aW1wb3J0IGpzb24sIG9zLCBzdGF0LCBzdWJwcm9jZXNzLCBzeXMKCnJvb3QgPSAiL3Zhci9saWIveGotY2xvdWQtcmVsZWFzZS1pbnRha2UiCmZvciBkaXJlY3RvcnkgaW4gKHJvb3QsIHJvb3QgKyAiL3ZlcmlmaWVkIik6CiAgICB0cnk6CiAgICAgICAgb3MubWtkaXIoZGlyZWN0b3J5LCAwbzcwMCkKICAgIGV4Y2VwdCBGaWxlRXhpc3RzRXJyb3I6CiAgICAgICAgcGFzcwogICAgaW5mbyA9IG9zLmxzdGF0KGRpcmVjdG9yeSkKICAgIGlmIG5vdCBzdGF0LlNfSVNESVIoaW5mby5zdF9tb2RlKSBvciBpbmZvLnN0X3VpZCAhPSAwIG9yIHN0YXQuU19JTU9ERShpbmZvLnN0X21vZGUpICE9IDBvNzAwOgogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoIlVOU0FGRV9JTlRBS0VfRElSRUNUT1JZIikKY291bnRzID0ge30KZm9yIHVuaXQgaW4gKCJuZ2lueC5zZXJ2aWNlIiwgInhqLXZpZGVvLXNldHRpbmdzLnNlcnZpY2UiLCAieGotdjUtbWFncGllLnNlcnZpY2UiKToKICAgIG91dHB1dCA9IHN1YnByb2Nlc3MuY2hlY2tfb3V0cHV0KFsiL3Vzci9iaW4vam91cm5hbGN0bCIsICItcSIsICItLW5vLXBhZ2VyIiwgIi11IiwgdW5pdCwgIi1uIiwgIjEwMCIsICItbyIsICJqc29uIl0sIHRpbWVvdXQ9NSkKICAgIGNvdW50c1t1bml0XSA9IGxlbihvdXRwdXQuc3BsaXRsaW5lcygpKQpwcmludChqc29uLmR1bXBzKHsiaG9zdG5hbWUiOiBvcy51bmFtZSgpLm5vZGVuYW1lLCAidWlkIjogb3MuZ2V0ZXVpZCgpLCAicHl0aG9uIjogbGlzdChzeXMudmVyc2lvbl9pbmZvWzozXSksICJub25jZSI6IE5PTkNFLCAiaW50YWtlIjogVHJ1ZSwgImNvdW50cyI6IGNvdW50c30pKQo=").decode("ascii")
+              return "#!/bin/sh\nset -eu\n/usr/bin/python3 -IB - <<'XJ_INTAKE'\nNONCE=" + repr(nonce) + "\n" + payload + "XJ_INTAKE\n"
           
           
           def validate_output(output, expected, nonce):
@@ -121,14 +118,18 @@ jobs:
                       data = json.loads(base64.b64decode(output.strip(), validate=True))
                   except Exception:
                       raise Hold('OUTPUT_NOT_PROBE_JSON') from None
-              if not isinstance(data, dict) or set(data) != {'hostname', 'uid', 'python', 'nonce'}:
+              if not isinstance(data, dict) or set(data) != {'hostname', 'uid', 'python', 'nonce', 'intake', 'counts'}:
                   raise Hold('PROBE_SCHEMA_MISMATCH')
               if data['hostname'] != expected or type(data['uid']) is not int or data['uid'] != 0 or data['nonce'] != nonce:
                   raise Hold('HOST_ROOT_OR_NONCE_MISMATCH')
               version = data['python']
               if not isinstance(version, list) or len(version) != 3 or any(type(v) is not int or v < 0 or v > 100 for v in version):
                   raise Hold('PYTHON_VERSION_INVALID')
-              return {'hostname': expected, 'uid': 0, 'python': version}
+              units = {'nginx.service', 'xj-video-settings.service', 'xj-v5-magpie.service'}
+              if (data['intake'] is not True or not isinstance(data['counts'], dict) or set(data['counts']) != units
+                  or any(type(value) is not int or not 0 <= value <= 100 for value in data['counts'].values())):
+                  raise Hold('INTAKE_RECEIPT_SCHEMA')
+              return {'uid': 0, 'intake': True, 'counts': data['counts']}
           
           
           def probe(host, master):
@@ -195,7 +196,7 @@ jobs:
                          'production_service_actions': 0, 'deployment_performed': False}
               for row in rows:
                   print(json.dumps({key: row.get(key) for key in
-                                    ('status','stage','uid','invoke_id','error_code','api_error_code')}), flush=True)
+                                    ('status','stage','uid','invoke_id','error_code','api_error_code','intake','counts')}), flush=True)
               return 0 if receipt['status'] == 'PASS' else 2
           
           
