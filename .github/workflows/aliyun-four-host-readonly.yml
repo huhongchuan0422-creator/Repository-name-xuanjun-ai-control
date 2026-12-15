@@ -1,4 +1,4 @@
-name: Shanghai cloud intake and production journal readback
+name: Shanghai verified intake and isolated static install
 on:
   workflow_dispatch:
 permissions:
@@ -103,7 +103,7 @@ jobs:
           
           
           def command(hostname, nonce):
-              payload = base64.b64decode("aW1wb3J0IGpzb24sIG9zLCBzdGF0LCBzdWJwcm9jZXNzLCBzeXMKCnJvb3QgPSAiL3Zhci9saWIveGotY2xvdWQtcmVsZWFzZS1pbnRha2UiCmZvciBkaXJlY3RvcnkgaW4gKHJvb3QsIHJvb3QgKyAiL3ZlcmlmaWVkIik6CiAgICB0cnk6CiAgICAgICAgb3MubWtkaXIoZGlyZWN0b3J5LCAwbzcwMCkKICAgIGV4Y2VwdCBGaWxlRXhpc3RzRXJyb3I6CiAgICAgICAgcGFzcwogICAgaW5mbyA9IG9zLmxzdGF0KGRpcmVjdG9yeSkKICAgIGlmIG5vdCBzdGF0LlNfSVNESVIoaW5mby5zdF9tb2RlKSBvciBpbmZvLnN0X3VpZCAhPSAwIG9yIHN0YXQuU19JTU9ERShpbmZvLnN0X21vZGUpICE9IDBvNzAwOgogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoIlVOU0FGRV9JTlRBS0VfRElSRUNUT1JZIikKY291bnRzID0ge30KZm9yIHVuaXQgaW4gKCJuZ2lueC5zZXJ2aWNlIiwgInhqLXZpZGVvLXNldHRpbmdzLnNlcnZpY2UiLCAieGotdjUtbWFncGllLnNlcnZpY2UiKToKICAgIG91dHB1dCA9IHN1YnByb2Nlc3MuY2hlY2tfb3V0cHV0KFsiL3Vzci9iaW4vam91cm5hbGN0bCIsICItcSIsICItLW5vLXBhZ2VyIiwgIi11IiwgdW5pdCwgIi1uIiwgIjEwMCIsICItbyIsICJqc29uIl0sIHRpbWVvdXQ9NSkKICAgIGNvdW50c1t1bml0XSA9IGxlbihvdXRwdXQuc3BsaXRsaW5lcygpKQpwcmludChqc29uLmR1bXBzKHsiaG9zdG5hbWUiOiBvcy51bmFtZSgpLm5vZGVuYW1lLCAidWlkIjogb3MuZ2V0ZXVpZCgpLCAicHl0aG9uIjogbGlzdChzeXMudmVyc2lvbl9pbmZvWzozXSksICJub25jZSI6IE5PTkNFLCAiaW50YWtlIjogVHJ1ZSwgImNvdW50cyI6IGNvdW50c30pKQo=").decode("ascii")
+              payload = base64.b64decode("aW1wb3J0IGhhc2hsaWIsIGlvLCBqc29uLCBvcywgc3RhdCwgc3lzLCB0ZW1wZmlsZSwgemlwZmlsZQpmcm9tIHBhdGhsaWIgaW1wb3J0IFBhdGgKCmRpZ2VzdCA9ICIzNWFlN2EzMzllNjUzMzg1YmZkYmIxMDYzNmQxNTFmZGUwYjNhMDk1MmJlYWJjOWRmMTY1Yjg3ZDAyNDMzZmUyIgpwYWdlX2RpZ2VzdCA9ICI0MWM3NWViNWYwNzdhZGEyYzk2OGJhYmJhYTY1ZGRmOGMwMzgxNDYyY2JkM2M0MzI2ODgyYTg2NDRhNjQ1MjA5Igpzb3VyY2UgPSBQYXRoKCIvc3J2L3hqLXNoYW5naGFpLXB1Ymxpc2gvcmVnaXN0ZXJlZC1pbmNvbWluZyIpIC8gKCJvcHMtIiArIGRpZ2VzdCArICIuemlwIikKcm9vdCA9IFBhdGgoIi92YXIvbGliL3hqLWNsb3VkLXJlbGVhc2UtaW50YWtlIikKdmVyaWZpZWQgPSByb290IC8gInZlcmlmaWVkIgpmb3IgZGlyZWN0b3J5IGluIChyb290LCB2ZXJpZmllZCk6CiAgICBpbmZvID0gZGlyZWN0b3J5LmxzdGF0KCkKICAgIGlmIGRpcmVjdG9yeS5yZXNvbHZlKCkgIT0gZGlyZWN0b3J5IG9yIG5vdCBzdGF0LlNfSVNESVIoaW5mby5zdF9tb2RlKSBvciBpbmZvLnN0X3VpZCAhPSAwIG9yIHN0YXQuU19JTU9ERShpbmZvLnN0X21vZGUpICE9IDBvNzAwOgogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoIlVOU0FGRV9JTlRBS0VfRElSRUNUT1JZIikKZGVmIHJlYWRfcmVndWxhcihwYXRoLCByb290X29ubHk9RmFsc2UpOgogICAgZmQgPSBvcy5vcGVuKHN0cihwYXRoKSwgb3MuT19SRE9OTFkgfCBvcy5PX05PRk9MTE9XIHwgb3MuT19OT05CTE9DSykKICAgIHdpdGggb3MuZmRvcGVuKGZkLCAicmIiKSBhcyBzdHJlYW06CiAgICAgICAgaW5mbyA9IG9zLmZzdGF0KHN0cmVhbS5maWxlbm8oKSkKICAgICAgICBpZiBub3Qgc3RhdC5TX0lTUkVHKGluZm8uc3RfbW9kZSkgb3IgaW5mby5zdF9ubGluayAhPSAxIG9yIGluZm8uc3RfbW9kZSAmIDBvMDIyIG9yIChyb290X29ubHkgYW5kIGluZm8uc3RfdWlkICE9IDApOgogICAgICAgICAgICByYWlzZSBTeXN0ZW1FeGl0KCJVTlNBRkVfQVJUSUZBQ1RfRklMRSIpCiAgICAgICAgZGF0YSA9IHN0cmVhbS5yZWFkKDggKiAxMDI0ICogMTAyNCArIDEpCiAgICBpZiBsZW4oZGF0YSkgPiA4ICogMTAyNCAqIDEwMjQgb3IgaGFzaGxpYi5zaGEyNTYoZGF0YSkuaGV4ZGlnZXN0KCkgIT0gZGlnZXN0OgogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoIkFSVElGQUNUX0RJR0VTVF9NSVNNQVRDSCIpCiAgICByZXR1cm4gZGF0YQpkYXRhID0gcmVhZF9yZWd1bGFyKHNvdXJjZSkKd2l0aCB6aXBmaWxlLlppcEZpbGUoaW8uQnl0ZXNJTyhkYXRhKSkgYXMgYXJjaGl2ZToKICAgIGVudHJpZXMgPSBhcmNoaXZlLmluZm9saXN0KCkKICAgIGlmIGxlbihlbnRyaWVzKSAhPSAxIG9yIGVudHJpZXNbMF0uZmlsZW5hbWUgIT0gImluZGV4Lmh0bWwiIG9yIGVudHJpZXNbMF0uZmlsZV9zaXplID4gOCAqIDEwMjQgKiAxMDI0OgogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoIlVORVhQRUNURURfU1RBVElDX1BBQ0tBR0UiKQogICAgcGFnZSA9IGFyY2hpdmUucmVhZChlbnRyaWVzWzBdKQppZiBoYXNobGliLnNoYTI1NihwYWdlKS5oZXhkaWdlc3QoKSAhPSBwYWdlX2RpZ2VzdDoKICAgIHJhaXNlIFN5c3RlbUV4aXQoIlBBR0VfRElHRVNUX01JU01BVENIIikKCnRhcmdldCA9IHZlcmlmaWVkIC8gKGRpZ2VzdCArICIuemlwIikKZmQsIHRlbXBvcmFyeSA9IHRlbXBmaWxlLm1rc3RlbXAoZGlyPXN0cih2ZXJpZmllZCkpCnRyeToKICAgIHdpdGggb3MuZmRvcGVuKGZkLCAid2IiKSBhcyBzdHJlYW06CiAgICAgICAgc3RyZWFtLndyaXRlKGRhdGEpCiAgICAgICAgc3RyZWFtLmZsdXNoKCkKICAgICAgICBvcy5mc3luYyhzdHJlYW0uZmlsZW5vKCkpCiAgICB0cnk6CiAgICAgICAgb3MubGluayh0ZW1wb3JhcnksIHN0cih0YXJnZXQpKQogICAgZXhjZXB0IEZpbGVFeGlzdHNFcnJvcjoKICAgICAgICBwYXNzCmZpbmFsbHk6CiAgICBvcy51bmxpbmsodGVtcG9yYXJ5KQpyZWFkX3JlZ3VsYXIodGFyZ2V0LCByb290X29ubHk9VHJ1ZSkKd2l0aCB0ZW1wZmlsZS5UZW1wb3JhcnlEaXJlY3RvcnkocHJlZml4PSJzdGF0aWMtaW5zdGFsbC0iLCBkaXI9c3RyKHJvb3QpKSBhcyBpc29sYXRlZDoKICAgIHByb2plY3QgPSBQYXRoKGlzb2xhdGVkKSAvICJuZXctcHJvamVjdCIKICAgIHByb2plY3QubWtkaXIoKQogICAgaW5kZXggPSBwcm9qZWN0IC8gImluZGV4Lmh0bWwiCiAgICBpbmRleC53cml0ZV9ieXRlcyhwYWdlKQogICAgaWYgaGFzaGxpYi5zaGEyNTYoaW5kZXgucmVhZF9ieXRlcygpKS5oZXhkaWdlc3QoKSAhPSBwYWdlX2RpZ2VzdDoKICAgICAgICByYWlzZSBTeXN0ZW1FeGl0KCJTVEFUSUNfSU5TVEFMTF9SRUFEQkFDSyIpCiAgICBpbmRleC51bmxpbmsoKQogICAgcHJvamVjdC5ybWRpcigpCiAgICBpZiBwcm9qZWN0LmV4aXN0cygpOgogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoIlNUQVRJQ19ST0xMQkFDS19SRUFEQkFDSyIpCnByaW50KGpzb24uZHVtcHMoeyJob3N0bmFtZSI6IG9zLnVuYW1lKCkubm9kZW5hbWUsICJ1aWQiOiBvcy5nZXRldWlkKCksICJweXRob24iOiBsaXN0KHN5cy52ZXJzaW9uX2luZm9bOjNdKSwgIm5vbmNlIjogTk9OQ0UsICJpbnRha2UiOiBUcnVlLCAiYXJ0aWZhY3QiOiBkaWdlc3QsICJpc29sYXRlZF9pbnN0YWxsX3JvbGxiYWNrIjogVHJ1ZX0pKQo=").decode("ascii")
               return "#!/bin/sh\nset -eu\n/usr/bin/python3 -IB - <<'XJ_INTAKE'\nNONCE=" + repr(nonce) + "\n" + payload + "XJ_INTAKE\n"
           
           
@@ -118,18 +118,17 @@ jobs:
                       data = json.loads(base64.b64decode(output.strip(), validate=True))
                   except Exception:
                       raise Hold('OUTPUT_NOT_PROBE_JSON') from None
-              if not isinstance(data, dict) or set(data) != {'hostname', 'uid', 'python', 'nonce', 'intake', 'counts'}:
+              if not isinstance(data, dict) or set(data) != {'hostname', 'uid', 'python', 'nonce', 'intake', 'artifact', 'isolated_install_rollback'}:
                   raise Hold('PROBE_SCHEMA_MISMATCH')
               if data['hostname'] != expected or type(data['uid']) is not int or data['uid'] != 0 or data['nonce'] != nonce:
                   raise Hold('HOST_ROOT_OR_NONCE_MISMATCH')
               version = data['python']
               if not isinstance(version, list) or len(version) != 3 or any(type(v) is not int or v < 0 or v > 100 for v in version):
                   raise Hold('PYTHON_VERSION_INVALID')
-              units = {'nginx.service', 'xj-video-settings.service', 'xj-v5-magpie.service'}
-              if (data['intake'] is not True or not isinstance(data['counts'], dict) or set(data['counts']) != units
-                  or any(type(value) is not int or not 0 <= value <= 100 for value in data['counts'].values())):
+              if (data['intake'] is not True or data['isolated_install_rollback'] is not True
+                  or data['artifact'] != '35ae7a339e653385bfdbb10636d151fde0b3a0952beabc9df165b87d02433fe2'):
                   raise Hold('INTAKE_RECEIPT_SCHEMA')
-              return {'uid': 0, 'intake': True, 'counts': data['counts']}
+              return {key: data[key] for key in ('uid','intake','artifact','isolated_install_rollback')}
           
           
           def probe(host, master):
@@ -196,7 +195,7 @@ jobs:
                          'production_service_actions': 0, 'deployment_performed': False}
               for row in rows:
                   print(json.dumps({key: row.get(key) for key in
-                                    ('status','stage','uid','invoke_id','error_code','api_error_code','intake','counts')}), flush=True)
+                                    ('status','stage','uid','invoke_id','error_code','api_error_code','intake','artifact','isolated_install_rollback')}), flush=True)
               return 0 if receipt['status'] == 'PASS' else 2
           
           
