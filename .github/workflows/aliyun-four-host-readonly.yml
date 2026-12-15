@@ -222,7 +222,7 @@ jobs:
                          'production_service_actions': 0, 'deployment_performed': False}
               for row in rows:
                   print(json.dumps({key: row.get(key) for key in
-                                    ('status','stage','uid','invoke_id','error_code','api_error_code','published','page_sha256','diagnosis')}), flush=True)
+                                    ('status','stage','uid','invoke_id','error_code','api_error_code','published','already_published','page_sha256','diagnosis')}), flush=True)
               return 0 if receipt['status'] == 'PASS' else 2
           
           
