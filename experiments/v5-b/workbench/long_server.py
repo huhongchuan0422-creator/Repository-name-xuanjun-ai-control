@@ -1,4 +1,5 @@
 """B long-video upload/detect workbench; loopback only, no acquisition services."""
+from fractions import Fraction
 import argparse, hashlib,json,os,pathlib,re,subprocess,tempfile,threading
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from urllib.parse import urlparse
@@ -25,7 +26,8 @@ def detect(source,state,threshold):
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--state',required=True);ap.add_argument('--ready',required=True);ap.add_argument('--assets',required=True);ap.add_argument('--threshold',type=float,default=.15);args=ap.parse_args()
  state=pathlib.Path(args.state).resolve();state.mkdir(parents=True,exist_ok=True);assets=pathlib.Path(args.assets).resolve();baseline=assets/'baseline.mp4';reference=state/'reference.mp4';projectfile=state/'project.json';originalfile=state/'original.json';materialsfile=state/'materials.json'
- manifest={'sourceRun':'B80-existing-fixture-not-regenerated','baseline':{'sha256':digest(baseline.read_bytes()),'bytes':baseline.stat().st_size},'scripts':{n:{'url':'/'+n,'sha256':digest((ROOT/n).read_bytes())} for n in ['app.js','timeline.mjs']}}
+ baseInfo=media_info(baseline);baseFps=Fraction(next(x for x in baseInfo['streams'] if x['codec_type']=='video')['r_frame_rate'])
+ manifest={'sourceRun':'B-long-fixed-assets-not-regenerated','baseline':{'sha256':digest(baseline.read_bytes()),'bytes':baseline.stat().st_size},'scripts':{n:{'url':'/'+n,'sha256':digest((ROOT/n).read_bytes())} for n in ['app.js','timeline.mjs']}}
  atomic_json(state/'runtime-manifest.json',manifest)
  def render(p):
   ph=digest(json.dumps(p,sort_keys=True,ensure_ascii=False).encode());key=f"r{p['timeline']['revision']}-{ph[:12]}";od=state/'outputs';od.mkdir(exist_ok=True);out=od/(key+'.mp4');receipt=od/(key+'.json')
@@ -36,8 +38,8 @@ def main():
    tmp=pathlib.Path(tmp);parts=[]
    for i,mid in enumerate(p['materialsBySlot']):
     m=mats[mid];dur=edges[i+1]-edges[i];part=tmp/f'{i}.mp4';parts.append(part)
-    command(['ffmpeg','-v','error','-nostdin','-y','-threads','2','-ss',str(m['inUs']/1e6),'-i',str(baseline),'-t',str(dur/1e6),'-an','-c:v','libx264','-threads','2','-preset','ultrafast','-crf','22','-pix_fmt','yuv420p',str(part)])
-    slots.append({'id':f'slot-{i+1}','timelineInUs':edges[i],'timelineOutUs':edges[i+1],'durationUs':dur,'materialId':mid,'sourceInUs':m['inUs'],'sourceOutUs':m['inUs']+dur,'sourceSha256':manifest['baseline']['sha256'],'slotSha256':digest(part.read_bytes())})
+    command(['ffmpeg','-v','error','-nostdin','-y','-threads','2','-ss',str(m['inUs']/1e6),'-i',str(baseline),'-frames:v',str(round(Fraction(edges[i+1],1000000)*baseFps)-round(Fraction(edges[i],1000000)*baseFps)),'-an','-c:v','libx264','-threads','2','-preset','ultrafast','-crf','22','-pix_fmt','yuv420p',str(part)])
+    slots.append({'id':f'slot-{i+1}','timelineInUs':edges[i],'timelineOutUs':edges[i+1],'durationUs':dur,'materialId':mid,'sourceInUs':m['inUs'],'sourceOutUs':m['inUs']+dur,'sourceSha256':manifest['baseline']['sha256'],'outputFrameIn':round(Fraction(edges[i],1000000)*baseFps),'outputFrameOut':round(Fraction(edges[i+1],1000000)*baseFps),'outputRate':str(baseFps),'slotSha256':digest(part.read_bytes())})
    listing=tmp/'list.txt';listing.write_text(''.join(f"file '{f}'\n" for f in parts));staged=tmp/'out.mp4'
    command(['ffmpeg','-v','error','-nostdin','-y','-f','concat','-safe','0','-i',str(listing),'-i',str(baseline),'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-t',str(t['endUs']/1e6),'-movflags','+faststart',str(staged)])
    info=media_info(staged);tracks=[s['codec_type'] for s in info['streams']];v=next(s for s in info['streams'] if s['codec_type']=='video');duration=float(info['format']['duration'])
@@ -81,7 +83,7 @@ def main():
       reference.write_bytes(body);d,pts=detect(reference,state,args.threshold)
       edges=[0]+d['observedCutsUs']+[d['endUs']];baseEnd=round(float(media_info(baseline)['format']['duration'])*1e6)
       if baseEnd<d['endUs']:raise ValueError('REPLACEMENT_SHORTER_THAN_REFERENCE')
-      mats=[{'id':f'material-{i+1}','inUs':a,'outUs':baseEnd} for i,a in enumerate(edges[:-1])];atomic_json(materialsfile,mats)
+      mats=[{'id':f'material-{i+1}','inUs':round(round(Fraction(a,1000000)*baseFps)/baseFps*1000000),'outUs':baseEnd} for i,a in enumerate(edges[:-1])];atomic_json(materialsfile,mats)
       p={'timeline':{'version':1,'sourceRef':'sha256:'+d['sourceSha256'],'endUs':d['endUs'],'revision':1,'clockDomain':'media-pts','cuts':[{'id':f'cut-{i+1}','detectedUs':u,'us':u} for i,u in enumerate(d['observedCutsUs'])],'framePtsUs':pts},'materialsBySlot':[m['id'] for m in mats],'sourceInfo':{'mode':'local-material','shareTextOriginal':'','verifiedWorkRef':{'platform':'local-upload','id':d['sourceSha256']},'captureElapsedUs':None}}
       atomic_json(originalfile,p);atomic_json(projectfile,p);td=state/'thumbs';td.mkdir(exist_ok=True)
       for i,(a,b) in enumerate(zip(edges,edges[1:])):command(['ffmpeg','-v','error','-y','-ss',str((a+b)/2e6),'-i',str(reference),'-frames:v','1',str(td/f'slot-{i+1}.jpg')])

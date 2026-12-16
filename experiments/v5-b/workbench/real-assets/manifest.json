@@ -1,0 +1,20 @@
+{
+  "license": {
+    "title": "Tears of Steel (2012)",
+    "credit": "(CC) Blender Foundation | mango.blender.org",
+    "license": "CC BY 3.0 for film; standalone soundtrack copyright.txt is CC BY-ND and NOT used",
+    "licenseSource": "https://mango.blender.org/sharing/",
+    "downloadSource": "https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov",
+    "originalSha256": "efa9062d9cdb7a338e40ad530dfdf234806743f29ae6a1a136b97ece4e588e8f",
+    "changes": "Excerpt original 174\u2013254 seconds; scaled 640px; removed all original audio; no face replacement",
+    "excerptSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+    "annotationStatus": "Detection frozen, then all 1920 frames visually reviewed by single assistant; not blinded"
+  },
+  "reference": {
+    "sha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f"
+  },
+  "baseline": {
+    "sha256": "97c00be534ae179013bdbdad51de7f29e556665d2521498ea65deea116198e29"
+  },
+  "baselineRef": "../long-assets/baseline.mp4; self-authored video and audio"
+}
