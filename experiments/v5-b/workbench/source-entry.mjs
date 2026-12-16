@@ -37,3 +37,19 @@ export async function streamFrames(video,url,{start=0,end=2,canvas=document.crea
  const qualityEnd=video.getVideoPlaybackQuality();const coverageCounters={start:startQuality,end:{totalVideoFrames:qualityEnd.totalVideoFrames,droppedVideoFrames:qualityEnd.droppedVideoFrames},sampledFrames:frames.length,presentedSpanCount:lastPresented-firstPresented+1,firstPresented,lastPresented,firstMediaPtsUs:frames[0].mediaPtsUs,lastMediaPtsUs:frames.at(-1).mediaPtsUs,interpretation:'Presented span and video quality counters are recorded; boundary-loaded frames and dropped frames prevent equating callbacks with all decoded frames.'};
  return {coverageCounters,mode:'authorized-stream-frames',sourceUrl:url,actualCurrentSrc:originalSource,range:{start,end:stop},clockDomain:'media-pts',captureElapsedUs:null,missedPresented,coverage:missedPresented?'PARTIAL_PRESENTED_FRAME_GAPS':'PRESENTED_FRAMES_CAPTURED_TOTAL_DECODED_COVERAGE_UNVERIFIED',frames};
 }
+
+// Actual Commons API, separate from the bundled local catalog. No media proxy.
+export async function searchCommons(query,{fetcher=globalThis.fetch}={}){
+ const u=new URL('https://commons.wikimedia.org/w/api.php');
+ for(const [k,v] of Object.entries({action:'query',generator:'search',gsrnamespace:'6',gsrsearch:'filetype:video '+query,gsrlimit:'3',prop:'imageinfo',iiprop:'url|mime|extmetadata',format:'json',formatversion:'2',origin:'*'}))u.searchParams.set(k,v);
+ const r=await fetcher(u.href,{mode:'cors',credentials:'omit'});if(!r.ok)throw Error('COMMONS_SEARCH_HTTP_'+r.status);
+ const body=await r.json();if(body.error)throw Error('COMMONS_SEARCH_API_'+body.error.code);
+ const plain=s=>String(s??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+ return {endpoint:u.href,status:r.status,results:(body.query?.pages??[]).map(p=>{
+  const i=p.imageinfo?.[0],m=i?.extmetadata??{},value=k=>plain(m[k]?.value);
+  return {id:'commons:'+p.pageid,title:p.title,url:i?.descriptionurl,mediaUrl:i?.url,mime:i?.mime,evidenceRef:i?.descriptionurl,
+   rightsRef:{license:value('LicenseShortName'),licenseUrl:value('LicenseUrl'),attribution:value('Attribution')||value('Artist'),credit:value('Credit'),source:i?.descriptionurl},
+   searchProvenance:{provider:'Wikimedia Commons API',endpoint:u.href,pageId:p.pageid},
+   knownMediaFailure:p.title==='File:WEB Clip.webm'?'PREVIOUS_HTTP_403_NOT_RETRIED':null};
+ }).filter(x=>x.mediaUrl&&x.mime?.startsWith('video/')&&x.rightsRef.license)};
+}

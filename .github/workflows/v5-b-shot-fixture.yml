@@ -1,4 +1,4 @@
-name: V5 B animation-only final acceptance
+name: V5 B actual Commons API browser acceptance
 on:
   push:
     branches: [codex/v5-b-dots02-20261216]
@@ -26,12 +26,12 @@ jobs:
           fi
           npm install --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Only pending animation render and playback
+      - name: Only new actual API search and browser frame path
         if: ${{ always() && steps.prepare.outcome == 'success' }}
         working-directory: experiments/v5-b/workbench
-        run: node animation-only-test.mjs
+        run: node commons-search-browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-animation-only
-          path: experiments/v5-b/workbench/animation-only-output/**
+          name: V5-B-commons-search
+          path: experiments/v5-b/workbench/commons-search-output/**

@@ -1,0 +1,816 @@
+{
+  "source": "Tears-of-Steel-174-254-video-only.mp4",
+  "sourceSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+  "startSeconds": 0.0,
+  "durationSeconds": 80.0,
+  "frameCount": 1920,
+  "detectorThresholdExperimental": 0.15,
+  "frozenAutoCutFrames": [
+    222,
+    372,
+    458,
+    588,
+    652,
+    784,
+    832,
+    923,
+    958,
+    997,
+    998,
+    1162,
+    1226,
+    1454,
+    1552,
+    1906
+  ],
+  "annotationInput": false,
+  "enabledByDefault": false,
+  "autoApply": false,
+  "repairAcceptance": "NOT_PROVEN",
+  "evidence": [
+    {
+      "frame": 222,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          0,
+          -1
+        ],
+        "trimmedResidualMAE": 13.942145860618119,
+        "edgeCosine": 0.009695539433044851,
+        "gain": -0.03157068020817256,
+        "offset": 65.28344953081836,
+        "negativeResidualFraction": 0.32091405861897665,
+        "localMedianLumaRange": [
+          -87,
+          59
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.47522801009138127,
+        "edgeCosine": 0.998132295155623,
+        "gain": 0.9975422271452392,
+        "offset": 0.6367835337845094,
+        "negativeResidualFraction": 0.0,
+        "localMedianLumaRange": [
+          0,
+          1
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.5129757136165128,
+        "edgeCosine": 0.9942649036326447,
+        "gain": 0.9982298444640252,
+        "offset": 0.4434823393410028,
+        "negativeResidualFraction": 0.0009935419771485345,
+        "localMedianLumaRange": [
+          0,
+          1
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    },
+    {
+      "frame": 372,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          -1,
+          1
+        ],
+        "trimmedResidualMAE": 16.21213904503423,
+        "edgeCosine": 0.00028741256036958696,
+        "gain": 0.11245312907060803,
+        "offset": 49.65288990028512,
+        "negativeResidualFraction": 0.3462493790362643,
+        "localMedianLumaRange": [
+          -46,
+          129
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.5228591782793764,
+        "edgeCosine": 0.9447909270826197,
+        "gain": 0.9975003814775603,
+        "offset": 0.5118050839557924,
+        "negativeResidualFraction": 0.02384500745156483,
+        "localMedianLumaRange": [
+          0,
+          3
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.7104731982687498,
+        "edgeCosine": 0.8097924032141804,
+        "gain": 0.9942775938767623,
+        "offset": 0.5289633849983204,
+        "negativeResidualFraction": 0.05216095380029806,
+        "localMedianLumaRange": [
+          -6,
+          5
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    },
+    {
+      "frame": 458,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          0,
+          -1
+        ],
+        "trimmedResidualMAE": 18.498143416323735,
+        "edgeCosine": 0.05831521433999695,
+        "gain": 0.33749689461097704,
+        "offset": 44.195016051515275,
+        "negativeResidualFraction": 0.3710879284649776,
+        "localMedianLumaRange": [
+          -86,
+          68
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.8850125013662736,
+        "edgeCosine": 0.9711265428035524,
+        "gain": 0.997699349390785,
+        "offset": 1.5901090196555856,
+        "negativeResidualFraction": 0.00546448087431694,
+        "localMedianLumaRange": [
+          0,
+          3
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 1.5007710093442868,
+        "edgeCosine": 0.9365599680825578,
+        "gain": 0.9929955821832348,
+        "offset": 2.189461331329511,
+        "negativeResidualFraction": 0.029806259314456036,
+        "localMedianLumaRange": [
+          0,
+          8
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    },
+    {
+      "frame": 588,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          -1,
+          1
+        ],
+        "trimmedResidualMAE": 33.53546116622804,
+        "edgeCosine": 0.006145070810203333,
+        "gain": 0.6711414049162394,
+        "offset": 49.110710588305885,
+        "negativeResidualFraction": 0.41530054644808745,
+        "localMedianLumaRange": [
+          -58,
+          140
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.9857363993409611,
+        "edgeCosine": 0.9880222694470705,
+        "gain": 1.0014031830119532,
+        "offset": 0.32968153928939614,
+        "negativeResidualFraction": 0.012419274714356682,
+        "localMedianLumaRange": [
+          -1,
+          2
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 1.6883707290144279,
+        "edgeCosine": 0.9582734953756222,
+        "gain": 1.0040837428092342,
+        "offset": 0.14664170632144646,
+        "negativeResidualFraction": 0.05265772478887233,
+        "localMedianLumaRange": [
+          -5,
+          3
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    },
+    {
+      "frame": 652,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          1,
+          1
+        ],
+        "trimmedResidualMAE": 18.019472854504574,
+        "edgeCosine": 0.007835109130156248,
+        "gain": 0.1923348672298985,
+        "offset": 46.677676519344914,
+        "negativeResidualFraction": 0.34177844013909586,
+        "localMedianLumaRange": [
+          -180,
+          142
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.15775804695469145,
+        "edgeCosine": 0.9990162061525163,
+        "gain": 1.0014551385902573,
+        "offset": 0.026817159608683028,
+        "negativeResidualFraction": 0.0,
+        "localMedianLumaRange": [
+          0,
+          1
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.2119563380252298,
+        "edgeCosine": 0.9958538558918888,
+        "gain": 0.999485478206429,
+        "offset": 0.21204566941753455,
+        "negativeResidualFraction": 0.004470938897168405,
+        "localMedianLumaRange": [
+          0,
+          1
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    },
+    {
+      "frame": 784,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          0,
+          1
+        ],
+        "trimmedResidualMAE": 20.631282325074498,
+        "edgeCosine": -0.060133368529675046,
+        "gain": 0.13496517190249038,
+        "offset": 45.18290084529631,
+        "negativeResidualFraction": 0.3561847988077496,
+        "localMedianLumaRange": [
+          -74,
+          85
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 1.3630077665349798,
+        "edgeCosine": 0.9742276639746664,
+        "gain": 0.9963703452373478,
+        "offset": 0.7685555832293574,
+        "negativeResidualFraction": 0.02136115250869349,
+        "localMedianLumaRange": [
+          -5,
+          3
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 2.337906342451778,
+        "edgeCosine": 0.9265228617788808,
+        "gain": 0.9957068244463855,
+        "offset": 0.8401056537089886,
+        "negativeResidualFraction": 0.05067064083457526,
+        "localMedianLumaRange": [
+          -11,
+          12
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    },
+    {
+      "frame": 832,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          -1,
+          1
+        ],
+        "trimmedResidualMAE": 21.00825328349334,
+        "edgeCosine": -0.03166402946279629,
+        "gain": -0.20391649250269084,
+        "offset": 75.5962987664839,
+        "negativeResidualFraction": 0.4078489816194734,
+        "localMedianLumaRange": [
+          -97,
+          182
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 1.1961066303554881,
+        "edgeCosine": 0.9801350355672851,
+        "gain": 0.9956835910885662,
+        "offset": 0.15134776407876416,
+        "negativeResidualFraction": 0.02334823646299056,
+        "localMedianLumaRange": [
+          -21,
+          4
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 2.3732589097759527,
+        "edgeCosine": 0.9273727553561821,
+        "gain": 0.9900015278586992,
+        "offset": 0.456713094021751,
+        "negativeResidualFraction": 0.05414803775459513,
+        "localMedianLumaRange": [
+          -35,
+          7
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    },
+    {
+      "frame": 923,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          0,
+          -1
+        ],
+        "trimmedResidualMAE": 31.847457291128052,
+        "edgeCosine": 0.013999393552610564,
+        "gain": 0.5224926425310386,
+        "offset": 74.20619235533128,
+        "negativeResidualFraction": 0.4113263785394933,
+        "localMedianLumaRange": [
+          -70,
+          141
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.6400282183417253,
+        "edgeCosine": 0.9279635177369215,
+        "gain": 0.9962059097107676,
+        "offset": 0.4925007789234286,
+        "negativeResidualFraction": 0.07799304520615996,
+        "localMedianLumaRange": [
+          -24,
+          3
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 1.3478495624749385,
+        "edgeCosine": 0.8368376627217708,
+        "gain": 0.988291425224656,
+        "offset": 1.0444588599755775,
+        "negativeResidualFraction": 0.10332836562344759,
+        "localMedianLumaRange": [
+          -47,
+          4
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    },
+    {
+      "frame": 958,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          -1,
+          -1
+        ],
+        "trimmedResidualMAE": 19.10223687133493,
+        "edgeCosine": -0.030821596372596835,
+        "gain": -0.039975923374731215,
+        "offset": 89.55977328188058,
+        "negativeResidualFraction": 0.3472429210134128,
+        "localMedianLumaRange": [
+          -107,
+          90
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.9779898622832635,
+        "edgeCosine": 0.9526082822119257,
+        "gain": 0.9888111886756225,
+        "offset": 1.120137501310154,
+        "negativeResidualFraction": 0.017386984600099353,
+        "localMedianLumaRange": [
+          -3,
+          8
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 1.5299912660305157,
+        "edgeCosine": 0.8611383471415671,
+        "gain": 0.9769093909877293,
+        "offset": 1.9273397500831777,
+        "negativeResidualFraction": 0.03427719821162444,
+        "localMedianLumaRange": [
+          -5,
+          19
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    },
+    {
+      "frame": 997,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          1,
+          1
+        ],
+        "trimmedResidualMAE": 8.986197438450173,
+        "edgeCosine": -0.034270878504207535,
+        "gain": -0.0370852082818594,
+        "offset": 37.18242989094479,
+        "negativeResidualFraction": 0.16492796820665673,
+        "localMedianLumaRange": [
+          -112,
+          56
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          1
+        ],
+        "trimmedResidualMAE": 18.054809110502603,
+        "edgeCosine": 0.2532865690097205,
+        "gain": 0.9153470335353824,
+        "offset": 30.801078946900937,
+        "negativeResidualFraction": 0.37754595131644314,
+        "localMedianLumaRange": [
+          0,
+          95
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          1,
+          1
+        ],
+        "trimmedResidualMAE": 31.373338443764688,
+        "edgeCosine": 0.08791420271252694,
+        "gain": 0.8781454416983153,
+        "offset": 95.15145914090596,
+        "negativeResidualFraction": 0.43765524093392943,
+        "localMedianLumaRange": [
+          -1,
+          159
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    },
+    {
+      "frame": 998,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          0,
+          1
+        ],
+        "trimmedResidualMAE": 18.054809110502603,
+        "edgeCosine": 0.2532865690097205,
+        "gain": 0.9153470335353824,
+        "offset": 30.801078946900937,
+        "negativeResidualFraction": 0.37754595131644314,
+        "localMedianLumaRange": [
+          0,
+          95
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 16.74004185641386,
+        "edgeCosine": 0.7602715910181788,
+        "gain": 1.0499946258513784,
+        "offset": 47.949388742345775,
+        "negativeResidualFraction": 0.36363636363636365,
+        "localMedianLumaRange": [
+          -1,
+          93
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          0,
+          1
+        ],
+        "trimmedResidualMAE": 15.940147268811009,
+        "edgeCosine": 0.6231880122462239,
+        "gain": 0.8161935038360522,
+        "offset": 103.94009800914333,
+        "negativeResidualFraction": 0.36065573770491804,
+        "localMedianLumaRange": [
+          1,
+          130
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    },
+    {
+      "frame": 1162,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          -1,
+          -1
+        ],
+        "trimmedResidualMAE": 25.287505443738574,
+        "edgeCosine": 0.011848280216660515,
+        "gain": 0.07683748815940959,
+        "offset": 124.20897439871553,
+        "negativeResidualFraction": 0.4148037754595132,
+        "localMedianLumaRange": [
+          -107,
+          166
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.741236217961392,
+        "edgeCosine": 0.9966596358149,
+        "gain": 0.9963626109339838,
+        "offset": 1.1141221089897329,
+        "negativeResidualFraction": 0.0,
+        "localMedianLumaRange": [
+          0,
+          2
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 1.690914476880248,
+        "edgeCosine": 0.9854134107365468,
+        "gain": 0.9665438538103033,
+        "offset": 6.742261986896693,
+        "negativeResidualFraction": 0.0029806259314456036,
+        "localMedianLumaRange": [
+          -1,
+          5
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    },
+    {
+      "frame": 1226,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          1,
+          -1
+        ],
+        "trimmedResidualMAE": 20.034898759349314,
+        "edgeCosine": -0.02522911346534198,
+        "gain": -0.11261110696643224,
+        "offset": 99.10242614952874,
+        "negativeResidualFraction": 0.3691008445106806,
+        "localMedianLumaRange": [
+          -131,
+          80
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.7181502577078236,
+        "edgeCosine": 0.8490425622659773,
+        "gain": 0.9947746901089191,
+        "offset": 0.8236573539593053,
+        "negativeResidualFraction": 0.04769001490312966,
+        "localMedianLumaRange": [
+          -2,
+          5
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 1.2913161704482061,
+        "edgeCosine": 0.7884724208999073,
+        "gain": 0.9839561109018814,
+        "offset": 1.71130215219614,
+        "negativeResidualFraction": 0.06855439642324888,
+        "localMedianLumaRange": [
+          -9,
+          19
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    },
+    {
+      "frame": 1454,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          -1,
+          1
+        ],
+        "trimmedResidualMAE": 25.14048646711723,
+        "edgeCosine": -0.007187854538254378,
+        "gain": -0.0965329944703821,
+        "offset": 125.43392028976773,
+        "negativeResidualFraction": 0.40039741679085944,
+        "localMedianLumaRange": [
+          -43,
+          161
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.9693194776087729,
+        "edgeCosine": 0.9972505624046271,
+        "gain": 0.9933251463894323,
+        "offset": 1.610265791419593,
+        "negativeResidualFraction": 0.0,
+        "localMedianLumaRange": [
+          -2,
+          6
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 1.8501294284594427,
+        "edgeCosine": 0.9918425006377894,
+        "gain": 0.9899739573119404,
+        "offset": 2.198811199375399,
+        "negativeResidualFraction": 0.0009935419771485345,
+        "localMedianLumaRange": [
+          -5,
+          11
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    },
+    {
+      "frame": 1552,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          0,
+          -1
+        ],
+        "trimmedResidualMAE": 20.637865083062344,
+        "edgeCosine": 0.013783692694255913,
+        "gain": -0.05160614771154392,
+        "offset": 90.20702668827981,
+        "negativeResidualFraction": 0.3621460506706408,
+        "localMedianLumaRange": [
+          -126,
+          53
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.3244387590685926,
+        "edgeCosine": 0.9987327442632226,
+        "gain": 0.9968289630204669,
+        "offset": 0.4583346619906763,
+        "negativeResidualFraction": 0.0,
+        "localMedianLumaRange": [
+          0,
+          1
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.5049469829271123,
+        "edgeCosine": 0.996263832880516,
+        "gain": 0.9963258461780637,
+        "offset": 0.15212752418757702,
+        "negativeResidualFraction": 0.0,
+        "localMedianLumaRange": [
+          -1,
+          1
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    },
+    {
+      "frame": 1906,
+      "beforeToCurrent": {
+        "shiftPixels": [
+          -1,
+          1
+        ],
+        "trimmedResidualMAE": 21.76323449183202,
+        "edgeCosine": -0.032345063027634346,
+        "gain": -0.10349190130567508,
+        "offset": 119.83083028424272,
+        "negativeResidualFraction": 0.3859910581222057,
+        "localMedianLumaRange": [
+          -76,
+          115
+        ]
+      },
+      "currentToNext": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.3651461289163289,
+        "edgeCosine": 0.995091668837056,
+        "gain": 0.9976217029274516,
+        "offset": 0.4464144941042605,
+        "negativeResidualFraction": 0.004470938897168405,
+        "localMedianLumaRange": [
+          -1,
+          1
+        ]
+      },
+      "currentToNext2": {
+        "shiftPixels": [
+          0,
+          0
+        ],
+        "trimmedResidualMAE": 0.5156967396504017,
+        "edgeCosine": 0.9890189433453959,
+        "gain": 0.9965519498454641,
+        "offset": 0.34815160343647733,
+        "negativeResidualFraction": 0.008445106805762544,
+        "localMedianLumaRange": [
+          -3,
+          1
+        ]
+      },
+      "decision": "KEEP_DIAGNOSTIC_ONLY"
+    }
+  ]
+}
