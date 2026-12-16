@@ -35,11 +35,11 @@ replace("function gate(message=''){",'''function openPasswordHelp(){
 function gate(message=''){''')
 replace('<h2>工作台登录</h2><form id="nc1-login">', """<h2>'+(entry==='admin'?'管理员登录':'教职工工作台登录')+'</h2><form id="nc1-login">""")
 replace('<span>口令</span><input id="nc1-p"', '<span>密码</span><input id="nc1-p"')
-replace('  const r=await get(\\'/nhww/api/login\\'', '''  const submit=f.querySelector('[type=submit]');
+replace("  const r=await get('/nhww/api/login'", """  const submit=f.querySelector('[type=submit]');
   if(submit.disabled)return;
   submit.disabled=true;err.hidden=true;
   try{
-   const r=await get('/nhww/api/login\'''')
+   const r=await get('/nhww/api/login'""")
 replace("""  if(r.json.ok)location.reload();
   else{err.textContent=r.status===429?'尝试过多，请稍后再试。':'账号或密码不正确。';err.hidden=false;}""", """   if(r.json.ok){
     if(entry==='admin'&&Number.isInteger(r.json.person)&&r.json.person>=0){
