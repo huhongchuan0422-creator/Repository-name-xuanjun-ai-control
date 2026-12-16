@@ -13,10 +13,10 @@ import tempfile
 import time
 from pathlib import Path
 
-stage=Path('/var/tmp/nhww-third-handover-6f1820670d652b82')
+stage=Path('/var/tmp/nhww-third-handover-bb9a5e5d05e2e56a')
 assert not stage.is_symlink() and stage.stat().st_uid==0 and stage.stat().st_mode & 0o077==0
 packed=b''.join((stage/str(index)).read_bytes() for index in range(2))
-assert hashlib.sha256(packed).hexdigest()=='6f1820670d652b826fa3d655f25901587c468ae9efe218f0cf91f21c1217972d', 'STAGED_PAYLOAD_MISMATCH'
+assert hashlib.sha256(packed).hexdigest()=='bb9a5e5d05e2e56a9fece3a00b4df7bffac23391c72c34b7313ba3370aad087a', 'STAGED_PAYLOAD_MISMATCH'
 bundle=json.loads(gzip.decompress(base64.b64decode(packed,validate=True)))
 active = Path('/opt/nhww/current')
 root = active.resolve(strict=True)
@@ -80,6 +80,8 @@ with open('/run/lock/nhww-third-handover.lock', 'w') as lock:
                 helper=temporary/'transform.cjs'
                 helper.write_text(bundle['helpers'][transform],encoding='utf-8')
                 subprocess.run(['node',str(helper),str(candidate)],check=True)
+                if kind=='js+py':
+                    candidate.write_bytes(scope['patch_parent_progress'](candidate.read_text(encoding='utf-8')).encode())
             subprocess.run(['node','--check',str(candidate)],check=True)
             changes[name]=candidate.read_bytes()
     tags={Path(name).name:digest(data)[:16] for name,data in changes.items() if name.startswith('public/')}
