@@ -44,14 +44,19 @@ def main():
    tmp=pathlib.Path(tmp);parts=[]
    for i,mid in enumerate(p['materialsBySlot']):
     m=mats[mid];dur=edges[i+1]-edges[i];part=tmp/f'{i}.mp4';parts.append(part)
-    command(['ffmpeg','-v','error','-nostdin','-y','-threads','2','-ss',str(m['inUs']/1e6),'-i',str(baseline),'-r',str(outFps),'-frames:v',str(round(Fraction(edges[i+1],1000000)*outFps)-round(Fraction(edges[i],1000000)*outFps)),'-an','-c:v','libx264','-threads','2','-preset','ultrafast','-crf','22','-pix_fmt','yuv420p',str(part)])
-    slots.append({'id':f'slot-{i+1}','timelineInUs':edges[i],'timelineOutUs':edges[i+1],'durationUs':dur,'materialId':mid,'sourceInUs':m['inUs'],'sourceOutUs':m['inUs']+dur,'sourceSha256':manifest['baseline']['sha256'],'outputFrameIn':round(Fraction(edges[i],1000000)*outFps),'outputFrameOut':round(Fraction(edges[i+1],1000000)*outFps),'outputRate':str(outFps),'sourceRate':str(baseFps),'slotSha256':digest(part.read_bytes())})
+    materialSource=state/'material-files'/m['fileName'] if m.get('kind')=='uploaded-file' else baseline;materialSha=digest(materialSource.read_bytes());assert materialSha==m.get('sha256',manifest['baseline']['sha256']);materialFps=Fraction(next(x for x in media_info(materialSource)['streams'] if x['codec_type']=='video')['r_frame_rate'])
+    command(['ffmpeg','-v','error','-nostdin','-y','-threads','2','-ss',str(m['inUs']/1e6),'-i',str(materialSource),'-r',str(outFps),'-frames:v',str(round(Fraction(edges[i+1],1000000)*outFps)-round(Fraction(edges[i],1000000)*outFps)),'-an','-c:v','libx264','-threads','2','-preset','ultrafast','-crf','22','-pix_fmt','yuv420p',str(part)])
+    slots.append({'id':f'slot-{i+1}','timelineInUs':edges[i],'timelineOutUs':edges[i+1],'durationUs':dur,'materialId':mid,'sourceInUs':m['inUs'],'sourceOutUs':m['inUs']+dur,'sourceSha256':materialSha,'sourceFileName':m.get('label','owned-baseline.mp4'),'materialKind':m.get('kind','baseline-segment'),'outputFrameIn':round(Fraction(edges[i],1000000)*outFps),'outputFrameOut':round(Fraction(edges[i+1],1000000)*outFps),'outputRate':str(outFps),'sourceRate':str(materialFps),'slotSha256':digest(part.read_bytes())})
    listing=tmp/'list.txt';listing.write_text(''.join(f"file '{f}'\n" for f in parts));staged=tmp/'out.mp4'
-   command(['ffmpeg','-v','error','-nostdin','-y','-f','concat','-safe','0','-i',str(listing),'-i',str(baseline),'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-t',str(t['endUs']/1e6),'-movflags','+faststart',str(staged)])
+   entry=read_json(state/'source-entry.json') if (state/'source-entry.json').exists() else {};rights=entry.get('rightsRef') if isinstance(entry.get('rightsRef'),dict) else {};credit='Actual picture: '+', '.join(sorted({x['sourceFileName'] for x in slots}))+'; project-authorized owned local materials. Audio: owned baseline AAC; reference footage/audio not used.'
+   if rights:credit+=' Template reference: '+str(entry.get('workRef',{}).get('title',''))+' by '+rights.get('attribution','')+'; '+rights.get('license','')+'; '+rights.get('source','')
+   metadata=['-metadata','copyright='+credit,'-metadata','comment=New material assembly following saved template; manual planning split is not a detected reference cut']
+   if rights.get('licenseUrl'):metadata+=['-metadata','license='+rights['licenseUrl']]
+   command(['ffmpeg','-v','error','-nostdin','-y','-f','concat','-safe','0','-i',str(listing),'-i',str(baseline),'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-t',str(t['endUs']/1e6),*metadata,'-movflags','+faststart+use_metadata_tags',str(staged)])
    info=media_info(staged);tracks=[s['codec_type'] for s in info['streams']];v=next(s for s in info['streams'] if s['codec_type']=='video');duration=float(info['format']['duration'])
    assert tracks==['video','audio'] and abs(duration-t['endUs']/1e6)<.06
    command(['ffmpeg','-v','error','-xerror','-i',str(staged),'-f','null','-']);os.replace(staged,out)
-  r={'version':'B-long-upload-render-v1','projectRevision':t['revision'],'projectSha256':ph,'detectionSha256':digest((state/'detection-frozen.json').read_bytes()),'slots':slots,'renderInvocations':1,'output':{'url':'/outputs/'+out.name,'sha256':digest(out.read_bytes()),'bytes':out.stat().st_size,'durationSeconds':duration,'videoFrames':int(v['nb_frames']),'tracks':tracks},'fullDecodeExit':0};atomic_json(receipt,r);return r
+  r={'version':'B-long-upload-render-v1','projectRevision':t['revision'],'projectSha256':ph,'detectionSha256':digest((state/'detection-frozen.json').read_bytes()),'slots':slots,'renderInvocations':1,'assemblyKind':'selected local material files; not reference source re-edit','audioSourceSha256':manifest['baseline']['sha256'],'sourceAudioKept':False,'credit':credit,'output':{'url':'/outputs/'+out.name,'sha256':digest(out.read_bytes()),'bytes':out.stat().st_size,'durationSeconds':duration,'videoFrames':int(v['nb_frames']),'tracks':tracks},'fullDecodeExit':0};atomic_json(receipt,r);return r
  class Handler(BaseHTTPRequestHandler):
   def log_message(self,*a):pass
   def send(self,b,mime,status=200,download=None):
@@ -71,6 +76,8 @@ def main():
     if re.fullmatch(r'[A-Za-z0-9_-]+',version) and (state/'learned-versions'/(version+'.json')).is_file():return self.js(read_json(state/'learned-versions'/(version+'.json')))
     return self.js({'error':'VERSION_NOT_FOUND'},404)
    if path=='/api/measured-learning':return self.js({'candidate':read_json(ROOT/'measured-learning-candidate.json'),'evidence':read_json(ROOT/'measured-learning-evidence.json')})
+   if path=='/api/source-access-status':return self.js(read_json(state/'source-access-status.json') if (state/'source-access-status.json').exists() else None)
+   if path=='/api/source-restrictions':return self.js(read_json(ROOT/'restricted-sources.json'))
    if path=='/api/source-entry':return self.js(read_json(state/'source-entry.json') if (state/'source-entry.json').exists() else None)
    if path=='/api/source-catalog':return self.js([{'id':'Biscuit-Studio-CCBY4','title':'Biscuit — The Studio CC BY 4.0 60秒動畫','url':'https://cdn.jsdelivr.net/gh/dlaneycreative-design/studio-open@main/biscuit/biscuit-from-stray-dog-to-superhero.mp4','mediaUrl':'https://cdn.jsdelivr.net/gh/dlaneycreative-design/studio-open@6f2e628d62a7a4f7ce57617554e4d2a4e1e499f9/biscuit/biscuit-from-stray-dog-to-superhero.mp4','publisherCommit':'6f2e628d62a7a4f7ce57617554e4d2a4e1e499f9','assetGitBlob':'3a68959abee7209e94d3bf8b087ab12ee0c623ba','rightsRef':'https://www.thestudio.io/osvideo/','evidenceRef':'https://github.com/dlaneycreative-design/studio-open'},{'id':'MDN-flower-CC0','title':'MDN Flower — 官方 CC0 實拍公共 MP4','url':'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4','rightsRef':'https://github.com/mdn/interactive-examples/blob/main/LICENSE','evidenceRef':'https://interactive-examples.mdn.mozilla.net/pages/tabbed/video.html'},{'id':'BBB-trailer-W3','title':'Big Buck Bunny — CC BY 官方影片預告公共 MP4','url':'https://media.w3.org/2010/05/bunny/trailer.mp4','rightsRef':'https://peach.blender.org/about/','evidenceRef':'https://media.w3.org/2010/05/bunny/'},{'id':'B-independent-flash-control','title':'自有短片：獨立閃光對照','url':'http://'+self.headers['Host']+'/media/entry-control.mp4','rightsRef':'self-authored flash-controls','evidenceRef':'test_flash_candidate.py single_flash'},{'id':'Blender-ToS-2012','title':'Tears of Steel — Blender 官方影片','url':'https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov','rightsRef':'https://mango.blender.org/sharing/','evidenceRef':'https://mango.blender.org/download/'}])
    if path=='/api/materials':return self.js(read_json(materialsfile) if materialsfile.exists() else [])
@@ -85,6 +92,9 @@ def main():
    if path in static:
     f,m=static[path];return self.send((ROOT/f).read_bytes(),m)
    if path in ['/media/baseline.mp4','/download/baseline.mp4']:return self.send(baseline.read_bytes(),'video/mp4',download='baseline.mp4' if path.startswith('/download') else None)
+   if path.startswith('/media/material/'):
+    name=path.rsplit('/',1)[1];f=state/'material-files'/name
+    if re.fullmatch(r'[0-9a-f]{64}\.mp4',name) and f.is_file():return self.send(f.read_bytes(),'video/mp4')
    if path=='/media/reference.mp4' and reference.exists():return self.send(reference.read_bytes(),'video/mp4')
    if path.startswith('/thumbs/'):
     name=path.rsplit('/',1)[1];f=state/'thumbs'/name
@@ -111,6 +121,13 @@ def main():
       atomic_json(originalfile,p);atomic_json(projectfile,p);td=state/'thumbs';td.mkdir(exist_ok=True)
       for i,(a,b) in enumerate(zip(edges,edges[1:])):command(['ffmpeg','-v','error','-y','-ss',str((a+b)/2e6),'-i',str(reference),'-frames:v','1',str(td/f'slot-{i+1}.jpg')])
       return self.js({'project':p,'materials':mats,'detection':d})
+     if urlparse(self.path).path=='/api/upload-material':
+      from urllib.parse import parse_qs
+      assert projectfile.exists();name=pathlib.Path(parse_qs(urlparse(self.path).query).get('name',['local-material.mp4'])[0]).name;sha=digest(body);md=state/'material-files';md.mkdir(exist_ok=True);f=md/(sha+'.mp4');f.write_bytes(body);info=media_info(f);v=next(x for x in info['streams'] if x['codec_type']=='video');duration=round(float(info['format']['duration'])*1000000);m={'id':'upload-'+sha[:12],'kind':'uploaded-file','fileName':f.name,'label':name,'sha256':sha,'inUs':0,'outUs':duration,'bytes':len(body),'videoFrames':v.get('nb_frames'),'rightsBasis':'project-authorized local selection; not provider attestation'};mats=read_json(materialsfile)
+      prior=next((x for x in mats if x['id']==m['id']),None)
+      if prior:assert prior['sha256']==sha
+      else:mats.append(m);atomic_json(materialsfile,mats)
+      return self.js({'material':m,'materials':mats})
      data=json.loads(body)
      if self.path=='/api/learning-version':
       parent,child=data['parent'],data['child'];assert child['parentVersion']==parent['version'] and child['sourceRef']==parent['sourceRef']==read_json(projectfile)['timeline']['sourceRef'];version=child['version'];assert re.fullmatch(r'[A-Za-z0-9_-]+',version)
@@ -168,7 +185,8 @@ def main():
        ix=min(range(len(pts)),key=lambda n:abs(pts[n]-(a+b)//2));ppm=td/f'slot-{i+1}.ppm';ppm.write_bytes(b'P6\n32 18\n255\n'+rgb[ix]);command(['ffmpeg','-v','error','-y','-i',str(ppm),str(td/f'slot-{i+1}.jpg')])
       from source_export import record_source_binding
       try:exportAvailability=record_source_binding(state,entry,d)
-      except Exception as e:exportAvailability={'available':False,'reason':'來源匯出綁定未完成；已讀畫格與模板保留','firstError':type(e).__name__}
+      except Exception as e:
+       exportAvailability={'available':False,'reason':'處理端來源不可取；來源與模板保留，請明確選擇有權本機素材填槽','firstError':type(e).__name__,'upstreamStatus':getattr(e,'code',None)};atomic_json(state/'source-access-status.json',{'mediaUrl':entry['mediaUrl'],**exportAvailability})
       return self.js({'project':project,'materials':mats,'detection':d,'frameCount':len(frames),'sourceExportAvailability':exportAvailability})
      current=read_json(projectfile);original=read_json(originalfile);t=current['timeline']
      if self.path=='/api/project':
@@ -190,7 +208,9 @@ def main():
       n['framePtsUs']=o['framePtsUs'];n['revision']+=1
       td=state/'thumbs';td.mkdir(exist_ok=True)
       for i,(a,b) in enumerate(zip(edges,edges[1:])):
-       if reference.exists():command(['ffmpeg','-v','error','-y','-ss',str((a+b)/2e6),'-i',str(reference),'-frames:v','1',str(td/f'slot-{i+1}.jpg')])
+       selectedMaterial=mats[data['materialsBySlot'][i]]
+       if selectedMaterial.get('kind')=='uploaded-file':command(['ffmpeg','-v','error','-y','-ss',str((selectedMaterial['inUs']+(b-a)/2)/1e6),'-i',str(state/'material-files'/selectedMaterial['fileName']),'-frames:v','1',str(td/f'slot-{i+1}.jpg')])
+       elif reference.exists():command(['ffmpeg','-v','error','-y','-ss',str((a+b)/2e6),'-i',str(reference),'-frames:v','1',str(td/f'slot-{i+1}.jpg')])
        elif (state/'analysis-frames.rgb').exists():
         pts=read_json(state/'analysis-pts.json');ix=min(range(len(pts)),key=lambda j:abs(pts[j]-(a+b)//2));size=32*18*3
         with (state/'analysis-frames.rgb').open('rb') as f:f.seek(ix*size);raw=f.read(size)

@@ -1,7 +1,10 @@
-name: V5 B source export HEAD403 blocked manual only
-# Known upstream HEAD403: retained evidence, no automatic retry on commits.
+name: V5 B owned multi-file assembly and different Commons work
 on:
-  workflow_dispatch: {}
+  push:
+    branches: [codex/v5-b-dots02-20261216]
+    paths:
+      - experiments/v5-b/workbench/**
+      - .github/workflows/v5-b-shot-fixture.yml
 permissions:
   contents: read
 concurrency:
@@ -23,12 +26,18 @@ jobs:
           fi
           npm install --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Only saved Commons source full MP4 and playback
+      - name: Owned two distinct file assembly through original UI
         if: ${{ always() && steps.prepare.outcome == 'success' }}
         working-directory: experiments/v5-b/workbench
-        run: node commons-export-browser-test.mjs
+        run: node multifile-browser-test.mjs
+      - name: One different licensed Commons search work stop on denial
+        if: ${{ always() && steps.prepare.outcome == 'success' }}
+        working-directory: experiments/v5-b/workbench
+        run: node different-commons-browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-Commons-source-export
-          path: experiments/v5-b/workbench/commons-export-output/**
+          name: V5-B-owned-multifile-and-different-source
+          path: |
+            experiments/v5-b/workbench/multifile-output/**
+            experiments/v5-b/workbench/different-commons-output/**

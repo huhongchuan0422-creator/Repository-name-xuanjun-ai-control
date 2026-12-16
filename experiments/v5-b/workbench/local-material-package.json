@@ -1,0 +1,19 @@
+{
+  "rights": "Self-authored synthetic fixtures for private acceptance; no user photos or borrowed footage",
+  "use": "Actual local picture sources, distinct from the Commons template reference",
+  "audio": "Owned baseline AAC; reference-source audio is not used",
+  "files": [
+    {
+      "path": "long-assets/reference.mp4",
+      "uploadName": "owned-geometric-A-80s.mp4",
+      "sha256": "ac20a3147e72c8cc68ba996970efe83e0702063fcaee8c86bb7e93cc02a86a41",
+      "durationSeconds": 80
+    },
+    {
+      "path": "long-assets/baseline.mp4",
+      "uploadName": "owned-geometric-B-80s.mp4",
+      "sha256": "97c00be534ae179013bdbdad51de7f29e556665d2521498ea65deea116198e29",
+      "durationSeconds": 80
+    }
+  ]
+}

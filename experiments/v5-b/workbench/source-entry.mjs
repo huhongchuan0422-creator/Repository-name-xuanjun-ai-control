@@ -50,6 +50,6 @@ export async function searchCommons(query,{fetcher=globalThis.fetch}={}){
   return {id:'commons:'+p.pageid,title:p.title,url:i?.descriptionurl,mediaUrl:i?.url,mime:i?.mime,evidenceRef:i?.descriptionurl,
    rightsRef:{license:value('LicenseShortName'),licenseUrl:value('LicenseUrl'),attribution:value('Attribution')||value('Artist'),credit:value('Credit'),source:i?.descriptionurl},
    searchProvenance:{provider:'Wikimedia Commons API',endpoint:u.href,pageId:p.pageid},
-   knownMediaFailure:p.title==='File:WEB Clip.webm'?'PREVIOUS_HTTP_403_NOT_RETRIED':null};
+   knownMediaFailure:['File:WEB Clip.webm','File:Clip presentazione.webm'].includes(p.title)?'PREVIOUS_HTTP_403_NOT_RETRIED':null};
  }).filter(x=>x.mediaUrl&&x.mime?.startsWith('video/')&&x.rightsRef.license)};
 }

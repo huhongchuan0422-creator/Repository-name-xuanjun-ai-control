@@ -13,6 +13,9 @@ def record_source_binding(state,entry,frozen):
  atomic_json(state/'source-binding.json',binding);return {'available':True,'license':rights['license']}
 
 def export_source(root,state,current):
+ entryForRestriction=read_json(state/'source-entry.json') if (state/'source-entry.json').exists() else {}
+ from urllib.parse import urlparse
+ if any(urlparse(entryForRestriction.get('mediaUrl','')).path==r['mediaPath'] for r in read_json(root/'restricted-sources.json')):raise ValueError('此原來源已記錄403；保留作品與模板，不重試。可明確選擇本機有權素材按模板另作合成')
  if not (state/'source-entry.json').exists() or not (state/'source-binding.json').exists():raise ValueError('此來源尚缺可核的授權與媒體綁定；目前模板合成匯出仍保留')
  entry=read_json(state/'source-entry.json');frozen=read_json(state/'detection-frozen.json');url=entry['mediaUrl'];rights=entry['rightsRef'];t=current['timeline']
  assert t['sourceRef']==url==frozen['sourceUrl']==frozen['actualCurrentSrc']
