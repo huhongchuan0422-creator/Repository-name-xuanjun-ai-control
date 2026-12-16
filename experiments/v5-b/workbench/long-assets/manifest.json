@@ -1,0 +1,10 @@
+{
+  "license": "Self-authored generated FFmpeg test media; no external footage",
+  "source": "existing v5-b-qa80.n6MBYTKN; not regenerated",
+  "reference": {
+    "sha256": "ac20a3147e72c8cc68ba996970efe83e0702063fcaee8c86bb7e93cc02a86a41"
+  },
+  "baseline": {
+    "sha256": "97c00be534ae179013bdbdad51de7f29e556665d2521498ea65deea116198e29"
+  }
+}

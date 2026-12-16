@@ -1,4 +1,4 @@
-name: V5 B isolated workbench browser
+name: V5 B isolated long workbench browser
 on:
   push:
     branches: [codex/v5-b-dots02-20261216]
@@ -13,7 +13,7 @@ concurrency:
 jobs:
   b-workbench:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Prepare FFmpeg in ephemeral B runner
@@ -28,17 +28,16 @@ jobs:
         run: |
           npm install --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Real browser HTTP save reopen render download playback
+      - name: Upload whole 80s media auto detect freeze render save reopen play
         working-directory: experiments/v5-b/workbench
         env:
           B_BROWSER_CHANNEL: chrome
         run: |
-          command -v google-chrome
           google-chrome --version
-          node browser-test.mjs
+          node long-browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-workbench-browser-evidence
-          path: experiments/v5-b/workbench/test-output/**
+          name: V5-B-long-upload-browser-evidence
+          path: experiments/v5-b/workbench/test-output-long/**
           if-no-files-found: warn

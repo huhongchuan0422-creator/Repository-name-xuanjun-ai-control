@@ -1,0 +1,104 @@
+"""B long-video upload/detect workbench; loopback only, no acquisition services."""
+import argparse, hashlib,json,os,pathlib,re,subprocess,tempfile,threading
+from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
+from urllib.parse import urlparse
+from server import atomic_json,read_json,digest,frame_pts,media_info
+ROOT=pathlib.Path(__file__).resolve().parent
+LOCK=threading.Lock()
+def command(a):
+ p=subprocess.run(a,capture_output=True,text=True,timeout=240)
+ if p.returncode:raise RuntimeError(p.stderr[-2000:])
+ return p.stdout
+
+def detect(source,state,threshold):
+ # Detector receives only bytes/path and experimental threshold, never expected cuts.
+ p=subprocess.run(['ffmpeg','-hide_banner','-i',str(source),'-vf',f"select='gt(scene,{threshold})',showinfo",'-an','-f','null','-'],capture_output=True,text=True,timeout=240)
+ if p.returncode:raise RuntimeError(p.stderr[-2000:])
+ pts=frame_pts(source);info=media_info(source);end=round(float(info['format']['duration'])*1e6)
+ observed=[round(float(s)*1e6) for s in re.findall(r'pts_time:([0-9.]+)',p.stderr)]
+ cuts=sorted(set(x for x in observed if 0<x<end))
+ proof={'sourceSha256':digest(source.read_bytes()),'algorithm':'ffmpeg select gt(scene,threshold) / showinfo','experimentalThreshold':threshold,'thresholdIsProductDefault':False,'inputContract':'source media bytes only; no template or truth input','observedCutsUs':cuts,'endUs':end,'frameCount':len(pts),'frozenBeforeTruthComparison':True}
+ (state/'detector.log').write_text(p.stderr)
+ atomic_json(state/'detection-frozen.json',proof)
+ return proof,pts
+
+def main():
+ ap=argparse.ArgumentParser();ap.add_argument('--state',required=True);ap.add_argument('--ready',required=True);ap.add_argument('--assets',required=True);ap.add_argument('--threshold',type=float,default=.15);args=ap.parse_args()
+ state=pathlib.Path(args.state).resolve();state.mkdir(parents=True,exist_ok=True);assets=pathlib.Path(args.assets).resolve();baseline=assets/'baseline.mp4';reference=state/'reference.mp4';projectfile=state/'project.json';originalfile=state/'original.json';materialsfile=state/'materials.json'
+ manifest={'sourceRun':'B80-existing-fixture-not-regenerated','baseline':{'sha256':digest(baseline.read_bytes()),'bytes':baseline.stat().st_size},'scripts':{n:{'url':'/'+n,'sha256':digest((ROOT/n).read_bytes())} for n in ['app.js','timeline.mjs']}}
+ atomic_json(state/'runtime-manifest.json',manifest)
+ def render(p):
+  ph=digest(json.dumps(p,sort_keys=True,ensure_ascii=False).encode());key=f"r{p['timeline']['revision']}-{ph[:12]}";od=state/'outputs';od.mkdir(exist_ok=True);out=od/(key+'.mp4');receipt=od/(key+'.json')
+  if receipt.exists() and out.exists():
+   r=read_json(receipt);assert digest(out.read_bytes())==r['output']['sha256'];return r
+  t=p['timeline'];edges=[0]+[c['us'] for c in t['cuts']]+[t['endUs']];mats={m['id']:m for m in read_json(materialsfile)};slots=[]
+  with tempfile.TemporaryDirectory(dir=state) as tmp:
+   tmp=pathlib.Path(tmp);parts=[]
+   for i,mid in enumerate(p['materialsBySlot']):
+    m=mats[mid];dur=edges[i+1]-edges[i];part=tmp/f'{i}.mp4';parts.append(part)
+    command(['ffmpeg','-v','error','-nostdin','-y','-threads','2','-ss',str(m['inUs']/1e6),'-i',str(baseline),'-t',str(dur/1e6),'-an','-c:v','libx264','-threads','2','-preset','ultrafast','-crf','22','-pix_fmt','yuv420p',str(part)])
+    slots.append({'id':f'slot-{i+1}','timelineInUs':edges[i],'timelineOutUs':edges[i+1],'durationUs':dur,'materialId':mid,'sourceInUs':m['inUs'],'sourceOutUs':m['inUs']+dur,'sourceSha256':manifest['baseline']['sha256'],'slotSha256':digest(part.read_bytes())})
+   listing=tmp/'list.txt';listing.write_text(''.join(f"file '{f}'\n" for f in parts));staged=tmp/'out.mp4'
+   command(['ffmpeg','-v','error','-nostdin','-y','-f','concat','-safe','0','-i',str(listing),'-i',str(baseline),'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-t',str(t['endUs']/1e6),'-movflags','+faststart',str(staged)])
+   info=media_info(staged);tracks=[s['codec_type'] for s in info['streams']];v=next(s for s in info['streams'] if s['codec_type']=='video');duration=float(info['format']['duration'])
+   assert tracks==['video','audio'] and abs(duration-t['endUs']/1e6)<.06
+   command(['ffmpeg','-v','error','-xerror','-i',str(staged),'-f','null','-']);os.replace(staged,out)
+  r={'version':'B-long-upload-render-v1','projectRevision':t['revision'],'projectSha256':ph,'detectionSha256':digest((state/'detection-frozen.json').read_bytes()),'slots':slots,'renderInvocations':1,'output':{'url':'/outputs/'+out.name,'sha256':digest(out.read_bytes()),'bytes':out.stat().st_size,'durationSeconds':duration,'videoFrames':int(v['nb_frames']),'tracks':tracks},'fullDecodeExit':0};atomic_json(receipt,r);return r
+ class Handler(BaseHTTPRequestHandler):
+  def log_message(self,*a):pass
+  def send(self,b,mime,status=200,download=None):
+   self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store')
+   if download:self.send_header('Content-Disposition','attachment; filename="'+download+'"')
+   self.end_headers();self.wfile.write(b)
+  def js(self,v,status=200):self.send(json.dumps(v,ensure_ascii=False).encode(),'application/json',status)
+  def do_GET(self):
+   path=urlparse(self.path).path
+   if path=='/health':return self.js({'status':'B_ISOLATED_READY'})
+   if path=='/api/manifest':return self.js(manifest)
+   if path=='/api/project':return self.js(read_json(projectfile) if projectfile.exists() else None)
+   if path=='/api/materials':return self.js(read_json(materialsfile) if materialsfile.exists() else [])
+   if path=='/api/detection':return self.js(read_json(state/'detection-frozen.json'))
+   static={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript'),'/timeline.mjs':('timeline.mjs','text/javascript')}
+   if path in static:
+    f,m=static[path];return self.send((ROOT/f).read_bytes(),m)
+   if path in ['/media/baseline.mp4','/download/baseline.mp4']:return self.send(baseline.read_bytes(),'video/mp4',download='baseline.mp4' if path.startswith('/download') else None)
+   if path=='/media/reference.mp4' and reference.exists():return self.send(reference.read_bytes(),'video/mp4')
+   if path.startswith('/thumbs/'):
+    name=path.rsplit('/',1)[1];f=state/'thumbs'/name
+    if re.fullmatch(r'slot-\d+\.jpg',name) and f.is_file():return self.send(f.read_bytes(),'image/jpeg')
+   if path.startswith('/outputs/'):
+    name=path.rsplit('/',1)[1];f=state/'outputs'/name
+    if re.fullmatch(r'r\d+-[0-9a-f]{12}\.mp4',name) and f.is_file():return self.send(f.read_bytes(),'video/mp4',download=name if 'download=1' in self.path else None)
+   self.js({'error':'NOT_FOUND'},404)
+  def do_POST(self):
+   if self.headers.get('Origin') not in [None,'http://'+self.headers.get('Host','')]:return self.js({'error':'ORIGIN_MISMATCH'},403)
+   try:
+    count=int(self.headers.get('Content-Length','0'));assert 0<count<100_000_000
+    body=self.rfile.read(count)
+    with LOCK:
+     if self.path=='/api/upload-reference':
+      if projectfile.exists():raise ValueError('PROJECT_ALREADY_EXISTS_USE_NEW_STATE')
+      reference.write_bytes(body);d,pts=detect(reference,state,args.threshold)
+      edges=[0]+d['observedCutsUs']+[d['endUs']];baseEnd=round(float(media_info(baseline)['format']['duration'])*1e6)
+      if baseEnd<d['endUs']:raise ValueError('REPLACEMENT_SHORTER_THAN_REFERENCE')
+      mats=[{'id':f'material-{i+1}','inUs':a,'outUs':baseEnd} for i,a in enumerate(edges[:-1])];atomic_json(materialsfile,mats)
+      p={'timeline':{'version':1,'sourceRef':'sha256:'+d['sourceSha256'],'endUs':d['endUs'],'revision':1,'clockDomain':'media-pts','cuts':[{'id':f'cut-{i+1}','detectedUs':u,'us':u} for i,u in enumerate(d['observedCutsUs'])],'framePtsUs':pts},'materialsBySlot':[m['id'] for m in mats],'sourceInfo':{'mode':'local-material','shareTextOriginal':'','verifiedWorkRef':{'platform':'local-upload','id':d['sourceSha256']},'captureElapsedUs':None}}
+      atomic_json(originalfile,p);atomic_json(projectfile,p);td=state/'thumbs';td.mkdir(exist_ok=True)
+      for i,(a,b) in enumerate(zip(edges,edges[1:])):command(['ffmpeg','-v','error','-y','-ss',str((a+b)/2e6),'-i',str(reference),'-frames:v','1',str(td/f'slot-{i+1}.jpg')])
+      return self.js({'project':p,'materials':mats,'detection':d})
+     data=json.loads(body);current=read_json(projectfile);original=read_json(originalfile);t=current['timeline']
+     if self.path=='/api/project':
+      n=data['timeline'];o=original['timeline'];assert n['revision']==t['revision']
+      assert n['sourceRef']==o['sourceRef'] and n['endUs']==o['endUs'] and n['version']==1 and n['clockDomain']=='media-pts'
+      assert [(c['id'],c['detectedUs']) for c in n['cuts']]==[(c['id'],c['detectedUs']) for c in o['cuts']]
+      us=[c['us'] for c in n['cuts']];assert us==sorted(set(us)) and all(0<x<n['endUs'] and x in o['framePtsUs'] for x in us)
+      mats={m['id']:m for m in read_json(materialsfile)};edges=[0]+us+[n['endUs']];assert len(data['materialsBySlot'])==len(edges)-1
+      for i,mid in enumerate(data['materialsBySlot']):assert edges[i+1]-edges[i]<=mats[mid]['outUs']-mats[mid]['inUs']
+      assert data['sourceInfo']['mode']=='local-material' and isinstance(data['sourceInfo']['shareTextOriginal'],str)
+      n['framePtsUs']=o['framePtsUs'];n['revision']+=1;atomic_json(projectfile,data);return self.js(data)
+     if self.path=='/api/render':
+      assert data['revision']==t['revision'];return self.js(render(current))
+     return self.js({'error':'NOT_FOUND'},404)
+   except Exception as e:return self.js({'error':type(e).__name__+': '+str(e)},409)
+ server=ThreadingHTTPServer(('127.0.0.1',0),Handler);atomic_json(pathlib.Path(args.ready),{'origin':f'http://127.0.0.1:{server.server_port}','pid':os.getpid()});server.serve_forever()
+if __name__=='__main__':main()
