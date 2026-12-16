@@ -3,7 +3,7 @@ set -euo pipefail
 python3 - <<'NHWW_INSTALL'
 import os, tempfile
 from pathlib import Path
-root=Path('/var/tmp/nhww-third-node-actions-752ea301d520601c')
+root=Path('/var/tmp/nhww-third-node-actions-617ed712b9917a31')
 root.mkdir(mode=0o700,exist_ok=True)
 assert not root.is_symlink() and root.stat().st_uid==0 and root.stat().st_mode & 0o077==0
 with tempfile.NamedTemporaryFile(dir=root,delete=False) as handle:
