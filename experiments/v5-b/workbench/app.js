@@ -9,7 +9,7 @@ function draw(){
  $('#source-mode').textContent=project.sourceInfo.mode;
  $('#share-text').value=project.sourceInfo.shareTextOriginal;
  $('#cuts').replaceChildren();
- for(const c of project.timeline.cuts){const label=document.createElement('label');label.textContent='切点 '+c.id+' 秒 ';
+ for(const [index,c] of project.timeline.cuts.entries()){const label=document.createElement('label');label.textContent='切點 '+(index+1)+(c.origin==='manual'?'（手動編排）':'（自動）')+' 秒 ';
  const input=document.createElement('input');input.id=c.id;input.type='number';input.step='0.04';input.value=c.us/1e6;
  input.addEventListener('change',()=>{try{project.timeline=moveCut(project.timeline,c.id,Math.round(Number(input.value)*1e6));$('#error').textContent='';draw();}catch(e){$('#error').textContent=e.message;input.value=c.us/1e6;}});
  const del=document.createElement('button');del.textContent='刪除此切點';del.dataset.deleteCut=c.id;del.onclick=()=>editTimeline(deleteCut(project.timeline,c.id));label.append(input,del);$('#cuts').append(label);}
@@ -18,7 +18,7 @@ function draw(){
  const select=document.createElement('select');select.id='material-'+(i+1);
  for(const m of materials){const o=document.createElement('option');o.value=m.id;o.textContent=(m.label||m.id)+' · '+((m.outUs-m.inUs)/1e6)+'秒';select.append(o);}
  select.value=project.materialsBySlot[i];select.onchange=()=>project.materialsBySlot[i]=select.value;tr.children[4].append(select);
- const play=document.createElement('button');play.textContent='點播所選素材';play.onclick=()=>{const m=materials.find(x=>x.id===project.materialsBySlot[i]);if(m?.kind==='uploaded-file'){video.src='/media/material/'+m.fileName;video.currentTime=m.inUs/1e6;stopAt=(m.inUs+s.durationUs)/1e6;}else{if((project.sourceInfo.playbackUrl||'').includes('/Clip_presentazione.webm')||(project.sourceInfo.playbackUrl||'').includes('/WEB_Clip.webm')){$('#error').textContent='原來源受限，請先明確選擇本機有權素材再點播';return;}video.src=project.sourceInfo.playbackUrl||'/media/reference.mp4';video.currentTime=(s.inUs+(project.sourceInfo.sourceOffsetUs||0))/1e6;stopAt=s.outUs/1e6;}video.play().catch(e=>$('#error').textContent=e.message);};tr.children[5].append(play);$('#slots').append(tr);}
+ const play=document.createElement('button');play.textContent='點播所選素材';play.onclick=()=>{const m=materials.find(x=>x.id===project.materialsBySlot[i]);if(m?.kind==='uploaded-file'){video.src='/media/material/'+m.fileName;video.currentTime=m.inUs/1e6;stopAt=(m.inUs+s.durationUs)/1e6;}else{if((project.sourceInfo.playbackUrl||'').includes('/Clip_presentazione.webm')||(project.sourceInfo.playbackUrl||'').includes('/WEB_Clip.webm')||(project.sourceInfo.playbackUrl||'').includes('/Felix_Nartey_-_clip.webm')){$('#error').textContent='原來源受限，請先明確選擇本機有權素材再點播';return;}video.src=project.sourceInfo.playbackUrl||'/media/reference.mp4';video.currentTime=(s.inUs+(project.sourceInfo.sourceOffsetUs||0))/1e6;stopAt=s.outUs/1e6;}video.play().catch(e=>$('#error').textContent=e.message);};tr.children[5].append(play);$('#slots').append(tr);}
  window.BLoadedProject=structuredClone(project);
 }
 video.addEventListener('timeupdate',()=>{if(stopAt!==null&&video.currentTime>=stopAt){video.pause();stopAt=null;}});

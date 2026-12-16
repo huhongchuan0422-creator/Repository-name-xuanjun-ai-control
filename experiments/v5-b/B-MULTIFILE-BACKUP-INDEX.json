@@ -1,0 +1,58 @@
+[
+  {
+    "file": "B-owned-two-file-template-assembly.mp4",
+    "libraryId": "libfile_fde3_f-7298eb0bf0448191a40eecc5d39ee95c_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "bfa87b2a35492ce4ea26a4761a4384036e322bc8523e9be8ae0865964de7ca08",
+    "bytes": 1914453,
+    "roundtripByteEqual": true
+  },
+  {
+    "file": "B-owned-local-materials-package.zip",
+    "libraryId": "libfile_fde3_f-a13d72f219a0819193f1595c4b8cd486_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "0ccffb88f8baeb379a16dbdf64ff2ceff9353d4c83a1a4118d7ac2c4ff9fe320",
+    "bytes": 3497117,
+    "roundtripByteEqual": true
+  },
+  {
+    "file": "B-owned-multifile-different-source-49792314600.zip",
+    "libraryId": "libfile_fde3_f-d0c681d0f3b48191bc4f69a087db68c5_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "6f1e3c77167df5c015672c411585e39260bdf502ddd2849ea6ad545bf3499c39",
+    "bytes": 12430118,
+    "roundtripByteEqual": true
+  },
+  {
+    "file": "B-MULTIFILE-AND-SOURCE-RECEIPT.json",
+    "libraryId": "libfile_fde3_f-206db4c34ba881918c1dc082b1c8f581_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "c76c9d2c5daa013d591ac061513bc88b52fdac6f06800c9c11c612fb2448a383",
+    "bytes": 3791,
+    "roundtripByteEqual": true
+  },
+  {
+    "file": "B-UI-SHORT-CHECKLIST.md",
+    "libraryId": "libfile_fde3_f-9085a583c15c819192e6e9b772e6bcec_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "2cf5e0b4c7a791c625ed967a77b3f82e49a2bb31e337d9accaf85a0b376bd82a",
+    "bytes": 2068,
+    "roundtripByteEqual": true
+  },
+  {
+    "file": "B-MULTIFILE-UI-DELIVERY.md",
+    "libraryId": "libfile_fde3_f-0991257d31388191a12f8226c4ea289c_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "84c6c652be27cc96937d35345376397dba7a1e25c91078c836f83f6d3acaac88",
+    "bytes": 6011,
+    "roundtripByteEqual": true
+  },
+  {
+    "file": "B-SHANGHAI-MINIMAL-CUSTODY-ENTRIES.md",
+    "libraryId": "libfile_fde3_f-d726a8b59178819192c94212b638e741_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "308a5c43fb79c0ea43ffe9420b2085aa9c5dbb2c283a9da2521252049143e39e",
+    "bytes": 1374,
+    "roundtripByteEqual": true
+  }
+]

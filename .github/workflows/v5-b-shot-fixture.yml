@@ -1,10 +1,7 @@
-name: V5 B owned multi-file assembly and different Commons work
+name: V5 B accepted local assembly source403 retained manual only
+# New work explicitly required for any future run; known403 source is not retried on commits.
 on:
-  push:
-    branches: [codex/v5-b-dots02-20261216]
-    paths:
-      - experiments/v5-b/workbench/**
-      - .github/workflows/v5-b-shot-fixture.yml
+  workflow_dispatch: {}
 permissions:
   contents: read
 concurrency:

@@ -7,6 +7,9 @@ def record_source_binding(state,entry,frozen):
  rights=entry.get('rightsRef');work=entry.get('workRef');url=entry.get('mediaUrl')
  if not isinstance(rights,dict) or rights.get('license')!='CC BY-SA 3.0' or not work or not work.get('id','').startswith('commons:'):return {'available':False,'reason':'此來源尚無已核同許可匯出綁定'}
  assert url==frozen['sourceUrl']==frozen['actualCurrentSrc']
+ from pathlib import Path
+ from urllib.parse import urlparse
+ if any(urlparse(url).path==r['mediaPath'] for r in read_json(Path(__file__).resolve().parent/'restricted-sources.json')):return {'available':False,'reason':'既有403受限紀錄保留；不重試，可明確選本機有權素材填模板','upstreamStatus':403,'existingRestriction':True}
  with urllib.request.urlopen(urllib.request.Request(url,method='HEAD'),timeout=30) as r:
   assert r.status in [200,206] and r.headers.get('Access-Control-Allow-Origin')=='*' and r.headers.get('ETag')
   binding={'pageId':int(work['id'].split(':')[1]),'mediaUrl':url,'etag':r.headers['ETag'],'mime':r.headers.get('Content-Type'),'cors':'*','sourceFilePage':rights['source'],'license':rights['license'],'licenseUrl':rights['licenseUrl'],'author':rights['attribution']}

@@ -1,4 +1,26 @@
 [
- {"pageId":22909961,"mediaPath":"/wikipedia/commons/5/5b/WEB_Clip.webm","title":"File:WEB Clip.webm","status":403,"scope":"original media request","retryAllowed":false},
- {"pageId":47156154,"mediaPath":"/wikipedia/commons/b/b9/Clip_presentazione.webm","title":"File:Clip presentazione.webm","status":403,"scope":"CI processor HEAD, run49789653508; earlier browser capture retained","retryAllowed":false}
+  {
+    "pageId": 22909961,
+    "mediaPath": "/wikipedia/commons/5/5b/WEB_Clip.webm",
+    "title": "File:WEB Clip.webm",
+    "status": 403,
+    "scope": "original media request",
+    "retryAllowed": false
+  },
+  {
+    "pageId": 47156154,
+    "mediaPath": "/wikipedia/commons/b/b9/Clip_presentazione.webm",
+    "title": "File:Clip presentazione.webm",
+    "status": 403,
+    "scope": "CI processor HEAD, run49789653508; earlier browser capture retained",
+    "retryAllowed": false
+  },
+  {
+    "pageId": 54936865,
+    "mediaPath": "/wikipedia/commons/1/10/Felix_Nartey_-_clip.webm",
+    "title": "File:Felix Nartey - clip.webm",
+    "status": 403,
+    "scope": "CI processor HEAD, run49792314600; browser frames and template retained",
+    "retryAllowed": false
+  }
 ]

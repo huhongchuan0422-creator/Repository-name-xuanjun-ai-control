@@ -1,0 +1,110 @@
+{
+  "commit": "cf1d8d3c6a4f8a5adea28ed6dac77d2d445d08d3",
+  "run": 49792314600,
+  "job": 153402774864,
+  "overallJob": "failure",
+  "localAssemblyStatus": "PASS_OWNED_TWO_FILE_ASSEMBLY",
+  "newCommonsStatus": "STOPPED_NOT_COMPLETE",
+  "artifact": 16997360633,
+  "artifactSha256": "6f1e3c77167df5c015672c411585e39260bdf502ddd2849ea6ad545bf3499c39",
+  "output": {
+    "url": "/outputs/r2-ca25e603830b.mp4",
+    "sha256": "bfa87b2a35492ce4ea26a4761a4384036e322bc8523e9be8ae0865964de7ca08",
+    "bytes": 1914453,
+    "durationSeconds": 68.88,
+    "videoFrames": 1722,
+    "tracks": [
+      "video",
+      "audio"
+    ]
+  },
+  "slots": [
+    {
+      "id": "slot-1",
+      "timelineInUs": 0,
+      "timelineOutUs": 34000000,
+      "durationUs": 34000000,
+      "materialId": "upload-ac20a3147e72",
+      "sourceInUs": 0,
+      "sourceOutUs": 34000000,
+      "sourceSha256": "ac20a3147e72c8cc68ba996970efe83e0702063fcaee8c86bb7e93cc02a86a41",
+      "sourceFileName": "owned-geometric-A-80s.mp4",
+      "materialKind": "uploaded-file",
+      "outputFrameIn": 0,
+      "outputFrameOut": 850,
+      "outputRate": "25",
+      "sourceRate": "25",
+      "slotSha256": "6e2a13d5066bd88c16b279571788ab123ec6bdea73a9d8f68b4a40f19279b39e"
+    },
+    {
+      "id": "slot-2",
+      "timelineInUs": 34000000,
+      "timelineOutUs": 68875000,
+      "durationUs": 34875000,
+      "materialId": "upload-97c00be534ae",
+      "sourceInUs": 0,
+      "sourceOutUs": 34875000,
+      "sourceSha256": "97c00be534ae179013bdbdad51de7f29e556665d2521498ea65deea116198e29",
+      "sourceFileName": "owned-geometric-B-80s.mp4",
+      "materialKind": "uploaded-file",
+      "outputFrameIn": 850,
+      "outputFrameOut": 1722,
+      "outputRate": "25",
+      "sourceRate": "25",
+      "slotSha256": "386a47fef264894164235893797a6d930ef58d53ef58146d4b1471675299cf02"
+    }
+  ],
+  "playback": {
+    "ended": true,
+    "currentTime": 68.88,
+    "duration": 68.88,
+    "rate": 1,
+    "elapsedMs": 68963.50000000001,
+    "frames": 1722,
+    "outputSha256": "bfa87b2a35492ce4ea26a4761a4384036e322bc8523e9be8ae0865964de7ca08"
+  },
+  "pixelSourceQA": [
+    {
+      "slot": "slot-1",
+      "outputSeconds": 17.0,
+      "sourceSeconds": 17.0,
+      "rightSourceMAE": 0.004231770833333333,
+      "otherSourceMAE": 93.453125
+    },
+    {
+      "slot": "slot-2",
+      "outputSeconds": 51.4375,
+      "sourceSeconds": 17.4375,
+      "rightSourceMAE": 0.042317708333333336,
+      "otherSourceMAE": 93.32172309027777
+    }
+  ],
+  "referenceEvidenceUnchanged": true,
+  "actualFileUploadsSurvivedRestart": true,
+  "forbiddenSourceRequests": [],
+  "newSource": {
+    "work": {
+      "id": "commons:54936865",
+      "title": "File:Felix Nartey - clip.webm",
+      "evidenceRef": "https://commons.wikimedia.org/wiki/File:Felix_Nartey_-_clip.webm",
+      "matchBasis": "selected catalog URL; media content not yet verified"
+    },
+    "license": {
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "attribution": "Ruby Mizrahi / Wikimedia Foundation",
+      "credit": "Own work",
+      "source": "https://commons.wikimedia.org/wiki/File:Felix_Nartey_-_clip.webm"
+    },
+    "frameCount": 416,
+    "durationUs": 17334000,
+    "processing": {
+      "available": false,
+      "reason": "\u8655\u7406\u7aef\u4f86\u6e90\u4e0d\u53ef\u53d6\uff1b\u4f86\u6e90\u8207\u6a21\u677f\u4fdd\u7559\uff0c\u8acb\u660e\u78ba\u9078\u64c7\u6709\u6b0a\u672c\u6a5f\u7d20\u6750\u586b\u69fd",
+      "firstError": "HTTPError",
+      "upstreamStatus": 403
+    },
+    "firstError": "\u8655\u7406\u7aef\u4f86\u6e90\u4e0d\u53ef\u53d6\uff1b\u4f86\u6e90\u8207\u6a21\u677f\u4fdd\u7559\uff0c\u8acb\u660e\u78ba\u9078\u64c7\u6709\u6b0a\u672c\u6a5f\u7d20\u6750\u586b\u69fd HTTPError 403",
+    "sourceReeditAttempted": false
+  }
+}
