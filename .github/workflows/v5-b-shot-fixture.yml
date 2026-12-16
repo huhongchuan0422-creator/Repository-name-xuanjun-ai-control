@@ -30,7 +30,12 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Real browser HTTP save reopen render download playback
         working-directory: experiments/v5-b/workbench
-        run: node browser-test.mjs
+        env:
+          B_BROWSER_CHANNEL: chrome
+        run: |
+          command -v google-chrome
+          google-chrome --version
+          node browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

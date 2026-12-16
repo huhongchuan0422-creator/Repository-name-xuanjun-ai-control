@@ -6,4 +6,7 @@
 <p>点位按真实帧 PTS 吸附，不越邻接。素材来自该次 CI 动态测试图的四个真实片段，不调用外部平台。</p>
 <label>完整分享文本（原样保留，不触发取源）<textarea id="share-text"></textarea></label><p>取源模式：<span id="source-mode"></span>；本地合法素材已可用，在线取帧／获准标签捕获／允许范围手工标点由独立接口接续。</p>
 <div class="controls"><button id="save">持久保存模板</button><button id="render">按已保存模板渲染</button></div><p id="save-status"></p><p id="render-status"></p><p id="error" role="alert"></p><p id="revision"></p></section>
-<section><h2>实际渲染回执</h2><pre id="receipt">尚未触发本次渲染</pre><p class="muted">本工作台只验证模板与合成；原 V5 契约与 FFmpeg 实现的整合、人物及范片候选尚待汇合。</p></section></main><script type="module" src="/app.js"></script></html>
+<section><h2>实际渲染回执</h2><pre id="receipt">尚未触发本次渲染</pre><p class="muted">本工作台只验证模板与合成；原 V5 契约与 FFmpeg 实现的整合、人物及范片候选尚待汇合。</p></section></main><script type="module">
+const manifest=await (await fetch('/api/manifest')).json();
+await import(manifest.scripts['app.js'].url+'?sha='+manifest.scripts['app.js'].sha256);
+</script></html>

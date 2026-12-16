@@ -82,6 +82,8 @@ def main():
  parser=argparse.ArgumentParser();parser.add_argument("--state",required=True);parser.add_argument("--ready",required=True);args=parser.parse_args()
  state=pathlib.Path(args.state).resolve();state.mkdir(parents=True,exist_ok=True)
  manifest=read_json(ASSETS/"manifest.json")
+ manifest["scripts"]={name:{"url":"/"+name,"sha256":digest((ROOT/name).read_bytes())} for name in ["app.js","timeline.mjs"]}
+ atomic_json(state/"runtime-manifest.json",manifest)
  for key,filename in [("baseline","baseline.mp4"),("reference","reference.mp4")]:
   if digest((ASSETS/filename).read_bytes())!=manifest[key]["sha256"]:raise RuntimeError("FIXED_ACTIONS_ASSET_DIGEST_MISMATCH")
  pts=frame_pts(ASSETS/"reference.mp4")
