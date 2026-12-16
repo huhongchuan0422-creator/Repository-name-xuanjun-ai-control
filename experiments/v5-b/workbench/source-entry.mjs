@@ -14,7 +14,7 @@ export async function streamFrames(video,url,{start=0,end=2,canvas=document.crea
  await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(Error('MEDIA_LOAD_FAILED '+(video.error?.message||video.error?.code)));});
  if(start)await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=reject;video.currentTime=start;});
  const stop=Math.min(end,video.duration),originalSource=video.currentSrc;
- let lastPresented=null,missedPresented=0;
+ let lastPresented=null,firstPresented=null,missedPresented=0;const qualityStart=video.getVideoPlaybackQuality();const startQuality={totalVideoFrames:qualityStart.totalVideoFrames,droppedVideoFrames:qualityStart.droppedVideoFrames};
  await new Promise((resolve,reject)=>{
   let callback;
   const done=()=>{if(callback!==undefined)video.cancelVideoFrameCallback(callback);video.pause();resolve();};
@@ -25,7 +25,7 @@ export async function streamFrames(video,url,{start=0,end=2,canvas=document.crea
      ctx.drawImage(video,0,0,32,18);const rgba=ctx.getImageData(0,0,32,18).data,rgb=new Uint8Array(32*18*3);
      for(let p=0,q=0;p<rgba.length;p+=4){rgb[q++]=rgba[p];rgb[q++]=rgba[p+1];rgb[q++]=rgba[p+2];}
      const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',rgb))].map(x=>x.toString(16).padStart(2,'0')).join('');
-     if(lastPresented!==null)missedPresented+=Math.max(0,meta.presentedFrames-lastPresented-1);lastPresented=meta.presentedFrames;
+     if(lastPresented!==null)missedPresented+=Math.max(0,meta.presentedFrames-lastPresented-1);lastPresented=meta.presentedFrames;firstPresented??=meta.presentedFrames;
      frames.push({mediaPtsUs:Math.round(meta.mediaTime*1e6),presentedFrames:meta.presentedFrames,sha256:hash,rgbBase64:btoa(String.fromCharCode(...rgb))});
     }
     callback=video.requestVideoFrameCallback(tick);
@@ -34,5 +34,6 @@ export async function streamFrames(video,url,{start=0,end=2,canvas=document.crea
   video.onended=done;video.onerror=()=>reject(Error('MEDIA_DECODE_FAILED '+video.error?.message));callback=video.requestVideoFrameCallback(tick);video.play().catch(reject);
  });
  if(!frames.length)throw Error('NO_READABLE_FRAMES');
- return {mode:'authorized-stream-frames',sourceUrl:url,actualCurrentSrc:originalSource,range:{start,end:stop},clockDomain:'media-pts',captureElapsedUs:null,missedPresented,coverage:missedPresented?'PARTIAL_PRESENTED_FRAME_GAPS':'PRESENTED_FRAMES_CAPTURED_TOTAL_DECODED_COVERAGE_UNVERIFIED',frames};
+ const qualityEnd=video.getVideoPlaybackQuality();const coverageCounters={start:startQuality,end:{totalVideoFrames:qualityEnd.totalVideoFrames,droppedVideoFrames:qualityEnd.droppedVideoFrames},sampledFrames:frames.length,presentedSpanCount:lastPresented-firstPresented+1,firstPresented,lastPresented,firstMediaPtsUs:frames[0].mediaPtsUs,lastMediaPtsUs:frames.at(-1).mediaPtsUs,interpretation:'Presented span and video quality counters are recorded; boundary-loaded frames and dropped frames prevent equating callbacks with all decoded frames.'};
+ return {coverageCounters,mode:'authorized-stream-frames',sourceUrl:url,actualCurrentSrc:originalSource,range:{start,end:stop},clockDomain:'media-pts',captureElapsedUs:null,missedPresented,coverage:missedPresented?'PARTIAL_PRESENTED_FRAME_GAPS':'PRESENTED_FRAMES_CAPTURED_TOTAL_DECODED_COVERAGE_UNVERIFIED',frames};
 }

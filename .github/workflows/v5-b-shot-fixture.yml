@@ -1,4 +1,4 @@
-name: V5 B new real switch and role acceptance
+name: V5 B external public CC0 stream
 on:
   push:
     branches: [codex/v5-b-dots02-20261216]
@@ -25,14 +25,11 @@ jobs:
           fi
           npm install --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Only new optional classifier on frozen real baseline
+      - name: Only new external public MP4 normal entry
         working-directory: experiments/v5-b/workbench
-        run: python3 prepare_flash_real.py
-      - name: Real new switch playback live render learning restart public stream
-        working-directory: experiments/v5-b/workbench
-        run: node next-browser-test.mjs
+        run: node public-mp4-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-new-switch-roles-public-stream
-          path: experiments/v5-b/workbench/next-test-output/**
+          name: V5-B-public-MDN-stream
+          path: experiments/v5-b/workbench/public-mp4-output/**
