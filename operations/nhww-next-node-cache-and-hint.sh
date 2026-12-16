@@ -8,54 +8,75 @@ root = Path('/opt/nhww/current/public').resolve(strict=True)
 script = root / 'authority-interactions.js'
 before = script.read_bytes()
 source = before.decode('utf-8')
-helper = """function canMoveNextNode(nodes, source, target){
- if(target===0||target===source||!nodes[target])return false;
- if(nodes[target].flowExecution==='终审发布并抄送')return nodes[source].next===target;
- return nodes.every((node,index)=>node.next===(index<nodes.length-1?index+1:null));
-}
-function isNextNodeChoice(nodes,source,target){
- return canConnectFlowNode(nodes,source,target)||canMoveNextNode(nodes,source,target);
-}
-"""
-marker='function defaultNextField(nodes){'
-assert source.count(marker)==1
-source=source.replace(marker,helper+marker,1)
-source=source.replace('&&canConnectFlowNode(nodes,selectedNode,index)', '&&isNextNodeChoice(nodes,selectedNode,index)')
-source=source.replace('!canConnectFlowNode(nodes,selectedNode,target)', '!isNextNodeChoice(nodes,selectedNode,target)')
-old_assignment=' node.next=target;'
-assert source.count(old_assignment)==1
-source=source.replace(old_assignment,""" let destination=target;
- if(canMoveNextNode(nodes,selectedNode,target)&&node.next!==target){
-  const before=nodes.slice();
-  const moved=nodes.splice(target,1)[0];
-  selectedNode=nodes.indexOf(node);
-  destination=selectedNode+1;
-  nodes.splice(destination,0,moved);
-  nodes.forEach((item,index)=>{
-   item.next=index<nodes.length-1?index+1:null;
-   for(const route of Object.values(item.replyRoutes||{})){
-    if(route.next===undefined)continue;
-    const indexAfterMove=nodes.indexOf(before[route.next]);
-    if(indexAfterMove>index)route.next=indexAfterMove;
-    else {delete route.next;delete route.advance;}
-   }
-  });
+def replace_once(old,new):
+    global source
+    assert source.count(old)==1, 'Unexpected source: '+old[:70]
+    source=source.replace(old,new,1)
+replace_once('function defaultNextField(nodes){', '''const pendingNextActions=new WeakMap();
+function commitPendingNextAction(nodes,node){
+ const requested=pendingNextActions.get(node);
+ if(!requested)return;
+ const rule=schoolExecutions[requested];
+ const oldNodes=nodes.slice();
+ const links=new Map(oldNodes.map(row=>[row,oldNodes[row.next]]));
+ const final=requested==='终审发布并抄送';
+ let target=final?nodes.find(row=>row!==node&&nextAction(row)===requested):undefined;
+ if(target){
+  const previous=oldNodes.find(row=>links.get(row)===target);
+  if(previous)links.delete(previous);
+  nodes.splice(nodes.indexOf(target),1);
  }else{
-  node.next=target;
- }""",1)
-source=source.replace("'+(target+1)+' 节点。点击「保存节点」保存。'", "'+(destination+1)+' 节点。点击「保存节点」保存。'")
-render_start=source.index(" return '<fieldset id=\"flow-next\"")
-render_end=source.index('\n}\nfunction configureNextNode',render_start)
-source=source[:render_start]+""" const currentAction=nextAction(linked);
- const options=choices.map(([value,label])=>{
-  const available=nodes.some((candidate,index)=>nextAction(candidate)===value&&isNextNodeChoice(nodes,selectedNode,index));
-  return '<option value="'+value+'" '+(currentAction===value?'selected':'')+' '+(available||currentAction===value?'':'disabled')+'>'+label+(available||currentAction===value?'':'（暂无可选节点）')+'</option>';
- }).join('');
- const alternatives=nodes.map((candidate,index)=>nextAction(candidate)===currentAction&&isNextNodeChoice(nodes,selectedNode,index)?index:null).filter(index=>index!==null);
- const targets=alternatives.length>1?'<div class="actions">'+alternatives.map(index=>'<button type="button" class="button" data-next-target="'+index+'" aria-pressed="'+(node.next===index)+'">第 '+(index+1)+' 节点 · '+flowEscape(flowDutyName(nodes[index]))+'</button>').join('')+'</div>':'';
- return '<label class="field"><span>下一节点</span><select id="flow-next" data-next-action aria-label="下一节点"><option value="" disabled '+(!currentAction?'selected':'')+'>请选择下一节点</option>'+options+'</select></label><p class="metadata flow-next-destination">'+destination+'</p>'+targets;"""+source[render_end:]
-source = re.sub(r"  status.textContent='没有可连接的[^\n]+", "  status.textContent='这次选择未生效，原连接已保留。';", source, count=1)
-source = source.replace("return '<label class=\"check\" style=\"display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:0;cursor:pointer\">", "return '<label class=\"check\" style=\"display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:0;cursor:pointer\">")
+  target={type:rule.type,flowExecution:requested,mode:'单人办理',dept:'全部部门',job:'全部合资格岗位',people:[],next:null};
+ }
+ if(final)links.delete(target);
+ else links.set(target,links.get(node));
+ links.set(node,target);
+ nodes.splice(nodes.indexOf(node)+1,0,target);
+ for(const row of nodes){
+  const destination=nodes.indexOf(links.get(row));
+  row.next=destination>=0?destination:null;
+  for(const route of Object.values(row.replyRoutes||{})){
+   if(route.next===undefined)continue;
+   const next=nodes.indexOf(oldNodes[route.next]);
+   if(next>nodes.indexOf(row))route.next=next;
+   else {delete route.next;delete route.advance;}
+  }
+ }
+ selectedNode=nodes.indexOf(node);
+ pendingNextActions.delete(node);
+}
+window.addEventListener('click',event=>{
+ const button=event.target.closest?.('[data-act="save-node"],[data-act="enable-flow"],[data-act="delta-save-leave"]');
+ if(page.id!=='P21'||!button)return;
+ const nodes=flowNodes();
+ const node=nodes[selectedNode];
+ if(pendingNextActions.has(node)){
+  commitPendingNextAction(nodes,node);
+  setTimeout(()=>{if(page.id==='P21')paintFlow()},0);
+ }
+},true);
+function defaultNextField(nodes){''')
+replace_once(' const currentAction=nextAction(linked);',' const currentAction=pendingNextActions.get(node)||nextAction(linked);')
+start=source.index(' const options=choices.map',source.index('function defaultNextField'))
+end=source.index(' const alternatives=',start)
+source=source[:start]+''' const options=choices.map(([value,label])=>'<option value="'+value+'" '+(currentAction===value?'selected':'')+'>'+label+'</option>').join('');
+'''+source[end:]
+replace_once(' if(explicitTarget===undefined&&nextAction(nodes[node.next])===execution)return;', ''' pendingNextActions.delete(node);
+ if(explicitTarget===undefined&&nextAction(nodes[node.next])===execution){paintFlow();return;}''')
+start=source.index(" if(target===undefined||!isNextNodeChoice",source.index('function configureNextNode'))
+end=source.index(' let destination=target;',start)
+source=source[:start]+''' if(target===undefined||!isNextNodeChoice(nodes,selectedNode,target)){
+  pendingNextActions.set(node,execution);
+  deltaDirty=true;
+  paintFlow();
+  const status=document.querySelector('#flow-save-status');
+  status.hidden=false;
+  status.textContent=execution==='终审发布并抄送'
+   ?'保存后接入终审，终审后结束。原有节点仍保留，请核对流程顺序。'
+   :'保存后新增所选节点，请为新节点配置办理人员。';
+  return;
+ }
+'''+source[end:]
 after = source.encode()
 assert b'<select id="flow-next" data-next-action' in after
 tag = hashlib.sha256(after).hexdigest()[:16].encode()
