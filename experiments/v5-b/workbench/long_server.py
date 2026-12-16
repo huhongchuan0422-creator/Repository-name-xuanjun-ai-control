@@ -1,5 +1,6 @@
 """B long-video upload/detect workbench; loopback only, no acquisition services."""
 from fractions import Fraction
+import bisect
 import argparse, hashlib,json,os,pathlib,re,subprocess,tempfile,threading
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from urllib.parse import urlparse
@@ -17,8 +18,10 @@ def detect(source,state,threshold):
  if p.returncode:raise RuntimeError(p.stderr[-2000:])
  pts=frame_pts(source);info=media_info(source);end=round(float(info['format']['duration'])*1e6)
  observed=[round(float(s)*1e6) for s in re.findall(r'pts_time:([0-9.]+)',p.stderr)]
- cuts=sorted(set(x for x in observed if 0<x<end))
- proof={'sourceSha256':digest(source.read_bytes()),'algorithm':'ffmpeg select gt(scene,threshold) / showinfo','experimentalThreshold':threshold,'thresholdIsProductDefault':False,'inputContract':'source media bytes only; no template or truth input','observedCutsUs':cuts,'endUs':end,'frameCount':len(pts),'frozenBeforeTruthComparison':True}
+ def snap(x):
+  at=bisect.bisect_left(pts,x);near=pts[max(0,at-1):min(len(pts),at+1)];return min(near,key=lambda v:(abs(v-x),v))
+ cuts=sorted(set(snap(x) for x in observed if 0<x<end))
+ proof={'sourceSha256':digest(source.read_bytes()),'algorithm':'ffmpeg select gt(scene,threshold) / showinfo','experimentalThreshold':threshold,'thresholdIsProductDefault':False,'inputContract':'source media bytes only; no template or truth input','rawShowinfoCutsUs':observed,'observedCutsUs':cuts,'ptsAlignment':'nearest actual ffprobe frame PTS, before freeze; no truth input','endUs':end,'frameCount':len(pts),'frozenBeforeTruthComparison':True}
  (state/'detector.log').write_text(p.stderr)
  atomic_json(state/'detection-frozen.json',proof)
  return proof,pts
