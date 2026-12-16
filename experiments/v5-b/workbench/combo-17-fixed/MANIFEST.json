@@ -1,0 +1,18 @@
+{
+  "baseCommit": "81332724f3e1839b591ad2a2f75b46ad979c6424",
+  "sourceRun": 49767775042,
+  "sourceJob": 153318482828,
+  "referenceSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+  "originalSha256": "d012fa081836b11debd5d9a5554acc65647ee5743c7b1c1f228580f59b55fd08",
+  "frozenSha256": "cdf80dbf7e19fd67d4881473ea6f9a50ab3a59c6014064275151bbdd2ab327be",
+  "rawPointCount": 16,
+  "slotCount": 17,
+  "f998KnownFalseCutRetained": true,
+  "files": {
+    "original.json": "d012fa081836b11debd5d9a5554acc65647ee5743c7b1c1f228580f59b55fd08",
+    "materials.json": "cf6b56e20ec5a441a078f1ac54cd936d8b4f2ca703b7356640e14592f873e754",
+    "project.json": "d012fa081836b11debd5d9a5554acc65647ee5743c7b1c1f228580f59b55fd08",
+    "detection-frozen.json": "cdf80dbf7e19fd67d4881473ea6f9a50ab3a59c6014064275151bbdd2ab327be",
+    "source-entry.json": "967431ff711512bba50eb7eb271fea3cf0e1ad17a8cbfaf004aa0fc4202bf8ca"
+  }
+}

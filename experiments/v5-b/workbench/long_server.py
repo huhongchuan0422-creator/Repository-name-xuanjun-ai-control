@@ -50,7 +50,7 @@ def main():
    listing=tmp/'list.txt';listing.write_text(''.join(f"file '{f}'\n" for f in parts));staged=tmp/'out.mp4'
    entry=read_json(state/'source-entry.json') if (state/'source-entry.json').exists() else {};rights=entry.get('rightsRef') if isinstance(entry.get('rightsRef'),dict) else {};credit='Actual picture: '+', '.join(sorted({x['sourceFileName'] for x in slots}))+'; project-authorized owned local materials. Audio: owned baseline AAC; reference footage/audio not used.'
    if rights:credit+=' Template reference: '+str(entry.get('workRef',{}).get('title',''))+' by '+rights.get('attribution','')+'; '+rights.get('license','')+'; '+rights.get('source','')
-   metadata=['-metadata','copyright='+credit,'-metadata','comment=New material assembly following saved template; manual planning split is not a detected reference cut']
+   metadata=['-metadata','copyright='+credit,'-metadata','comment=New material assembly following saved template; raw reference detection retained; any user edits are recorded separately']
    if rights.get('licenseUrl'):metadata+=['-metadata','license='+rights['licenseUrl']]
    command(['ffmpeg','-v','error','-nostdin','-y','-f','concat','-safe','0','-i',str(listing),'-i',str(baseline),'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-t',str(t['endUs']/1e6),*metadata,'-movflags','+faststart+use_metadata_tags',str(staged)])
    info=media_info(staged);tracks=[s['codec_type'] for s in info['streams']];v=next(s for s in info['streams'] if s['codec_type']=='video');duration=float(info['format']['duration'])

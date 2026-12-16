@@ -1,4 +1,4 @@
-name: V5 B compact workbench UI readback only
+name: V5 B new raw17 odd even material combination
 on:
   push:
     branches: [codex/v5-b-dots02-20261216]
@@ -31,12 +31,12 @@ jobs:
           fc-match -f '%{family}\n' ':lang=zh'
           npm install --ignore-scripts --no-audit --no-fund
           # The test uses the existing system Chrome channel, not downloaded Chromium.
-      - name: UI only two sizes and same saved project material output
+      - name: One new raw17 material combination and playback negatives
         if: ${{ always() && steps.prepare.outcome == 'success' }}
         working-directory: experiments/v5-b/workbench
-        run: node compact-ui-browser-test.mjs
+        run: node combo-17-browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-compact-UI-readback
-          path: experiments/v5-b/workbench/compact-ui-output/**
+          name: V5-B-new-raw17-odd-even
+          path: experiments/v5-b/workbench/combo-17-output/**

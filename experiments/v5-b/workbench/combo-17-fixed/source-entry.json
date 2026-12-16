@@ -1,0 +1,20 @@
+{
+  "kind": "local",
+  "originalShareText": "",
+  "canonicalUrl": "https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov",
+  "workRef": {
+    "id": "sha256:43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+    "title": "Tears of Steel (2012)",
+    "evidenceRef": "https://mango.blender.org/sharing/"
+  },
+  "rightsRef": {
+    "attribution": "(CC) Blender Foundation | mango.blender.org",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+    "source": "https://mango.blender.org/sharing/"
+  },
+  "acquisition": {
+    "mode": "local-material",
+    "status": "FROZEN_LOCAL_REFERENCE_LOADED"
+  }
+}

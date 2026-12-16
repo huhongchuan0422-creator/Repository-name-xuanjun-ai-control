@@ -1,0 +1,87 @@
+[
+  {
+    "id": "material-1",
+    "inUs": 0,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-2",
+    "inUs": 9240000,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-3",
+    "inUs": 15520000,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-4",
+    "inUs": 19080000,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-5",
+    "inUs": 24480000,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-6",
+    "inUs": 27160000,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-7",
+    "inUs": 32680000,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-8",
+    "inUs": 34680000,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-9",
+    "inUs": 38440000,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-10",
+    "inUs": 39920000,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-11",
+    "inUs": 41560000,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-12",
+    "inUs": 41600000,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-13",
+    "inUs": 48400000,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-14",
+    "inUs": 51080000,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-15",
+    "inUs": 60600000,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-16",
+    "inUs": 64680000,
+    "outUs": 80000000
+  },
+  {
+    "id": "material-17",
+    "inUs": 79400000,
+    "outUs": 80000000
+  }
+]
