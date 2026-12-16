@@ -1,0 +1,1 @@
+Biscuit by The Studio (thestudio.io), CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Analysis thumbnails downsampled; original video not included. Parent MP4 uses independently self-authored test material. Source https://www.thestudio.io/osvideo/ ; publisher commit 6f2e628d62a7a4f7ce57617554e4d2a4e1e499f9. State from run49777846950 artifact16988663132.

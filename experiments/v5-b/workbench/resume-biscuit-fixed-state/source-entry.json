@@ -1,0 +1,54 @@
+{
+  "acquisition": {
+    "actualCurrentSrc": "https://cdn.jsdelivr.net/gh/dlaneycreative-design/studio-open@6f2e628d62a7a4f7ce57617554e4d2a4e1e499f9/biscuit/biscuit-from-stray-dog-to-superhero.mp4",
+    "captureElapsedUs": null,
+    "clockDomain": "media-pts",
+    "coverage": "PRESENTED_FRAMES_CAPTURED_TOTAL_DECODED_COVERAGE_UNVERIFIED",
+    "coverageCounters": {
+      "end": {
+        "droppedVideoFrames": 0,
+        "totalVideoFrames": 1440
+      },
+      "firstMediaPtsUs": 41016,
+      "firstPresented": 1,
+      "interpretation": "Presented span and video quality counters are recorded; boundary-loaded frames and dropped frames prevent equating callbacks with all decoded frames.",
+      "lastMediaPtsUs": 59999349,
+      "lastPresented": 1440,
+      "presentedSpanCount": 1440,
+      "sampledFrames": 1440,
+      "start": {
+        "droppedVideoFrames": 0,
+        "totalVideoFrames": 0
+      }
+    },
+    "missedPresented": 0,
+    "mode": "authorized-stream-frames",
+    "range": {
+      "end": 60.069,
+      "start": 0
+    },
+    "sourceUrl": "https://cdn.jsdelivr.net/gh/dlaneycreative-design/studio-open@6f2e628d62a7a4f7ce57617554e4d2a4e1e499f9/biscuit/biscuit-from-stray-dog-to-superhero.mp4",
+    "status": "ACTUAL_BROWSER_FRAMES_READ"
+  },
+  "canonicalUrl": "https://cdn.jsdelivr.net/gh/dlaneycreative-design/studio-open%40main/biscuit/biscuit-from-stray-dog-to-superhero.mp4",
+  "kind": "link",
+  "mediaUrl": "https://cdn.jsdelivr.net/gh/dlaneycreative-design/studio-open@6f2e628d62a7a4f7ce57617554e4d2a4e1e499f9/biscuit/biscuit-from-stray-dog-to-superhero.mp4",
+  "originalShareText": "The Studio CC BY 4.0 動畫長片分享原文\nhttps://cdn.jsdelivr.net/gh/dlaneycreative-design/studio-open%40main/biscuit/biscuit-from-stray-dog-to-superhero.mp4\n尾碼完整保留 BISCUIT",
+  "parser": {
+    "domain": "DraftSession.domain.validateReferenceLink",
+    "parser": "ShiliuDraftSession.parseReferenceVideoLink",
+    "release": "5210e83e1aa49189026c7c1a89b0f3dd03b0ebda"
+  },
+  "resolution": {
+    "normalizedMedia": "https://cdn.jsdelivr.net/gh/dlaneycreative-design/studio-open@main/biscuit/biscuit-from-stray-dog-to-superhero.mp4",
+    "originalCanonical": "https://cdn.jsdelivr.net/gh/dlaneycreative-design/studio-open%40main/biscuit/biscuit-from-stray-dog-to-superhero.mp4",
+    "pinnedPublisherCommit": "6f2e628d62a7a4f7ce57617554e4d2a4e1e499f9"
+  },
+  "rightsRef": "https://www.thestudio.io/osvideo/",
+  "workRef": {
+    "evidenceRef": "https://github.com/dlaneycreative-design/studio-open",
+    "id": "Biscuit-Studio-CCBY4",
+    "matchBasis": "selected catalog URL; media content not yet verified",
+    "title": "Biscuit — The Studio CC BY 4.0 60秒動畫"
+  }
+}

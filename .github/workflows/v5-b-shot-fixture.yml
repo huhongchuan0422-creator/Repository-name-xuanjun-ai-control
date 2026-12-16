@@ -1,4 +1,4 @@
-name: V5 B public60 v2 animation learned render
+name: V5 B resume learned render and animation
 on:
   push:
     branches: [codex/v5-b-dots02-20261216]
@@ -26,17 +26,12 @@ jobs:
           fi
           npm install --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: V2 advisory target and independent real-jump dissolve controls
-        working-directory: experiments/v5-b/workbench
-        run: python3 test_flash_v2.py
-      - name: New public60 source animation and learned child actual exports
+      - name: Resume only child render and existing animation
         if: ${{ always() && steps.prepare.outcome == 'success' }}
         working-directory: experiments/v5-b/workbench
-        run: node biscuit-browser-test.mjs
+        run: node resume-biscuit-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-public60-v2-animation-learning
-          path: |
-            experiments/v5-b/workbench/v2-output/**
-            experiments/v5-b/workbench/biscuit-output/**
+          name: V5-B-resume-learned-animation
+          path: experiments/v5-b/workbench/resume-biscuit-output/**

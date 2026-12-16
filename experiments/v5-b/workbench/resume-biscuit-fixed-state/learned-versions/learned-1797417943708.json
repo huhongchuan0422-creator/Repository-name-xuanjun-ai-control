@@ -1,0 +1,105 @@
+{
+  "child": {
+    "fps": 25,
+    "learning": {
+      "changes": [
+        {
+          "after": 10.4,
+          "before": 10,
+          "field": "seconds",
+          "id": "[\"slot-1\",\"seconds\"]",
+          "label": "时长 10 秒 → 10.4 秒",
+          "referenceSlot": "slot-1",
+          "slot": "slot-1"
+        }
+      ],
+      "referenceVersion": "explicit-reference-metadata"
+    },
+    "parentVersion": "base-r2",
+    "slots": [
+      {
+        "composition": "",
+        "seconds": 10.4,
+        "slot": "slot-1",
+        "targetIn": 0,
+        "targetOut": 10.4
+      },
+      {
+        "composition": "",
+        "seconds": 10,
+        "slot": "slot-2",
+        "targetIn": 10.4,
+        "targetOut": 20.4
+      },
+      {
+        "composition": "",
+        "seconds": 10,
+        "slot": "slot-3",
+        "targetIn": 20.4,
+        "targetOut": 30.4
+      },
+      {
+        "composition": "",
+        "seconds": 10,
+        "slot": "slot-4",
+        "targetIn": 30.4,
+        "targetOut": 40.4
+      },
+      {
+        "composition": "",
+        "seconds": 10,
+        "slot": "slot-5",
+        "targetIn": 40.4,
+        "targetOut": 50.4
+      },
+      {
+        "composition": "",
+        "seconds": 10,
+        "slot": "slot-6",
+        "targetIn": 50.4,
+        "targetOut": 60.4
+      }
+    ],
+    "sourceRef": "https://cdn.jsdelivr.net/gh/dlaneycreative-design/studio-open@6f2e628d62a7a4f7ce57617554e4d2a4e1e499f9/biscuit/biscuit-from-stray-dog-to-superhero.mp4",
+    "timelineDuration": 60.4,
+    "version": "learned-1797417943708"
+  },
+  "parent": {
+    "fps": 25,
+    "slots": [
+      {
+        "composition": "",
+        "seconds": 10,
+        "slot": "slot-1"
+      },
+      {
+        "composition": "",
+        "seconds": 10,
+        "slot": "slot-2"
+      },
+      {
+        "composition": "",
+        "seconds": 10,
+        "slot": "slot-3"
+      },
+      {
+        "composition": "",
+        "seconds": 10,
+        "slot": "slot-4"
+      },
+      {
+        "composition": "",
+        "seconds": 10,
+        "slot": "slot-5"
+      },
+      {
+        "composition": "",
+        "seconds": 10,
+        "slot": "slot-6"
+      }
+    ],
+    "sourceRef": "https://cdn.jsdelivr.net/gh/dlaneycreative-design/studio-open@6f2e628d62a7a4f7ce57617554e4d2a4e1e499f9/biscuit/biscuit-from-stray-dog-to-superhero.mp4",
+    "version": "base-r2"
+  },
+  "parentSha256": "20b719d4fd8ebcca334ae7bb5eb907e5dcf1b6b2f609797f662d520009f0edc2"
+}

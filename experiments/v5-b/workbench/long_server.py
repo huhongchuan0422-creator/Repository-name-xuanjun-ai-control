@@ -63,6 +63,7 @@ def main():
    if path=='/health':return self.js({'status':'B_ISOLATED_READY'})
    if path=='/api/manifest':return self.js(manifest)
    if path=='/api/project':return self.js(read_json(projectfile) if projectfile.exists() else None)
+   if path=='/api/learning-versions':return self.js(sorted(x.stem for x in (state/'learned-versions').glob('*.json')))
    if path=='/api/learning-version':
     from urllib.parse import parse_qs
     version=parse_qs(urlparse(self.path).query).get('version',[''])[0]
@@ -121,7 +122,7 @@ def main():
       for i,slot in enumerate(child['slots']):
        edges.append(round(slot['targetOut']*1000000))
        if i<len(child['slots'])-1:t['cuts'].append({'id':current['timeline']['cuts'][i]['id'],'detectedUs':current['timeline']['cuts'][i]['detectedUs'],'us':edges[-1]})
-      t['endUs']=edges[-1];t['revision']+=1000;t['clockDomain']='template-output';derived['learnedVersion']=version;proof=render(state,derived,manifest);proof['learningVersion']=version;proof['parentVersion']=child['parentVersion'];atomic_json(state/'learned-render.json',proof);return self.js(proof)
+      t['endUs']=edges[-1];t['revision']+=1000;t['clockDomain']='template-output';derived['learnedVersion']=version;proof=render(derived);proof['learningVersion']=version;proof['parentVersion']=child['parentVersion'];atomic_json(state/'learned-render.json',proof);return self.js(proof)
      if self.path=='/api/person-render':
       current=read_json(projectfile);assert data['revision']==current['timeline']['revision'];return self.js(render_live(ROOT,state,data['plan'],data['revision']))
      if self.path=='/api/source-entry':
