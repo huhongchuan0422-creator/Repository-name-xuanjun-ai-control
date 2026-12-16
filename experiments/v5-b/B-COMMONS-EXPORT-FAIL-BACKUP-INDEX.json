@@ -1,0 +1,34 @@
+[
+  {
+    "file": "B-Commons-source-export-FAIL-49789653508.zip",
+    "libraryId": "libfile_fde3_f-da696619f17c8191ba5de2a7249a0f23_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "ebaaeb199fc62500c34e6a9c99edf9ac3384b01d1ff4d4fb6b46be489c48187b",
+    "bytes": 494086,
+    "roundtripByteEqual": true
+  },
+  {
+    "file": "B-Commons-source-export-first-error.json",
+    "libraryId": "libfile_fde3_f-febc79a48f2881919d6a779abaef25c8_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "7432a737fbdf68dd0de18f9814bb8d770786d826252d720011548f71e9b2ce6e",
+    "bytes": 771,
+    "roundtripByteEqual": true
+  },
+  {
+    "file": "B-COMMONS-SOURCE-EXPORT-FAIL.md",
+    "libraryId": "libfile_fde3_f-0fd1895de40c81919f5120a400178775_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "cb843996fdcc2a105c014850b4f0d288ffbb71769ef8d37531e40aeddbf7d41b",
+    "bytes": 4518,
+    "roundtripByteEqual": true
+  },
+  {
+    "file": "B-SHANGHAI-THREE-BINDING-GAPS.md",
+    "libraryId": "libfile_fde3_f-b617e36c0db481918b8fcef2472a1f55_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "0ac76a484cb81c31d277337c11c29ba5114135da7c55a6fa9c4523b3b3117a07",
+    "bytes": 3585,
+    "roundtripByteEqual": true
+  }
+]

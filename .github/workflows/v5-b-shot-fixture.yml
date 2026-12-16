@@ -1,10 +1,7 @@
-name: V5 B same searched source full MP4 export
+name: V5 B source export HEAD403 blocked manual only
+# Known upstream HEAD403: retained evidence, no automatic retry on commits.
 on:
-  push:
-    branches: [codex/v5-b-dots02-20261216]
-    paths:
-      - experiments/v5-b/workbench/**
-      - .github/workflows/v5-b-shot-fixture.yml
+  workflow_dispatch: {}
 permissions:
   contents: read
 concurrency:

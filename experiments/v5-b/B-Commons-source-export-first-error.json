@@ -1,0 +1,24 @@
+{
+  "commit": "bee5d08e7366219c10355724237df805a8119bd7",
+  "run": 49789653508,
+  "job": 153393657100,
+  "artifact": 16995832287,
+  "artifactSha256": "ebaaeb199fc62500c34e6a9c99edf9ac3384b01d1ff4d4fb6b46be489c48187b",
+  "stage": "saved source version HEAD; before ffprobe/FFmpeg",
+  "upstreamStatus": 403,
+  "BEndpointStatus": 409,
+  "firstError": "HTTPError: HTTP Error 403: Forbidden",
+  "mp4Generated": false,
+  "outputSha256": null,
+  "sourceInputFilesUnchanged": {
+    "project.json": true,
+    "original.json": true,
+    "detection-frozen.json": true,
+    "source-entry.json": true,
+    "stream-frame-evidence.json": true
+  },
+  "searchReplayed": false,
+  "oldGreenRunsReplayed": false,
+  "postExportHumanCutReview": "NOT_RUN_NO_EXPORT",
+  "noRetryAfter403": true
+}
