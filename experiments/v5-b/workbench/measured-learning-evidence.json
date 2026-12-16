@@ -1,0 +1,649 @@
+{
+  "license": {
+    "title": "Tears of Steel",
+    "credit": "(CC) Blender Foundation | mango.blender.org",
+    "license": "CC BY 3.0",
+    "licensePage": "https://mango.blender.org/sharing/",
+    "mediaChanges": "two different scaled silent excerpts, no original soundtrack"
+  },
+  "target": {
+    "version": "tos-174-254-measured-parent",
+    "sha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+    "source": "Tears-of-Steel-174-254-video-only.mp4",
+    "fps": 24.0,
+    "duration": 80.0,
+    "cuts": [
+      9.25,
+      15.5,
+      19.083333,
+      24.5,
+      27.166667,
+      32.666667,
+      34.666667,
+      38.458333,
+      39.916667,
+      41.541667,
+      48.416667,
+      51.083333,
+      60.583333,
+      64.666667,
+      79.416667
+    ],
+    "cutEvidence": "FFmpeg scdet t=12 candidates, not all-frame human annotation",
+    "slots": [
+      {
+        "slot": 1,
+        "referenceIn": 0.0,
+        "referenceOut": 9.25,
+        "seconds": 9.25
+      },
+      {
+        "slot": 2,
+        "referenceIn": 9.25,
+        "referenceOut": 15.5,
+        "seconds": 6.25
+      },
+      {
+        "slot": 3,
+        "referenceIn": 15.5,
+        "referenceOut": 19.083333,
+        "seconds": 3.583333
+      },
+      {
+        "slot": 4,
+        "referenceIn": 19.083333,
+        "referenceOut": 24.5,
+        "seconds": 5.416667
+      },
+      {
+        "slot": 5,
+        "referenceIn": 24.5,
+        "referenceOut": 27.166667,
+        "seconds": 2.666667
+      },
+      {
+        "slot": 6,
+        "referenceIn": 27.166667,
+        "referenceOut": 32.666667,
+        "seconds": 5.5
+      },
+      {
+        "slot": 7,
+        "referenceIn": 32.666667,
+        "referenceOut": 34.666667,
+        "seconds": 2.0
+      },
+      {
+        "slot": 8,
+        "referenceIn": 34.666667,
+        "referenceOut": 38.458333,
+        "seconds": 3.791667
+      },
+      {
+        "slot": 9,
+        "referenceIn": 38.458333,
+        "referenceOut": 39.916667,
+        "seconds": 1.458333
+      },
+      {
+        "slot": 10,
+        "referenceIn": 39.916667,
+        "referenceOut": 41.541667,
+        "seconds": 1.625
+      },
+      {
+        "slot": 11,
+        "referenceIn": 41.541667,
+        "referenceOut": 48.416667,
+        "seconds": 6.875
+      },
+      {
+        "slot": 12,
+        "referenceIn": 48.416667,
+        "referenceOut": 51.083333,
+        "seconds": 2.666667
+      },
+      {
+        "slot": 13,
+        "referenceIn": 51.083333,
+        "referenceOut": 60.583333,
+        "seconds": 9.5
+      },
+      {
+        "slot": 14,
+        "referenceIn": 60.583333,
+        "referenceOut": 64.666667,
+        "seconds": 4.083333
+      },
+      {
+        "slot": 15,
+        "referenceIn": 64.666667,
+        "referenceOut": 79.416667,
+        "seconds": 14.75
+      },
+      {
+        "slot": 16,
+        "referenceIn": 79.416667,
+        "referenceOut": 80.0,
+        "seconds": 0.583333
+      }
+    ],
+    "renderPlan": [
+      {
+        "slot": 1,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 0.0,
+        "sourceOut": 9.25,
+        "frames": 222,
+        "seconds": 9.25
+      },
+      {
+        "slot": 2,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 9.25,
+        "sourceOut": 15.5,
+        "frames": 150,
+        "seconds": 6.25
+      },
+      {
+        "slot": 3,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 15.5,
+        "sourceOut": 19.083333,
+        "frames": 86,
+        "seconds": 3.583333
+      },
+      {
+        "slot": 4,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 19.083333,
+        "sourceOut": 24.5,
+        "frames": 130,
+        "seconds": 5.416667
+      },
+      {
+        "slot": 5,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 24.5,
+        "sourceOut": 27.166667,
+        "frames": 64,
+        "seconds": 2.666667
+      },
+      {
+        "slot": 6,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 27.166667,
+        "sourceOut": 32.666667,
+        "frames": 132,
+        "seconds": 5.5
+      },
+      {
+        "slot": 7,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 32.666667,
+        "sourceOut": 34.666667,
+        "frames": 48,
+        "seconds": 2.0
+      },
+      {
+        "slot": 8,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 34.666667,
+        "sourceOut": 38.458333,
+        "frames": 91,
+        "seconds": 3.791667
+      },
+      {
+        "slot": 9,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 38.458333,
+        "sourceOut": 39.916667,
+        "frames": 35,
+        "seconds": 1.458333
+      },
+      {
+        "slot": 10,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 39.916667,
+        "sourceOut": 41.541667,
+        "frames": 39,
+        "seconds": 1.625
+      },
+      {
+        "slot": 11,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 41.541667,
+        "sourceOut": 48.416667,
+        "frames": 165,
+        "seconds": 6.875
+      },
+      {
+        "slot": 12,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 48.416667,
+        "sourceOut": 51.083333,
+        "frames": 64,
+        "seconds": 2.666667
+      },
+      {
+        "slot": 13,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 51.083333,
+        "sourceOut": 60.583333,
+        "frames": 228,
+        "seconds": 9.5
+      },
+      {
+        "slot": 14,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 60.583333,
+        "sourceOut": 64.666667,
+        "frames": 98,
+        "seconds": 4.083333
+      },
+      {
+        "slot": 15,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 64.666667,
+        "sourceOut": 79.416667,
+        "frames": 354,
+        "seconds": 14.75
+      },
+      {
+        "slot": 16,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 79.416667,
+        "sourceOut": 80.0,
+        "frames": 14,
+        "seconds": 0.583333
+      }
+    ]
+  },
+  "reference": {
+    "version": "tos-30-110-measured-reference",
+    "sha256": "760a604227dadcf68aa40a0fbf98831926301a16a32af9fed7965697252fd6e1",
+    "source": "Tears-of-Steel-30-110-video-only.mp4",
+    "fps": 24.0,
+    "duration": 80.0,
+    "cuts": [
+      10.25,
+      12.083333,
+      15.625,
+      19.791667,
+      21.125,
+      23.666667,
+      26.666667,
+      34.458333,
+      39.916667,
+      44.083333,
+      49.375,
+      52.125,
+      54.833333,
+      62.416667,
+      65.416667,
+      68.208333,
+      72.416667
+    ],
+    "cutEvidence": "FFmpeg scdet t=12 candidates, not all-frame human annotation",
+    "slots": [
+      {
+        "slot": 1,
+        "referenceIn": 0.0,
+        "referenceOut": 10.25,
+        "seconds": 10.25
+      },
+      {
+        "slot": 2,
+        "referenceIn": 10.25,
+        "referenceOut": 12.083333,
+        "seconds": 1.833333
+      },
+      {
+        "slot": 3,
+        "referenceIn": 12.083333,
+        "referenceOut": 15.625,
+        "seconds": 3.541667
+      },
+      {
+        "slot": 4,
+        "referenceIn": 15.625,
+        "referenceOut": 19.791667,
+        "seconds": 4.166667
+      },
+      {
+        "slot": 5,
+        "referenceIn": 19.791667,
+        "referenceOut": 21.125,
+        "seconds": 1.333333
+      },
+      {
+        "slot": 6,
+        "referenceIn": 21.125,
+        "referenceOut": 23.666667,
+        "seconds": 2.541667
+      },
+      {
+        "slot": 7,
+        "referenceIn": 23.666667,
+        "referenceOut": 26.666667,
+        "seconds": 3.0
+      },
+      {
+        "slot": 8,
+        "referenceIn": 26.666667,
+        "referenceOut": 34.458333,
+        "seconds": 7.791667
+      },
+      {
+        "slot": 9,
+        "referenceIn": 34.458333,
+        "referenceOut": 39.916667,
+        "seconds": 5.458333
+      },
+      {
+        "slot": 10,
+        "referenceIn": 39.916667,
+        "referenceOut": 44.083333,
+        "seconds": 4.166667
+      },
+      {
+        "slot": 11,
+        "referenceIn": 44.083333,
+        "referenceOut": 49.375,
+        "seconds": 5.291667
+      },
+      {
+        "slot": 12,
+        "referenceIn": 49.375,
+        "referenceOut": 52.125,
+        "seconds": 2.75
+      },
+      {
+        "slot": 13,
+        "referenceIn": 52.125,
+        "referenceOut": 54.833333,
+        "seconds": 2.708333
+      },
+      {
+        "slot": 14,
+        "referenceIn": 54.833333,
+        "referenceOut": 62.416667,
+        "seconds": 7.583333
+      },
+      {
+        "slot": 15,
+        "referenceIn": 62.416667,
+        "referenceOut": 65.416667,
+        "seconds": 3.0
+      },
+      {
+        "slot": 16,
+        "referenceIn": 65.416667,
+        "referenceOut": 68.208333,
+        "seconds": 2.791667
+      },
+      {
+        "slot": 17,
+        "referenceIn": 68.208333,
+        "referenceOut": 72.416667,
+        "seconds": 4.208333
+      },
+      {
+        "slot": 18,
+        "referenceIn": 72.416667,
+        "referenceOut": 80.0,
+        "seconds": 7.583333
+      }
+    ]
+  },
+  "visualMeasurements": {
+    "target": {
+      "available": true,
+      "sampleCount": 25,
+      "method": "4fps, grayscale 96x54, median of sampled luma/differences; no scene semantics inferred",
+      "lumaMedian": 65.91,
+      "frameDeltaMedian": 3.63,
+      "anchorFrames": [
+        {
+          "t": 10.5,
+          "sampleFile": "Tears-of-Steel-174-254-video-only-slot2-20.jpg",
+          "sha256": "b2155fb3a311fd80a07b0b8db7d29547438448646073e29e9b1934bb25159022"
+        },
+        {
+          "t": 12.375,
+          "sampleFile": "Tears-of-Steel-174-254-video-only-slot2-50.jpg",
+          "sha256": "29a4893b0f3083984da9cd64342a6d3ee13f6504d9d5b1b030a2525dc420c2be"
+        },
+        {
+          "t": 14.25,
+          "sampleFile": "Tears-of-Steel-174-254-video-only-slot2-80.jpg",
+          "sha256": "51e2f44d537af263065b5cf26381e0ff3ed5799fdac92af586843d77a22fbead"
+        }
+      ]
+    },
+    "reference": {
+      "available": true,
+      "sampleCount": 17,
+      "method": "4fps, grayscale 96x54, median of sampled luma/differences; no scene semantics inferred",
+      "lumaMedian": 92.91,
+      "frameDeltaMedian": 1.88,
+      "anchorFrames": [
+        {
+          "t": 40.75,
+          "sampleFile": "Tears-of-Steel-30-110-video-only-slot10-20.jpg",
+          "sha256": "f22e6848f3de3da29e51de093722b832942e4f690ceaaa45d263ecb94491ab87"
+        },
+        {
+          "t": 42.0,
+          "sampleFile": "Tears-of-Steel-30-110-video-only-slot10-50.jpg",
+          "sha256": "6b0a23b8a455dddf9bc307a60af22331310f19ffc58c42d4b3e5e7446015585e"
+        },
+        {
+          "t": 43.250001,
+          "sampleFile": "Tears-of-Steel-30-110-video-only-slot10-80.jpg",
+          "sha256": "b4469ad0bcb2136e69b172da0d672b39a7c0ea466d907eb1aa6807927b38eb89"
+        }
+      ]
+    }
+  },
+  "suggestions": [
+    {
+      "id": "pace-2-using-10",
+      "kind": "timing-candidate",
+      "confidence": "measured-duration-only",
+      "slot": 2,
+      "title": "镜头 2：试剪 6.25 → 4.17 秒",
+      "reason": "参考镜头 10 用 4.17 秒。先对照短版节奏；画面变化值 3.6/1.9 只作看片定位，不当作叙事相似或好坏结论。",
+      "effective": {
+        "sourceIn": 9.25,
+        "sourceOut": 13.416667,
+        "frames": 100,
+        "seconds": 4.166667
+      },
+      "evidence": {
+        "targetMedia": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "targetShot": [
+          9.25,
+          15.5
+        ],
+        "targetAnchor": {
+          "t": 12.375,
+          "sampleFile": "Tears-of-Steel-174-254-video-only-slot2-50.jpg",
+          "sha256": "29a4893b0f3083984da9cd64342a6d3ee13f6504d9d5b1b030a2525dc420c2be"
+        },
+        "referenceMedia": "760a604227dadcf68aa40a0fbf98831926301a16a32af9fed7965697252fd6e1",
+        "referenceShot": [
+          39.916667,
+          44.083333
+        ],
+        "referenceAnchor": {
+          "t": 42.0,
+          "sampleFile": "Tears-of-Steel-30-110-video-only-slot10-50.jpg",
+          "sha256": "6b0a23b8a455dddf9bc307a60af22331310f19ffc58c42d4b3e5e7446015585e"
+        }
+      }
+    }
+  ],
+  "providerCalls": 0,
+  "child": {
+    "version": "tos-174-254-shorter-shot2-candidate",
+    "parentVersion": "tos-174-254-measured-parent",
+    "parentMedia": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+    "referenceVersion": "tos-30-110-measured-reference",
+    "fps": 24.0,
+    "referenceCutsUnchanged": [
+      9.25,
+      15.5,
+      19.083333,
+      24.5,
+      27.166667,
+      32.666667,
+      34.666667,
+      38.458333,
+      39.916667,
+      41.541667,
+      48.416667,
+      51.083333,
+      60.583333,
+      64.666667,
+      79.416667
+    ],
+    "acceptance": {
+      "id": "pace-2-using-10",
+      "reason": "两处都先让观众认出环境。参考全景只用约4.17秒；目标13.42秒末帧仍留下建筑和人物，候选只缩短该镜头。会删去角色动作尾部，因此只能对照试听前的静音节奏，不建议自动取代原版。",
+      "status": "editor-candidate-not-user-applied"
+    },
+    "renderPlan": [
+      {
+        "slot": 1,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 0.0,
+        "sourceOut": 9.25,
+        "frames": 222,
+        "seconds": 9.25
+      },
+      {
+        "slot": 2,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 9.25,
+        "sourceOut": 13.416667,
+        "frames": 100,
+        "seconds": 4.166667
+      },
+      {
+        "slot": 3,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 15.5,
+        "sourceOut": 19.083333,
+        "frames": 86,
+        "seconds": 3.583333
+      },
+      {
+        "slot": 4,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 19.083333,
+        "sourceOut": 24.5,
+        "frames": 130,
+        "seconds": 5.416667
+      },
+      {
+        "slot": 5,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 24.5,
+        "sourceOut": 27.166667,
+        "frames": 64,
+        "seconds": 2.666667
+      },
+      {
+        "slot": 6,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 27.166667,
+        "sourceOut": 32.666667,
+        "frames": 132,
+        "seconds": 5.5
+      },
+      {
+        "slot": 7,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 32.666667,
+        "sourceOut": 34.666667,
+        "frames": 48,
+        "seconds": 2.0
+      },
+      {
+        "slot": 8,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 34.666667,
+        "sourceOut": 38.458333,
+        "frames": 91,
+        "seconds": 3.791667
+      },
+      {
+        "slot": 9,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 38.458333,
+        "sourceOut": 39.916667,
+        "frames": 35,
+        "seconds": 1.458333
+      },
+      {
+        "slot": 10,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 39.916667,
+        "sourceOut": 41.541667,
+        "frames": 39,
+        "seconds": 1.625
+      },
+      {
+        "slot": 11,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 41.541667,
+        "sourceOut": 48.416667,
+        "frames": 165,
+        "seconds": 6.875
+      },
+      {
+        "slot": 12,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 48.416667,
+        "sourceOut": 51.083333,
+        "frames": 64,
+        "seconds": 2.666667
+      },
+      {
+        "slot": 13,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 51.083333,
+        "sourceOut": 60.583333,
+        "frames": 228,
+        "seconds": 9.5
+      },
+      {
+        "slot": 14,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 60.583333,
+        "sourceOut": 64.666667,
+        "frames": 98,
+        "seconds": 4.083333
+      },
+      {
+        "slot": 15,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 64.666667,
+        "sourceOut": 79.416667,
+        "frames": 354,
+        "seconds": 14.75
+      },
+      {
+        "slot": 16,
+        "assetSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+        "sourceIn": 79.416667,
+        "sourceOut": 80.0,
+        "frames": 14,
+        "seconds": 0.583333
+      }
+    ],
+    "timelineFrames": 1870,
+    "timelineSeconds": 77.916667
+  }
+}

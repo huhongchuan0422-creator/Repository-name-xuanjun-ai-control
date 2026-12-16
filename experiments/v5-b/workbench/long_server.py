@@ -70,6 +70,7 @@ def main():
     version=parse_qs(urlparse(self.path).query).get('version',[''])[0]
     if re.fullmatch(r'[A-Za-z0-9_-]+',version) and (state/'learned-versions'/(version+'.json')).is_file():return self.js(read_json(state/'learned-versions'/(version+'.json')))
     return self.js({'error':'VERSION_NOT_FOUND'},404)
+   if path=='/api/measured-learning':return self.js({'candidate':read_json(ROOT/'measured-learning-candidate.json'),'evidence':read_json(ROOT/'measured-learning-evidence.json')})
    if path=='/api/source-entry':return self.js(read_json(state/'source-entry.json') if (state/'source-entry.json').exists() else None)
    if path=='/api/source-catalog':return self.js([{'id':'Biscuit-Studio-CCBY4','title':'Biscuit — The Studio CC BY 4.0 60秒動畫','url':'https://cdn.jsdelivr.net/gh/dlaneycreative-design/studio-open@main/biscuit/biscuit-from-stray-dog-to-superhero.mp4','mediaUrl':'https://cdn.jsdelivr.net/gh/dlaneycreative-design/studio-open@6f2e628d62a7a4f7ce57617554e4d2a4e1e499f9/biscuit/biscuit-from-stray-dog-to-superhero.mp4','publisherCommit':'6f2e628d62a7a4f7ce57617554e4d2a4e1e499f9','assetGitBlob':'3a68959abee7209e94d3bf8b087ab12ee0c623ba','rightsRef':'https://www.thestudio.io/osvideo/','evidenceRef':'https://github.com/dlaneycreative-design/studio-open'},{'id':'MDN-flower-CC0','title':'MDN Flower — 官方 CC0 實拍公共 MP4','url':'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4','rightsRef':'https://github.com/mdn/interactive-examples/blob/main/LICENSE','evidenceRef':'https://interactive-examples.mdn.mozilla.net/pages/tabbed/video.html'},{'id':'BBB-trailer-W3','title':'Big Buck Bunny — CC BY 官方影片預告公共 MP4','url':'https://media.w3.org/2010/05/bunny/trailer.mp4','rightsRef':'https://peach.blender.org/about/','evidenceRef':'https://media.w3.org/2010/05/bunny/'},{'id':'B-independent-flash-control','title':'自有短片：獨立閃光對照','url':'http://'+self.headers['Host']+'/media/entry-control.mp4','rightsRef':'self-authored flash-controls','evidenceRef':'test_flash_candidate.py single_flash'},{'id':'Blender-ToS-2012','title':'Tears of Steel — Blender 官方影片','url':'https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov','rightsRef':'https://mango.blender.org/sharing/','evidenceRef':'https://mango.blender.org/download/'}])
    if path=='/api/materials':return self.js(read_json(materialsfile) if materialsfile.exists() else [])
@@ -116,6 +117,18 @@ def main():
       saved={'parent':parent,'child':child,'parentSha256':digest(json.dumps(parent,sort_keys=True).encode())};target=state/'learned-versions'/(version+'.json')
       if target.exists():assert read_json(target)==saved
       atomic_json(target,saved);return self.js(saved)
+     if self.path=='/api/character-render':
+      from role_candidates import character
+      current=read_json(projectfile);assert data['revision']==current['timeline']['revision'];return self.js(character(ROOT,state,data['choice'],data['revision']))
+     if self.path=='/api/measured-learning-version':
+      current=read_json(projectfile);assert data['revision']==current['timeline']['revision'] and data['accepted'] is True
+      candidate=read_json(ROOT/'measured-learning-candidate.json');assert data['candidateVersion']==candidate['version'] and current['timeline']['sourceRef']=='sha256:'+candidate['parentMedia']
+      child={'kind':'measured-shot-learning','version':candidate['version'],'sourceRef':current['timeline']['sourceRef'],'parentVersion':'project-r'+str(current['timeline']['revision']),'candidate':candidate,'acceptedExplicitly':True};saved={'parent':{'version':child['parentVersion']},'child':child,'parentProjectSha256':digest((state/'project.json').read_bytes())};target=state/'learned-versions'/(child['version']+'.json')
+      if target.exists():assert read_json(target)==saved
+      atomic_json(target,saved);return self.js(saved)
+     if self.path=='/api/render-measured-learning':
+      from role_candidates import measured
+      version=data['version'];assert re.fullmatch(r'[A-Za-z0-9_-]+',version);return self.js(measured(ROOT,state,version))
      if self.path=='/api/animation-render':
       current=read_json(projectfile);assert data['revision']==current['timeline']['revision'];return self.js(render_animation(ROOT,state,data['plan'],data['revision'],current))
      if self.path=='/api/render-learning-version':

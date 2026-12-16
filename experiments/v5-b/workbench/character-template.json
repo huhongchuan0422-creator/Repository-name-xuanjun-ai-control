@@ -1,0 +1,78 @@
+{
+  "id": "people-2d-reenactment",
+  "fps": 25,
+  "shots": [
+    {
+      "id": "wide-enter",
+      "inFrame": 0,
+      "outFrame": 30,
+      "from": [
+        90,
+        228
+      ],
+      "to": [
+        178,
+        228
+      ],
+      "subjectHeight": 112,
+      "bounce": 6,
+      "background": "#f6dfb2",
+      "ground": "#bf6c51",
+      "accent": "#fff2bf"
+    },
+    {
+      "id": "medium-move",
+      "inFrame": 30,
+      "outFrame": 90,
+      "from": [
+        190,
+        234
+      ],
+      "to": [
+        305,
+        234
+      ],
+      "subjectHeight": 174,
+      "bounce": 9,
+      "background": "#e4cbc5",
+      "ground": "#676599",
+      "accent": "#ffe399"
+    },
+    {
+      "id": "close-rise",
+      "inFrame": 90,
+      "outFrame": 110,
+      "from": [
+        268,
+        241
+      ],
+      "to": [
+        247,
+        213
+      ],
+      "subjectHeight": 217,
+      "bounce": 4,
+      "background": "#cbdcf6",
+      "ground": "#7892af",
+      "accent": "#fff0b2"
+    },
+    {
+      "id": "wide-exit",
+      "inFrame": 110,
+      "outFrame": 150,
+      "from": [
+        265,
+        229
+      ],
+      "to": [
+        408,
+        229
+      ],
+      "subjectHeight": 112,
+      "bounce": 6,
+      "background": "#edcbe5",
+      "ground": "#a07391",
+      "accent": "#ffedba"
+    }
+  ]
+}

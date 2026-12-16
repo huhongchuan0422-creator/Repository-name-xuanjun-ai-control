@@ -1,4 +1,4 @@
-name: V5 B optional VFX and reverse-shot editing repair
+name: V5 B self drawn character and measured learning
 on:
   push:
     branches: [codex/v5-b-dots02-20261216]
@@ -26,25 +26,13 @@ jobs:
           fi
           npm install --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
-          python -m pip install --disable-pip-version-check numpy==2.2.6 scipy==1.15.3
-      - name: Local editable API and structural negative controls
+          python -m pip install --disable-pip-version-check numpy==2.2.6 scipy==1.15.3 Pillow==11.2.1
+      - name: Only self drawn characters and measured learning integration
         if: ${{ always() && steps.prepare.outcome == 'success' }}
         working-directory: experiments/v5-b/workbench
-        run: |
-          python test_edit_api.py
-          python test_stream_detector.py
-      - name: B02 original optional suggestion explicit adoption
-        if: ${{ always() && steps.prepare.outcome == 'success' }}
-        working-directory: experiments/v5-b/workbench
-        run: B_CASE=B02 node repair-browser-test.mjs
-      - name: B06 reverse auto detection and manual add delete seven shot render
-        if: ${{ always() && steps.prepare.outcome == 'success' }}
-        working-directory: experiments/v5-b/workbench
-        run: B_CASE=B06 node repair-browser-test.mjs
+        run: node roles-browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-repair-B02-B06
-          path: |
-            experiments/v5-b/workbench/B02-repair-output/**
-            experiments/v5-b/workbench/B06-repair-output/**
+          name: V5-B-roles-B03-B04
+          path: experiments/v5-b/workbench/roles-output/**

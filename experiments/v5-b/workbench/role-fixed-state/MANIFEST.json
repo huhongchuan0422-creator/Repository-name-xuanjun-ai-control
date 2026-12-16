@@ -1,0 +1,11 @@
+{
+  "scope": "Role integration only; deterministic seed from previously frozen actual source and original B02 proposal; not a fresh detector or browser B02 receipt",
+  "sourceSha256": "43d222b47dc2c8025a3a084903acb381531286467fc0a488b06ad4e4dfcb894f",
+  "candidateSha256": "c5d0e3b2ec8ea0b7f752e47a50dc526401a0b2d680a51abe5672eb1a9cf83b6c",
+  "files": {
+    "project.json": "148898e413a7c900e09d0cacff10867f290aff0cfc6fca4180125b7307d94c87",
+    "detection-frozen.json": "cdf80dbf7e19fd67d4881473ea6f9a50ab3a59c6014064275151bbdd2ab327be",
+    "materials.json": "cf6b56e20ec5a441a078f1ac54cd936d8b4f2ca703b7356640e14592f873e754",
+    "original.json": "d012fa081836b11debd5d9a5554acc65647ee5743c7b1c1f228580f59b55fd08"
+  }
+}
