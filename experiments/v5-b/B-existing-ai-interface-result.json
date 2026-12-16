@@ -1,0 +1,25 @@
+{
+  "originalEntry": "A-original-static.zip:web/video-ai-text-session.js",
+  "moduleSha256": "3028f790a975a47a1d2e18caa99f1008654dc1199f5770a0dea5081bbcae3dd0",
+  "scope": "Only negative local interface routing; no provider capability or generation verified",
+  "networkCalls": 0,
+  "paidRequests": 0,
+  "results": [
+    {
+      "stage": "video-vision",
+      "result": "UNSUPPORTED_BY_THIS_ORIGINAL_TEXT_INTERFACE",
+      "code": "AI_TEXT_STAGE_UNSUPPORTED"
+    },
+    {
+      "stage": "person-reference-video",
+      "result": "UNSUPPORTED_BY_THIS_ORIGINAL_TEXT_INTERFACE",
+      "code": "AI_TEXT_STAGE_UNSUPPORTED"
+    },
+    {
+      "stage": "animation-reference-video",
+      "result": "UNSUPPORTED_BY_THIS_ORIGINAL_TEXT_INTERFACE",
+      "code": "AI_TEXT_STAGE_UNSUPPORTED"
+    }
+  ],
+  "preciseMissingCapability": "No recovered verified reference-image-to-character-video generation request/result host contract; protected-settings vision model selection does not establish it"
+}

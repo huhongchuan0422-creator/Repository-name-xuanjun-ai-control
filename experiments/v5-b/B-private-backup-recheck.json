@@ -1,0 +1,31 @@
+{
+  "verifiedAtUtc": "2026-12-16T11:14:22.814062+00:00",
+  "scope": "Three already independent private Library entries found and byte digests rechecked; no duplicate upload",
+  "sourceLicense": "https://www.thestudio.io/osvideo/",
+  "files": [
+    {
+      "filename": "B-Biscuit-parent-template.mp4",
+      "sha256": "03fb71ac693ca9d46433aa5714b78cd6b9a622905edc34fbf11021a014ecdead",
+      "bytes": 1975367,
+      "libraryId": "libfile_fde3_f-4a164bc086c481919c7e9741fd4762ee_10f5ec6eafd48191805bef58d20b8af4",
+      "libraryVersion": "0",
+      "credit": "Biscuit by The Studio, CC BY 4.0; template output uses own synthetic baseline"
+    },
+    {
+      "filename": "B-Biscuit-learned-template.mp4",
+      "sha256": "8c5cf05b91348df2e0938ad401d0b90cf975981c2d9db6ceaa960d621c237aa8",
+      "bytes": 1998774,
+      "libraryId": "libfile_fde3_f-444d6337348c8191a25732e3e5744e7c_10f5ec6eafd48191805bef58d20b8af4",
+      "libraryVersion": "0",
+      "credit": "Biscuit by The Studio, CC BY 4.0; learned template output uses own synthetic baseline"
+    },
+    {
+      "filename": "B-Biscuit-existing-animation.mp4",
+      "sha256": "40b21e5ab8f6718504570ccf9be566e1337d3d70c4df61149ef9d08579f05eaf",
+      "bytes": 5071793,
+      "libraryId": "libfile_fde3_f-820c49ff120081919a977088455bb015_10f5ec6eafd48191805bef58d20b8af4",
+      "libraryVersion": "0",
+      "credit": "Biscuit by The Studio (thestudio.io), CC BY 4.0; existing animation re-edit, not generated person"
+    }
+  ]
+}
