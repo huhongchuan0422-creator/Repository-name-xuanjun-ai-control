@@ -1,0 +1,86 @@
+{
+  "testedCommit": "b689df6786ec7f1f2dd27b6a8eeaf81b78125bea",
+  "run": 49799788620,
+  "job": 153428628785,
+  "artifact": 17001151317,
+  "artifactBytes": 9391545,
+  "artifactSha256": "592e68e9574978fae10c2fcc765ecc188028fcf99d9672a565c3213ff4549ce1",
+  "status": "PASS_UI_ONLY",
+  "viewportChecks": [
+    {
+      "width": 1440,
+      "height": 900,
+      "noHorizontalOverflow": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "noHorizontalOverflow": true
+    }
+  ],
+  "savedOutputSha256": "bfa87b2a35492ce4ea26a4761a4384036e322bc8523e9be8ae0865964de7ca08",
+  "unchangedSavePreservesSameOutput": true,
+  "sameSavedFileDownload": true,
+  "projectMaterialOutputReadbackAfterRestart": true,
+  "previewFirstFrame": {
+    "currentTime": 0.12683,
+    "rate": 1,
+    "readyState": 4
+  },
+  "mobilePreviewFirstFrame": {
+    "currentTime": 0.131323,
+    "rate": 1,
+    "readyState": 4
+  },
+  "externalBrowserRequests": [],
+  "businessMutations": [],
+  "pageErrors": [],
+  "fullPlaybackReplayed": false,
+  "renderAndSourceTestsReplayed": false,
+  "WindowsUsed": false,
+  "screenshots": [
+    {
+      "file": "B-compact-desktop-main.png",
+      "sha256": "4750f9bd4b1b4eb2536d9e91f6a38c2e296a313e691b8613afb6c50c003f0eac",
+      "bytes": 157997
+    },
+    {
+      "file": "B-compact-desktop-people.png",
+      "sha256": "09510007f4b9de2de3d46e09554d8f5ae83a7100e1c443ac17f456cb467f8e55",
+      "bytes": 166790
+    },
+    {
+      "file": "B-compact-mobile-main.png",
+      "sha256": "3838a927b833906fb16de8015865e9b63acb0ce5d484055c8483896316cd62e3",
+      "bytes": 141306
+    },
+    {
+      "file": "B-compact-mobile-people.png",
+      "sha256": "39d1366ea9bd09aaaae5e7a1bb16690f00d3641593b852b3f2482d237a14b296",
+      "bytes": 156505
+    }
+  ],
+  "rollbackCommit": "f16a7d9d00b8f36f165ad4509759e3b3b54522b4",
+  "intermediateHistory": [
+    {
+      "run": 49797541199,
+      "status": "PASS_UI_ONLY",
+      "note": "initial compact controls/readback; early preview screenshot timing later refined"
+    },
+    {
+      "run": 49798241668,
+      "status": "FAILED_PREPARE_BEFORE_UI",
+      "firstError": "unrelated Microsoft Ubuntu APT index HTTP403, signed repository check retained; no UI test executed"
+    },
+    {
+      "run": 49798626603,
+      "status": "DOM_PASS_VISUAL_FONT_INCOMPLETE",
+      "note": "existing system Chrome reused; later restored CJK font support from the same original Ubuntu package source"
+    },
+    {
+      "run": 49799266153,
+      "status": "PASS_UI_ONLY",
+      "note": "font support restored; final current save-acknowledgement check added in subsequent run"
+    }
+  ]
+}

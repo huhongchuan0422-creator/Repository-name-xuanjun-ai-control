@@ -1,0 +1,58 @@
+[
+  {
+    "file": "B-compact-UI-accepted-49799788620.zip",
+    "libraryId": "libfile_fde3_f-21ca9f40743c8191bd2b09c89d032c09_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "592e68e9574978fae10c2fcc765ecc188028fcf99d9672a565c3213ff4549ce1",
+    "bytes": 9391545,
+    "roundtripByteEqual": true
+  },
+  {
+    "file": "B-compact-desktop-main.png",
+    "libraryId": "libfile_fde3_f-aaeb32aeff448191b32cb178cf778154_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "4750f9bd4b1b4eb2536d9e91f6a38c2e296a313e691b8613afb6c50c003f0eac",
+    "bytes": 157997,
+    "roundtripByteEqual": true
+  },
+  {
+    "file": "B-compact-desktop-people.png",
+    "libraryId": "libfile_fde3_f-1e8923433518819198bf95e541c9f39a_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "09510007f4b9de2de3d46e09554d8f5ae83a7100e1c443ac17f456cb467f8e55",
+    "bytes": 166790,
+    "roundtripByteEqual": true
+  },
+  {
+    "file": "B-compact-mobile-main.png",
+    "libraryId": "libfile_fde3_f-9d98f73640ec8191854451c0b06ba5d5_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "3838a927b833906fb16de8015865e9b63acb0ce5d484055c8483896316cd62e3",
+    "bytes": 141306,
+    "roundtripByteEqual": true
+  },
+  {
+    "file": "B-compact-mobile-people.png",
+    "libraryId": "libfile_fde3_f-3fbda69ce8b48191a3e2f2c0db8d255f_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "39d1366ea9bd09aaaae5e7a1bb16690f00d3641593b852b3f2482d237a14b296",
+    "bytes": 156505,
+    "roundtripByteEqual": true
+  },
+  {
+    "file": "B-COMPACT-UI-ACCEPTANCE.md",
+    "libraryId": "libfile_fde3_f-91be6b0fc2b48191839d4759a6a63f39_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "808b325a762e6363d30f6ae040bcee676ecfcb44f2ab4d3b57f712f84096633b",
+    "bytes": 5787,
+    "roundtripByteEqual": true
+  },
+  {
+    "file": "B-COMPACT-UI-RECEIPT.json",
+    "libraryId": "libfile_fde3_f-9c1449c962088191bbf61637cba9201d_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "0169ab9f70eadeea466b7c0cb5b2d2eac4dc2966f69c61a0c6eab482ad79fbc9",
+    "bytes": 2611,
+    "roundtripByteEqual": true
+  }
+]
