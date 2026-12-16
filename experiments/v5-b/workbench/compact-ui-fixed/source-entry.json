@@ -1,0 +1,65 @@
+{
+  "acquisition": {
+    "actualCurrentSrc": "https://upload.wikimedia.org/wikipedia/commons/b/b9/Clip_presentazione.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "captureElapsedUs": null,
+    "clockDomain": "media-pts",
+    "coverage": "PRESENTED_FRAMES_CAPTURED_TOTAL_DECODED_COVERAGE_UNVERIFIED",
+    "coverageCounters": {
+      "end": {
+        "droppedVideoFrames": 0,
+        "totalVideoFrames": 1653
+      },
+      "firstMediaPtsUs": 0,
+      "firstPresented": 1,
+      "interpretation": "Presented span and video quality counters are recorded; boundary-loaded frames and dropped frames prevent equating callbacks with all decoded frames.",
+      "lastMediaPtsUs": 68833000,
+      "lastPresented": 1653,
+      "presentedSpanCount": 1653,
+      "sampledFrames": 1653,
+      "start": {
+        "droppedVideoFrames": 0,
+        "totalVideoFrames": 0
+      }
+    },
+    "missedPresented": 0,
+    "mode": "authorized-stream-frames",
+    "range": {
+      "end": 68.875,
+      "start": 0
+    },
+    "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/b/b9/Clip_presentazione.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "status": "ACTUAL_BROWSER_FRAMES_READ"
+  },
+  "canonicalUrl": "https://commons.wikimedia.org/wiki/File:Clip_presentazione.webm",
+  "kind": "search",
+  "mediaUrl": "https://upload.wikimedia.org/wikipedia/commons/b/b9/Clip_presentazione.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "originalShareText": "https://commons.wikimedia.org/wiki/File:Clip_presentazione.webm",
+  "parser": {
+    "domain": "DraftSession.domain.validateReferenceLink",
+    "parser": "ShiliuDraftSession.parseReferenceVideoLink",
+    "release": "5210e83e1aa49189026c7c1a89b0f3dd03b0ebda"
+  },
+  "resolution": {
+    "normalizedMedia": "https://commons.wikimedia.org/wiki/File:Clip_presentazione.webm",
+    "originalCanonical": "https://commons.wikimedia.org/wiki/File:Clip_presentazione.webm",
+    "pinnedPublisherCommit": null
+  },
+  "rightsRef": {
+    "attribution": "Vic-linux",
+    "credit": "Own work",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Clip_presentazione.webm"
+  },
+  "searchProvenance": {
+    "endpoint": "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=filetype%3Avideo+WEB+Clip&gsrlimit=3&prop=imageinfo&iiprop=url%7Cmime%7Cextmetadata&format=json&formatversion=2&origin=*",
+    "pageId": 47156154,
+    "provider": "Wikimedia Commons API"
+  },
+  "workRef": {
+    "evidenceRef": "https://commons.wikimedia.org/wiki/File:Clip_presentazione.webm",
+    "id": "commons:47156154",
+    "matchBasis": "selected catalog URL; media content not yet verified",
+    "title": "File:Clip presentazione.webm"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "actualCurrentSrc": "https://upload.wikimedia.org/wikipedia/commons/b/b9/Clip_presentazione.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "algorithm": "browser readable RGB adjacent MAD experimental .15",
+  "clockDomain": "media-pts",
+  "coverage": "PRESENTED_FRAMES_CAPTURED_TOTAL_DECODED_COVERAGE_UNVERIFIED",
+  "coverageCounters": {
+    "end": {
+      "droppedVideoFrames": 0,
+      "totalVideoFrames": 1653
+    },
+    "firstMediaPtsUs": 0,
+    "firstPresented": 1,
+    "interpretation": "Presented span and video quality counters are recorded; boundary-loaded frames and dropped frames prevent equating callbacks with all decoded frames.",
+    "lastMediaPtsUs": 68833000,
+    "lastPresented": 1653,
+    "presentedSpanCount": 1653,
+    "sampledFrames": 1653,
+    "start": {
+      "droppedVideoFrames": 0,
+      "totalVideoFrames": 0
+    }
+  },
+  "endUs": 68875000,
+  "frameCount": 1653,
+  "frozenBeforeTruthComparison": true,
+  "inputContract": "actual browser frame bytes and media PTS; no manual cut input",
+  "missedPresented": 0,
+  "observedCutsUs": [],
+  "sourceOffsetUs": 0,
+  "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/b/b9/Clip_presentazione.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+}

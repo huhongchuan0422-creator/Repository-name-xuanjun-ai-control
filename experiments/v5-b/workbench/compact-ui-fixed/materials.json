@@ -1,0 +1,31 @@
+[
+  {
+    "id": "material-1",
+    "inUs": 0,
+    "outUs": 80000000
+  },
+  {
+    "bytes": 977717,
+    "fileName": "ac20a3147e72c8cc68ba996970efe83e0702063fcaee8c86bb7e93cc02a86a41.mp4",
+    "id": "upload-ac20a3147e72",
+    "inUs": 0,
+    "kind": "uploaded-file",
+    "label": "owned-geometric-A-80s.mp4",
+    "outUs": 80000000,
+    "rightsBasis": "project-authorized local selection; not provider attestation",
+    "sha256": "ac20a3147e72c8cc68ba996970efe83e0702063fcaee8c86bb7e93cc02a86a41",
+    "videoFrames": "2000"
+  },
+  {
+    "bytes": 2889064,
+    "fileName": "97c00be534ae179013bdbdad51de7f29e556665d2521498ea65deea116198e29.mp4",
+    "id": "upload-97c00be534ae",
+    "inUs": 0,
+    "kind": "uploaded-file",
+    "label": "owned-geometric-B-80s.mp4",
+    "outUs": 80000000,
+    "rightsBasis": "project-authorized local selection; not provider attestation",
+    "sha256": "97c00be534ae179013bdbdad51de7f29e556665d2521498ea65deea116198e29",
+    "videoFrames": "2000"
+  }
+]

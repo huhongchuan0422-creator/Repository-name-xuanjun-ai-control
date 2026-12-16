@@ -1,0 +1,59 @@
+{
+  "assemblyKind": "selected local material files; not reference source re-edit",
+  "audioSourceSha256": "97c00be534ae179013bdbdad51de7f29e556665d2521498ea65deea116198e29",
+  "credit": "Actual picture: owned-geometric-A-80s.mp4, owned-geometric-B-80s.mp4; project-authorized owned local materials. Audio: owned baseline AAC; reference footage/audio not used. Template reference: File:Clip presentazione.webm by Vic-linux; CC BY-SA 3.0; https://commons.wikimedia.org/wiki/File:Clip_presentazione.webm",
+  "detectionSha256": "ef49e04b120dfa1549ee6ec87466613eab4eb5e07603f10e91a929e6e82ff7bf",
+  "fullDecodeExit": 0,
+  "output": {
+    "bytes": 1914453,
+    "durationSeconds": 68.88,
+    "sha256": "bfa87b2a35492ce4ea26a4761a4384036e322bc8523e9be8ae0865964de7ca08",
+    "tracks": [
+      "video",
+      "audio"
+    ],
+    "url": "/outputs/r2-ca25e603830b.mp4",
+    "videoFrames": 1722
+  },
+  "projectRevision": 2,
+  "projectSha256": "ca25e603830bafbcd616be39983ba1c4d4c5490c6175d6192d585b8d44210c8a",
+  "renderInvocations": 1,
+  "slots": [
+    {
+      "durationUs": 34000000,
+      "id": "slot-1",
+      "materialId": "upload-ac20a3147e72",
+      "materialKind": "uploaded-file",
+      "outputFrameIn": 0,
+      "outputFrameOut": 850,
+      "outputRate": "25",
+      "slotSha256": "6e2a13d5066bd88c16b279571788ab123ec6bdea73a9d8f68b4a40f19279b39e",
+      "sourceFileName": "owned-geometric-A-80s.mp4",
+      "sourceInUs": 0,
+      "sourceOutUs": 34000000,
+      "sourceRate": "25",
+      "sourceSha256": "ac20a3147e72c8cc68ba996970efe83e0702063fcaee8c86bb7e93cc02a86a41",
+      "timelineInUs": 0,
+      "timelineOutUs": 34000000
+    },
+    {
+      "durationUs": 34875000,
+      "id": "slot-2",
+      "materialId": "upload-97c00be534ae",
+      "materialKind": "uploaded-file",
+      "outputFrameIn": 850,
+      "outputFrameOut": 1722,
+      "outputRate": "25",
+      "slotSha256": "386a47fef264894164235893797a6d930ef58d53ef58146d4b1471675299cf02",
+      "sourceFileName": "owned-geometric-B-80s.mp4",
+      "sourceInUs": 0,
+      "sourceOutUs": 34875000,
+      "sourceRate": "25",
+      "sourceSha256": "97c00be534ae179013bdbdad51de7f29e556665d2521498ea65deea116198e29",
+      "timelineInUs": 34000000,
+      "timelineOutUs": 68875000
+    }
+  ],
+  "sourceAudioKept": false,
+  "version": "B-long-upload-render-v1"
+}

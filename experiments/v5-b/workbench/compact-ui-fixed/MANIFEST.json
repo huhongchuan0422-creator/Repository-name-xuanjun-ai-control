@@ -1,0 +1,18 @@
+{
+  "sourceRun": 49792314600,
+  "sourceArtifact": 16997360633,
+  "rollbackCommit": "f16a7d9d00b8f36f165ad4509759e3b3b54522b4",
+  "outputSha256": "bfa87b2a35492ce4ea26a4761a4384036e322bc8523e9be8ae0865964de7ca08",
+  "files": {
+    "latest-output.json": "b52c923a2414f6de5187a0b1308f404ac9bd1490c0f085997aeb42c1bb71dc56",
+    "project.json": "0bc22e4b6581abdc0d9d7d5d8bb6b2461238abeba8ef799211ea931ffbc165b5",
+    "saved-output.mp4": "bfa87b2a35492ce4ea26a4761a4384036e322bc8523e9be8ae0865964de7ca08",
+    "source-entry.json": "bccc757d1332136f5e8f5815c38cbcb5c4d69616786fa42e793bcae33149acad",
+    "detection-frozen.json": "ef49e04b120dfa1549ee6ec87466613eab4eb5e07603f10e91a929e6e82ff7bf",
+    "materials.json": "05e327da5f7bd5970499e36ccbe3d794d95916c2794482a0bafbd5c596d46af2",
+    "original.json": "ab27cd927b15b459b9a948f7b6cc7870294d676eb222c12574ee04da50daa76b",
+    "thumbs/slot-1.ppm": "457d24953c94e6716e4bb98d47e64d0d08a3728982c25d0675e2d85bce976e79",
+    "thumbs/slot-1.jpg": "7ada375a4bb5281fda37e2d2d2985e192afaaa3bca97748879c2e2eaf092c9b8",
+    "thumbs/slot-2.jpg": "472b0627dc4048fcd5e6dd3a85295da16e55b6b7f3afa105d7c9187f7392bba4"
+  }
+}

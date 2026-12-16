@@ -1,7 +1,10 @@
-name: V5 B accepted local assembly source403 retained manual only
-# New work explicitly required for any future run; known403 source is not retried on commits.
+name: V5 B compact workbench UI readback only
 on:
-  workflow_dispatch: {}
+  push:
+    branches: [codex/v5-b-dots02-20261216]
+    paths:
+      - experiments/v5-b/workbench/**
+      - .github/workflows/v5-b-shot-fixture.yml
 permissions:
   contents: read
 concurrency:
@@ -23,18 +26,12 @@ jobs:
           fi
           npm install --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Owned two distinct file assembly through original UI
+      - name: UI only two sizes and same saved project material output
         if: ${{ always() && steps.prepare.outcome == 'success' }}
         working-directory: experiments/v5-b/workbench
-        run: node multifile-browser-test.mjs
-      - name: One different licensed Commons search work stop on denial
-        if: ${{ always() && steps.prepare.outcome == 'success' }}
-        working-directory: experiments/v5-b/workbench
-        run: node different-commons-browser-test.mjs
+        run: node compact-ui-browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-owned-multifile-and-different-source
-          path: |
-            experiments/v5-b/workbench/multifile-output/**
-            experiments/v5-b/workbench/different-commons-output/**
+          name: V5-B-compact-UI-readback
+          path: experiments/v5-b/workbench/compact-ui-output/**

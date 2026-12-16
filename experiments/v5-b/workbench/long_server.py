@@ -33,12 +33,12 @@ def main():
  ap=argparse.ArgumentParser();ap.add_argument('--state',required=True);ap.add_argument('--ready',required=True);ap.add_argument('--assets',required=True);ap.add_argument('--threshold',type=float,default=.15);args=ap.parse_args()
  state=pathlib.Path(args.state).resolve();state.mkdir(parents=True,exist_ok=True);assets=pathlib.Path(args.assets).resolve();baseline=assets/'baseline.mp4';reference=state/'reference.mp4';projectfile=state/'project.json';originalfile=state/'original.json';materialsfile=state/'materials.json'
  baseInfo=media_info(baseline);baseFps=Fraction(next(x for x in baseInfo['streams'] if x['codec_type']=='video')['r_frame_rate'])
- manifest={'sourceRun':'B-long-fixed-assets-not-regenerated','baseline':{'sha256':digest(baseline.read_bytes()),'bytes':baseline.stat().st_size},'scripts':{n:{'url':'/'+n,'sha256':digest((ROOT/n).read_bytes())} for n in ['app.js','timeline.mjs','entry-ui.mjs','source-entry.mjs','person-cut.mjs','template-learning.mjs','role-workbench.mjs']}}
+ manifest={'sourceRun':'B-long-fixed-assets-not-regenerated','baseline':{'sha256':digest(baseline.read_bytes()),'bytes':baseline.stat().st_size},'scripts':{n:{'url':'/'+n,'sha256':digest((ROOT/n).read_bytes())} for n in ['app.js','timeline.mjs','entry-ui.mjs','source-entry.mjs','person-cut.mjs','template-learning.mjs','role-workbench.mjs','compact-ui.mjs']}}
  atomic_json(state/'runtime-manifest.json',manifest)
  def render(p):
   ph=digest(json.dumps(p,sort_keys=True,ensure_ascii=False).encode());key=f"r{p['timeline']['revision']}-{ph[:12]}";od=state/'outputs';od.mkdir(exist_ok=True);out=od/(key+'.mp4');receipt=od/(key+'.json')
   if receipt.exists() and out.exists():
-   r=read_json(receipt);assert digest(out.read_bytes())==r['output']['sha256'];return r
+   r=read_json(receipt);assert digest(out.read_bytes())==r['output']['sha256'];atomic_json(state/'latest-output.json',r);return r
   outFps=Fraction(str(p.get('renderFps',baseFps)));t=p['timeline'];edges=[0]+[c['us'] for c in t['cuts']]+[t['endUs']];mats={m['id']:m for m in read_json(materialsfile)};slots=[]
   with tempfile.TemporaryDirectory(dir=state) as tmp:
    tmp=pathlib.Path(tmp);parts=[]
@@ -56,7 +56,7 @@ def main():
    info=media_info(staged);tracks=[s['codec_type'] for s in info['streams']];v=next(s for s in info['streams'] if s['codec_type']=='video');duration=float(info['format']['duration'])
    assert tracks==['video','audio'] and abs(duration-t['endUs']/1e6)<.06
    command(['ffmpeg','-v','error','-xerror','-i',str(staged),'-f','null','-']);os.replace(staged,out)
-  r={'version':'B-long-upload-render-v1','projectRevision':t['revision'],'projectSha256':ph,'detectionSha256':digest((state/'detection-frozen.json').read_bytes()),'slots':slots,'renderInvocations':1,'assemblyKind':'selected local material files; not reference source re-edit','audioSourceSha256':manifest['baseline']['sha256'],'sourceAudioKept':False,'credit':credit,'output':{'url':'/outputs/'+out.name,'sha256':digest(out.read_bytes()),'bytes':out.stat().st_size,'durationSeconds':duration,'videoFrames':int(v['nb_frames']),'tracks':tracks},'fullDecodeExit':0};atomic_json(receipt,r);return r
+  r={'version':'B-long-upload-render-v1','projectRevision':t['revision'],'projectSha256':ph,'detectionSha256':digest((state/'detection-frozen.json').read_bytes()),'slots':slots,'renderInvocations':1,'assemblyKind':'selected local material files; not reference source re-edit','audioSourceSha256':manifest['baseline']['sha256'],'sourceAudioKept':False,'credit':credit,'output':{'url':'/outputs/'+out.name,'sha256':digest(out.read_bytes()),'bytes':out.stat().st_size,'durationSeconds':duration,'videoFrames':int(v['nb_frames']),'tracks':tracks},'fullDecodeExit':0};atomic_json(receipt,r);atomic_json(state/'latest-output.json',r);return r
  class Handler(BaseHTTPRequestHandler):
   def log_message(self,*a):pass
   def send(self,b,mime,status=200,download=None):
@@ -68,6 +68,12 @@ def main():
    path=urlparse(self.path).path
    if path=='/health':return self.js({'status':'B_ISOLATED_READY'})
    if path=='/api/manifest':return self.js(manifest)
+   if path=='/api/current-output':
+    r=read_json(state/'latest-output.json') if (state/'latest-output.json').exists() else None
+    if r and projectfile.exists():
+     ph=digest(json.dumps(read_json(projectfile),sort_keys=True,ensure_ascii=False).encode());f=state/'outputs'/pathlib.Path(r['output']['url']).name
+     if r['projectSha256']==ph and f.is_file() and digest(f.read_bytes())==r['output']['sha256']:return self.js(r)
+    return self.js(None)
    if path=='/api/project':return self.js(read_json(projectfile) if projectfile.exists() else None)
    if path=='/api/learning-versions':return self.js(sorted(x.stem for x in (state/'learned-versions').glob('*.json')))
    if path=='/api/learning-version':
@@ -87,7 +93,7 @@ def main():
    if path.startswith('/vendor/'):
     name=path.rsplit('/',1)[1]
     if name in ['draft-session-0569eb2d.js','local-modules.js']:return self.send((ROOT/'vendor'/name).read_bytes(),'text/javascript')
-   if path in ['/'+x for x in ['entry-ui.mjs','source-entry.mjs','person-cut.mjs','template-learning.mjs','role-workbench.mjs']]:return self.send((ROOT/path.lstrip('/')).read_bytes(),'text/javascript')
+   if path in ['/'+x for x in ['entry-ui.mjs','source-entry.mjs','person-cut.mjs','template-learning.mjs','role-workbench.mjs','compact-ui.mjs']]:return self.send((ROOT/path.lstrip('/')).read_bytes(),'text/javascript')
    static={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript'),'/timeline.mjs':('timeline.mjs','text/javascript')}
    if path in static:
     f,m=static[path];return self.send((ROOT/f).read_bytes(),m)
