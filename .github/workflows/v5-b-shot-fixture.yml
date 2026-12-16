@@ -1,0 +1,32 @@
+name: V5 B isolated shot-template fixture
+on:
+  push:
+    branches: [codex/v5-b-dots02-20261216]
+    paths:
+      - experiments/v5-b/**
+      - .github/workflows/v5-b-shot-fixture.yml
+permissions:
+  contents: read
+jobs:
+  b-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check existing media tools
+        run: |
+          command -v ffmpeg
+          command -v ffprobe
+      - name: Run B isolated fixture without production access
+        run: python3 experiments/v5-b/run_B_fixture.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: V5-B-shot-template-fixture
+          path: |
+            experiments/v5-b/B-*.mp4
+            experiments/v5-b/B-*.jpg
+            experiments/v5-b/B-*.json
+            experiments/v5-b/B-scene-detection.log
+            experiments/v5-b/SHA256SUMS
+          if-no-files-found: error
