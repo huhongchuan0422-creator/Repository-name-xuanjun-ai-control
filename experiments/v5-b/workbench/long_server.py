@@ -1,6 +1,6 @@
 """B long-video upload/detect workbench; loopback only, no acquisition services."""
 from fractions import Fraction
-import bisect
+import bisect,base64,statistics
 import argparse, hashlib,json,os,pathlib,re,subprocess,tempfile,threading
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from urllib.parse import urlparse
@@ -31,7 +31,7 @@ def main():
  ap=argparse.ArgumentParser();ap.add_argument('--state',required=True);ap.add_argument('--ready',required=True);ap.add_argument('--assets',required=True);ap.add_argument('--threshold',type=float,default=.15);args=ap.parse_args()
  state=pathlib.Path(args.state).resolve();state.mkdir(parents=True,exist_ok=True);assets=pathlib.Path(args.assets).resolve();baseline=assets/'baseline.mp4';reference=state/'reference.mp4';projectfile=state/'project.json';originalfile=state/'original.json';materialsfile=state/'materials.json'
  baseInfo=media_info(baseline);baseFps=Fraction(next(x for x in baseInfo['streams'] if x['codec_type']=='video')['r_frame_rate'])
- manifest={'sourceRun':'B-long-fixed-assets-not-regenerated','baseline':{'sha256':digest(baseline.read_bytes()),'bytes':baseline.stat().st_size},'scripts':{n:{'url':'/'+n,'sha256':digest((ROOT/n).read_bytes())} for n in ['app.js','timeline.mjs']}}
+ manifest={'sourceRun':'B-long-fixed-assets-not-regenerated','baseline':{'sha256':digest(baseline.read_bytes()),'bytes':baseline.stat().st_size},'scripts':{n:{'url':'/'+n,'sha256':digest((ROOT/n).read_bytes())} for n in ['app.js','timeline.mjs','entry-ui.mjs','source-entry.mjs','person-cut.mjs','template-learning.mjs']}}
  atomic_json(state/'runtime-manifest.json',manifest)
  def render(p):
   ph=digest(json.dumps(p,sort_keys=True,ensure_ascii=False).encode());key=f"r{p['timeline']['revision']}-{ph[:12]}";od=state/'outputs';od.mkdir(exist_ok=True);out=od/(key+'.mp4');receipt=od/(key+'.json')
@@ -62,9 +62,16 @@ def main():
    if path=='/health':return self.js({'status':'B_ISOLATED_READY'})
    if path=='/api/manifest':return self.js(manifest)
    if path=='/api/project':return self.js(read_json(projectfile) if projectfile.exists() else None)
+   if path=='/api/source-entry':return self.js(read_json(state/'source-entry.json') if (state/'source-entry.json').exists() else None)
+   if path=='/api/source-catalog':return self.js([{'id':'B-independent-flash-control','title':'自有短片：獨立閃光對照','url':'http://'+self.headers['Host']+'/media/entry-control.mp4','rightsRef':'self-authored flash-controls','evidenceRef':'test_flash_candidate.py single_flash'},{'id':'Blender-ToS-2012','title':'Tears of Steel — Blender 官方影片','url':'https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov','rightsRef':'https://mango.blender.org/sharing/','evidenceRef':'https://mango.blender.org/download/'}])
    if path=='/api/materials':return self.js(read_json(materialsfile) if materialsfile.exists() else [])
    if path=='/api/detection':return self.js(read_json(state/'detection-frozen.json'))
    if path=='/api/flash-candidate':return self.js(read_json(state/'flash-candidate.json'))
+   if path=='/media/entry-control.mp4':return self.send((ROOT/'flash-test-output/single_flash/single_flash.mp4').read_bytes(),'video/mp4')
+   if path.startswith('/vendor/'):
+    name=path.rsplit('/',1)[1]
+    if name in ['draft-session-0569eb2d.js','local-modules.js']:return self.send((ROOT/'vendor'/name).read_bytes(),'text/javascript')
+   if path in ['/'+x for x in ['entry-ui.mjs','source-entry.mjs','person-cut.mjs','template-learning.mjs']]:return self.send((ROOT/path.lstrip('/')).read_bytes(),'text/javascript')
    static={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript'),'/timeline.mjs':('timeline.mjs','text/javascript')}
    if path in static:
     f,m=static[path];return self.send((ROOT/f).read_bytes(),m)
@@ -95,7 +102,27 @@ def main():
       atomic_json(originalfile,p);atomic_json(projectfile,p);td=state/'thumbs';td.mkdir(exist_ok=True)
       for i,(a,b) in enumerate(zip(edges,edges[1:])):command(['ffmpeg','-v','error','-y','-ss',str((a+b)/2e6),'-i',str(reference),'-frames:v','1',str(td/f'slot-{i+1}.jpg')])
       return self.js({'project':p,'materials':mats,'detection':d})
-     data=json.loads(body);current=read_json(projectfile);original=read_json(originalfile);t=current['timeline']
+     data=json.loads(body)
+     if self.path=='/api/source-entry':
+      atomic_json(state/'source-entry.json',data);return self.js(data)
+     if self.path=='/api/stream-frames':
+      if projectfile.exists():raise ValueError('PROJECT_ALREADY_EXISTS_USE_NEW_STATE')
+      frames=data['frames'];assert len(frames)>1
+      rgb=[base64.b64decode(x['rgbBase64'],validate=True) for x in frames];assert all(len(x)==32*18*3 for x in rgb)
+      assert all(digest(b)==f['sha256'] for b,f in zip(rgb,frames))
+      absolute=[f['mediaPtsUs'] for f in frames];assert absolute==sorted(set(absolute))
+      offset=absolute[0];pts=[x-offset for x in absolute];step=round(statistics.median(b-a for a,b in zip(pts,pts[1:])));end=pts[-1]+step
+      rawcuts=[pts[i] for i in range(1,len(rgb)) if sum(abs(a-b) for a,b in zip(rgb[i-1],rgb[i]))/len(rgb[i])/255>.15]
+      d={'algorithm':'browser readable RGB adjacent MAD experimental .15','sourceUrl':data['sourceUrl'],'actualCurrentSrc':data['actualCurrentSrc'],'clockDomain':'media-pts','sourceOffsetUs':offset,'observedCutsUs':rawcuts,'endUs':end,'frameCount':len(frames),'coverage':data['coverage'],'missedPresented':data['missedPresented'],'frozenBeforeTruthComparison':True,'inputContract':'actual browser frame bytes and media PTS; no manual cut input'}
+      atomic_json(state/'detection-frozen.json',d);atomic_json(state/'stream-frame-evidence.json',{**d,'frames':[{k:v for k,v in f.items() if k!='rgbBase64'} for f in frames]})
+      entry=data['source'];entry['acquisition']={k:v for k,v in data.items() if k not in ['frames','source']};entry['acquisition']['status']='ACTUAL_BROWSER_FRAMES_READ';atomic_json(state/'source-entry.json',entry)
+      edges=[0]+rawcuts+[end];baseEnd=round(float(media_info(baseline)['format']['duration'])*1e6);mats=[{'id':f'material-{i+1}','inUs':round(round(Fraction(a,1000000)*baseFps)/baseFps*1000000),'outUs':baseEnd} for i,a in enumerate(edges[:-1])]
+      project={'timeline':{'version':1,'sourceRef':entry['canonicalUrl'],'endUs':end,'revision':1,'clockDomain':'media-pts','cuts':[{'id':f'cut-{i+1}','detectedUs':u,'us':u} for i,u in enumerate(rawcuts)],'framePtsUs':pts},'materialsBySlot':[m['id'] for m in mats],'sourceInfo':{'mode':'authorized-stream-frames','shareTextOriginal':entry['originalShareText'],'sourceOffsetUs':offset,'playbackUrl':entry['canonicalUrl'],'verifiedWorkRef':entry['workRef'],'captureElapsedUs':None}}
+      atomic_json(projectfile,project);atomic_json(originalfile,project);atomic_json(materialsfile,mats);td=state/'thumbs';td.mkdir(exist_ok=True)
+      for i,(a,b) in enumerate(zip(edges,edges[1:])):
+       ix=min(range(len(pts)),key=lambda n:abs(pts[n]-(a+b)//2));ppm=td/f'slot-{i+1}.ppm';ppm.write_bytes(b'P6\n32 18\n255\n'+rgb[ix]);command(['ffmpeg','-v','error','-y','-i',str(ppm),str(td/f'slot-{i+1}.jpg')])
+      return self.js({'project':project,'materials':mats,'detection':d,'frameCount':len(frames)})
+     current=read_json(projectfile);original=read_json(originalfile);t=current['timeline']
      if self.path=='/api/project':
       n=data['timeline'];o=original['timeline'];assert n['revision']==t['revision']
       assert n['sourceRef']==o['sourceRef'] and n['endUs']==o['endUs'] and n['version']==1 and n['clockDomain']=='media-pts'
@@ -103,7 +130,7 @@ def main():
       us=[c['us'] for c in n['cuts']];assert us==sorted(set(us)) and all(0<x<n['endUs'] and x in o['framePtsUs'] for x in us)
       mats={m['id']:m for m in read_json(materialsfile)};edges=[0]+us+[n['endUs']];assert len(data['materialsBySlot'])==len(edges)-1
       for i,mid in enumerate(data['materialsBySlot']):assert edges[i+1]-edges[i]<=mats[mid]['outUs']-mats[mid]['inUs']
-      assert data['sourceInfo']['mode']=='local-material' and isinstance(data['sourceInfo']['shareTextOriginal'],str)
+      assert data['sourceInfo']['mode']==original['sourceInfo']['mode'] and isinstance(data['sourceInfo']['shareTextOriginal'],str)
       n['framePtsUs']=o['framePtsUs'];n['revision']+=1;atomic_json(projectfile,data);return self.js(data)
      if self.path=='/api/render':
       assert data['revision']==t['revision'];return self.js(render(current))

@@ -25,8 +25,18 @@ jobs:
       - name: New independent flash positive and fast-cut negative controls
         working-directory: experiments/v5-b/workbench
         run: python3 test_flash_candidate.py flash-test-output
+      - name: Prepare original B browser toolchain
+        working-directory: experiments/v5-b/workbench
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Real source entries stream frames and flash selection
+        working-directory: experiments/v5-b/workbench
+        run: node entry-browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-flash-controls
-          path: experiments/v5-b/workbench/flash-test-output/**
+          name: V5-B-entry-and-flash-evidence
+          path: |
+            experiments/v5-b/workbench/flash-test-output/**
+            experiments/v5-b/workbench/entry-test-output/**

@@ -1,0 +1,10 @@
+{
+  "archiveSha256": "19c159fbe454cccf7fa96fc8c4b9f186a9138c703dde37c52423647cd76628a2",
+  "parserReleaseCommit": "5210e83e1aa49189026c7c1a89b0f3dd03b0ebda",
+  "parserReleaseReceipt": "operations/deploy-v5-share-format.sh files target SHA",
+  "files": {
+    "draft-session-0569eb2d.js": "0569eb2dd810d043a1c7afb24c21c8b1bf45079264f14afa4aff49a43fa0c041",
+    "local-modules.js": "d78a250c7714a6accb052dbef60491dac63559bdec99e29821e858411d7f3c53"
+  },
+  "domainNote": "Original preserved local-modules bundle exports src/domain.js validateReferenceLink; its own comment labels it a preserved local support contract, not external service"
+}

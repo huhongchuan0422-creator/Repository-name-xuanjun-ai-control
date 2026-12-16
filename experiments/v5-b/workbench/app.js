@@ -18,7 +18,7 @@ function draw(){
  const select=document.createElement('select');select.id='material-'+(i+1);
  for(const m of materials){const o=document.createElement('option');o.value=m.id;o.textContent=m.id+' · '+((m.outUs-m.inUs)/1e6)+'秒';select.append(o);}
  select.value=project.materialsBySlot[i];select.onchange=()=>project.materialsBySlot[i]=select.value;tr.children[4].append(select);
- const play=document.createElement('button');play.textContent='点播';play.onclick=()=>{video.src='/media/reference.mp4';video.currentTime=s.inUs/1e6;stopAt=s.outUs/1e6;video.play().catch(e=>$('#error').textContent=e.message);};tr.children[5].append(play);$('#slots').append(tr);}
+ const play=document.createElement('button');play.textContent='点播';play.onclick=()=>{video.src=project.sourceInfo.playbackUrl||'/media/reference.mp4';video.currentTime=(s.inUs+(project.sourceInfo.sourceOffsetUs||0))/1e6;stopAt=s.outUs/1e6;video.play().catch(e=>$('#error').textContent=e.message);};tr.children[5].append(play);$('#slots').append(tr);}
  window.BLoadedProject=structuredClone(project);
 }
 video.addEventListener('timeupdate',()=>{if(stopAt!==null&&video.currentTime>=stopAt){video.pause();stopAt=null;}});
@@ -28,4 +28,6 @@ $('#save').onclick=async()=>{try{project.sourceInfo.shareTextOriginal=$('#share-
 $('#render').onclick=async()=>{const button=$('#render');button.disabled=true;try{const proof=await post('/api/render',{revision:project.timeline.revision});setOutput(proof.output);window.BRenderReceipt=proof;$('#receipt').textContent=JSON.stringify(proof,null,2);$('#render-status').textContent='渲染完成 · revision '+proof.projectRevision;$('#error').textContent='';}catch(e){$('#error').textContent=e.message;}finally{button.disabled=false;}};
 try{[project,manifest,materials]=await Promise.all([get('/api/project'),get('/api/manifest'),get('/api/materials')]);setOutput({url:'/media/baseline.mp4',...manifest.baseline});if(project)draw();window.BReady=true;}catch(e){$('#error').textContent=e.message;}
 
-$('#upload-detect').onclick=async()=>{try{const file=$('#reference-file').files[0];if(!file)throw new Error('请选择原片');$('#upload-status').textContent='自动检测中';const r=await fetch('/api/upload-reference',{method:'POST',headers:{'Content-Type':'video/mp4'},body:file});const v=await r.json();if(!r.ok)throw new Error(v.error);project=v.project;materials=v.materials;window.BDetection=v.detection;draw();$('#upload-status').textContent='自动检测已冻结 '+v.detection.observedCutsUs.length+' 个切点';}catch(e){$('#error').textContent=e.message;}};
+$('#upload-detect').onclick=async()=>{try{const file=$('#reference-file').files[0];if(!file)throw new Error('请选择原片');$('#upload-status').textContent='自动检测中';const r=await fetch('/api/upload-reference'+($('#flash-option')?.checked?'?flash=1':''),{method:'POST',headers:{'Content-Type':'video/mp4'},body:file});const v=await r.json();if(!r.ok)throw new Error(v.error);project=v.project;materials=v.materials;window.BDetection=v.detection;draw();$('#upload-status').textContent='自动检测已冻结 '+v.detection.observedCutsUs.length+' 个切点';}catch(e){$('#error').textContent=e.message;}};
+
+window.addEventListener('B-project-loaded',e=>{project=e.detail.project;materials=e.detail.materials;draw();});

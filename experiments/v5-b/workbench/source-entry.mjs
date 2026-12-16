@@ -1,0 +1,38 @@
+import './vendor/local-modules.js';
+import './vendor/draft-session-0569eb2d.js';
+const domain=await globalThis.ShiliuLocalModules.load('src/domain.js');
+export const provenance={parser:'ShiliuDraftSession.parseReferenceVideoLink',domain:'DraftSession.domain.validateReferenceLink',release:'5210e83e1aa49189026c7c1a89b0f3dd03b0ebda'};
+export function referenceFromText(originalText,kind='link',selected=null){
+ const parsed=globalThis.ShiliuDraftSession.parseReferenceVideoLink(originalText);
+ const url=domain.validateReferenceLink(parsed.href);if(selected&&new URL(selected.url).href!==url)selected=null;
+ return {kind,originalShareText:originalText,canonicalUrl:url,workRef:selected?{id:selected.id,title:selected.title,evidenceRef:selected.evidenceRef,matchBasis:'selected catalog URL; media content not yet verified'}:null,rightsRef:selected?.rightsRef??null,acquisition:{mode:'manual-allowed-view',status:'LINK_SAVED_NOT_MEDIA_RESOLVED'},parser:provenance};
+}
+export function searchCatalog(query,catalog){const q=query.trim().toLocaleLowerCase();return q?catalog.filter(x=>(x.title+' '+x.id+' '+x.url).toLocaleLowerCase().includes(q)):[];}
+export async function streamFrames(video,url,{start=0,end=2,canvas=document.createElement('canvas')}={}){
+ const frames=[];canvas.width=32;canvas.height=18;const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ video.crossOrigin='anonymous';video.src=url;video.playbackRate=1;
+ await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(Error('MEDIA_LOAD_FAILED '+(video.error?.message||video.error?.code)));});
+ if(start)await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=reject;video.currentTime=start;});
+ const stop=Math.min(end,video.duration),originalSource=video.currentSrc;
+ let lastPresented=null,missedPresented=0;
+ await new Promise((resolve,reject)=>{
+  let callback;
+  const done=()=>{if(callback!==undefined)video.cancelVideoFrameCallback(callback);video.pause();resolve();};
+  const tick=async(now,meta)=>{
+   try{
+    if(meta.mediaTime>=stop){done();return;}
+    if(meta.mediaTime>=start){
+     ctx.drawImage(video,0,0,32,18);const rgba=ctx.getImageData(0,0,32,18).data,rgb=new Uint8Array(32*18*3);
+     for(let p=0,q=0;p<rgba.length;p+=4){rgb[q++]=rgba[p];rgb[q++]=rgba[p+1];rgb[q++]=rgba[p+2];}
+     const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',rgb))].map(x=>x.toString(16).padStart(2,'0')).join('');
+     if(lastPresented!==null)missedPresented+=Math.max(0,meta.presentedFrames-lastPresented-1);lastPresented=meta.presentedFrames;
+     frames.push({mediaPtsUs:Math.round(meta.mediaTime*1e6),presentedFrames:meta.presentedFrames,sha256:hash,rgbBase64:btoa(String.fromCharCode(...rgb))});
+    }
+    callback=video.requestVideoFrameCallback(tick);
+   }catch(e){video.pause();reject(Error('FRAME_READ_FAILED '+e.message));}
+  };
+  video.onended=done;video.onerror=()=>reject(Error('MEDIA_DECODE_FAILED '+video.error?.message));callback=video.requestVideoFrameCallback(tick);video.play().catch(reject);
+ });
+ if(!frames.length)throw Error('NO_READABLE_FRAMES');
+ return {mode:'authorized-stream-frames',sourceUrl:url,actualCurrentSrc:originalSource,range:{start,end:stop},clockDomain:'media-pts',captureElapsedUs:null,missedPresented,coverage:missedPresented?'PARTIAL_PRESENTED_FRAME_GAPS':'PRESENTED_FRAMES_CAPTURED_TOTAL_DECODED_COVERAGE_UNVERIFIED',frames};
+}
