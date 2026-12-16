@@ -1,4 +1,4 @@
-name: V5 B resume learned render and animation
+name: V5 B animation-only final acceptance
 on:
   push:
     branches: [codex/v5-b-dots02-20261216]
@@ -26,12 +26,12 @@ jobs:
           fi
           npm install --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Resume only child render and existing animation
+      - name: Only pending animation render and playback
         if: ${{ always() && steps.prepare.outcome == 'success' }}
         working-directory: experiments/v5-b/workbench
-        run: node resume-biscuit-test.mjs
+        run: node animation-only-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-resume-learned-animation
-          path: experiments/v5-b/workbench/resume-biscuit-output/**
+          name: V5-B-animation-only
+          path: experiments/v5-b/workbench/animation-only-output/**
