@@ -8,6 +8,42 @@ root = Path('/opt/nhww/current/public').resolve(strict=True)
 script = root / 'authority-interactions.js'
 before = script.read_bytes()
 source = before.decode('utf-8')
+helper = """function canMoveNextNode(nodes, source, target){
+ if(target===0||target===source||!nodes[target])return false;
+ if(nodes[target].flowExecution==='终审发布并抄送')return nodes[source].next===target;
+ return nodes.every((node,index)=>node.next===(index<nodes.length-1?index+1:null));
+}
+function isNextNodeChoice(nodes,source,target){
+ return canConnectFlowNode(nodes,source,target)||canMoveNextNode(nodes,source,target);
+}
+"""
+marker='function defaultNextField(nodes){'
+assert source.count(marker)==1
+source=source.replace(marker,helper+marker,1)
+source=source.replace('&&canConnectFlowNode(nodes,selectedNode,index)', '&&isNextNodeChoice(nodes,selectedNode,index)')
+source=source.replace('!canConnectFlowNode(nodes,selectedNode,target)', '!isNextNodeChoice(nodes,selectedNode,target)')
+old_assignment=' node.next=target;'
+assert source.count(old_assignment)==1
+source=source.replace(old_assignment,""" let destination=target;
+ if(canMoveNextNode(nodes,selectedNode,target)&&node.next!==target){
+  const before=nodes.slice();
+  const moved=nodes.splice(target,1)[0];
+  selectedNode=nodes.indexOf(node);
+  destination=selectedNode+1;
+  nodes.splice(destination,0,moved);
+  nodes.forEach((item,index)=>{
+   item.next=index<nodes.length-1?index+1:null;
+   for(const route of Object.values(item.replyRoutes||{})){
+    if(route.next===undefined)continue;
+    const indexAfterMove=nodes.indexOf(before[route.next]);
+    if(indexAfterMove>index)route.next=indexAfterMove;
+    else {delete route.next;delete route.advance;}
+   }
+  });
+ }else{
+  node.next=target;
+ }""",1)
+source=source.replace("'+(target+1)+' 节点。点击「保存节点」保存。'", "'+(destination+1)+' 节点。点击「保存节点」保存。'")
 anchor = '   return \'<label class="check"'
 assert source.count(anchor) == 1, 'Unexpected selector template'
 source = source.replace(anchor, """   const available=options.length>0||nextAction(linked)===value;
@@ -17,7 +53,7 @@ assert source.count(old)==1
 source = source.replace(old, """value="'+value+'" '+(nextAction(linked)===value?'checked':'')+' '+(available?'':'disabled')+'>""")
 source = source.replace("""'+label+'</span></label>'+""", """'+label+(available?'':' <small style="color:var(--muted,#5d4b41)">无可用节点</small>')+'</span></label>'+""", 1)
 source = re.sub(r"  status.textContent='没有可连接的[^\n]+", "  status.textContent='这次选择未生效，原连接已保留。';", source, count=1)
-source = source.replace('min-height:44px;margin:0;padding:0;cursor:pointer','min-height:44px;margin:0;padding:0;cursor:pointer')
+source = source.replace("return '<label class=\"check\" style=\"display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:0;cursor:pointer\">", "return '<label class=\"check\" style=\"display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:0;cursor:pointer\">")
 after = source.encode()
 assert b'flex:0 0 18px' in after
 tag = hashlib.sha256(after).hexdigest()[:16].encode()
