@@ -1,7 +1,7 @@
 """B long-video upload/detect workbench; loopback only, no acquisition services."""
 from fractions import Fraction
 import bisect,base64,statistics
-from role_render import render_live
+from role_render import render_live,render_animation
 import argparse, hashlib,json,os,pathlib,re,subprocess,tempfile,threading
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from urllib.parse import urlparse
@@ -38,13 +38,13 @@ def main():
   ph=digest(json.dumps(p,sort_keys=True,ensure_ascii=False).encode());key=f"r{p['timeline']['revision']}-{ph[:12]}";od=state/'outputs';od.mkdir(exist_ok=True);out=od/(key+'.mp4');receipt=od/(key+'.json')
   if receipt.exists() and out.exists():
    r=read_json(receipt);assert digest(out.read_bytes())==r['output']['sha256'];return r
-  t=p['timeline'];edges=[0]+[c['us'] for c in t['cuts']]+[t['endUs']];mats={m['id']:m for m in read_json(materialsfile)};slots=[]
+  outFps=Fraction(str(p.get('renderFps',baseFps)));t=p['timeline'];edges=[0]+[c['us'] for c in t['cuts']]+[t['endUs']];mats={m['id']:m for m in read_json(materialsfile)};slots=[]
   with tempfile.TemporaryDirectory(dir=state) as tmp:
    tmp=pathlib.Path(tmp);parts=[]
    for i,mid in enumerate(p['materialsBySlot']):
     m=mats[mid];dur=edges[i+1]-edges[i];part=tmp/f'{i}.mp4';parts.append(part)
-    command(['ffmpeg','-v','error','-nostdin','-y','-threads','2','-ss',str(m['inUs']/1e6),'-i',str(baseline),'-frames:v',str(round(Fraction(edges[i+1],1000000)*baseFps)-round(Fraction(edges[i],1000000)*baseFps)),'-an','-c:v','libx264','-threads','2','-preset','ultrafast','-crf','22','-pix_fmt','yuv420p',str(part)])
-    slots.append({'id':f'slot-{i+1}','timelineInUs':edges[i],'timelineOutUs':edges[i+1],'durationUs':dur,'materialId':mid,'sourceInUs':m['inUs'],'sourceOutUs':m['inUs']+dur,'sourceSha256':manifest['baseline']['sha256'],'outputFrameIn':round(Fraction(edges[i],1000000)*baseFps),'outputFrameOut':round(Fraction(edges[i+1],1000000)*baseFps),'outputRate':str(baseFps),'slotSha256':digest(part.read_bytes())})
+    command(['ffmpeg','-v','error','-nostdin','-y','-threads','2','-ss',str(m['inUs']/1e6),'-i',str(baseline),'-r',str(outFps),'-frames:v',str(round(Fraction(edges[i+1],1000000)*outFps)-round(Fraction(edges[i],1000000)*outFps)),'-an','-c:v','libx264','-threads','2','-preset','ultrafast','-crf','22','-pix_fmt','yuv420p',str(part)])
+    slots.append({'id':f'slot-{i+1}','timelineInUs':edges[i],'timelineOutUs':edges[i+1],'durationUs':dur,'materialId':mid,'sourceInUs':m['inUs'],'sourceOutUs':m['inUs']+dur,'sourceSha256':manifest['baseline']['sha256'],'outputFrameIn':round(Fraction(edges[i],1000000)*outFps),'outputFrameOut':round(Fraction(edges[i+1],1000000)*outFps),'outputRate':str(outFps),'sourceRate':str(baseFps),'slotSha256':digest(part.read_bytes())})
    listing=tmp/'list.txt';listing.write_text(''.join(f"file '{f}'\n" for f in parts));staged=tmp/'out.mp4'
    command(['ffmpeg','-v','error','-nostdin','-y','-f','concat','-safe','0','-i',str(listing),'-i',str(baseline),'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-t',str(t['endUs']/1e6),'-movflags','+faststart',str(staged)])
    info=media_info(staged);tracks=[s['codec_type'] for s in info['streams']];v=next(s for s in info['streams'] if s['codec_type']=='video');duration=float(info['format']['duration'])
@@ -69,7 +69,7 @@ def main():
     if re.fullmatch(r'[A-Za-z0-9_-]+',version) and (state/'learned-versions'/(version+'.json')).is_file():return self.js(read_json(state/'learned-versions'/(version+'.json')))
     return self.js({'error':'VERSION_NOT_FOUND'},404)
    if path=='/api/source-entry':return self.js(read_json(state/'source-entry.json') if (state/'source-entry.json').exists() else None)
-   if path=='/api/source-catalog':return self.js([{'id':'MDN-flower-CC0','title':'MDN Flower — 官方 CC0 實拍公共 MP4','url':'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4','rightsRef':'https://github.com/mdn/interactive-examples/blob/main/LICENSE','evidenceRef':'https://interactive-examples.mdn.mozilla.net/pages/tabbed/video.html'},{'id':'BBB-trailer-W3','title':'Big Buck Bunny — CC BY 官方影片預告公共 MP4','url':'https://media.w3.org/2010/05/bunny/trailer.mp4','rightsRef':'https://peach.blender.org/about/','evidenceRef':'https://media.w3.org/2010/05/bunny/'},{'id':'B-independent-flash-control','title':'自有短片：獨立閃光對照','url':'http://'+self.headers['Host']+'/media/entry-control.mp4','rightsRef':'self-authored flash-controls','evidenceRef':'test_flash_candidate.py single_flash'},{'id':'Blender-ToS-2012','title':'Tears of Steel — Blender 官方影片','url':'https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov','rightsRef':'https://mango.blender.org/sharing/','evidenceRef':'https://mango.blender.org/download/'}])
+   if path=='/api/source-catalog':return self.js([{'id':'Biscuit-Studio-CCBY4','title':'Biscuit — The Studio CC BY 4.0 60秒動畫','url':'https://cdn.jsdelivr.net/gh/dlaneycreative-design/studio-open@main/biscuit/biscuit-from-stray-dog-to-superhero.mp4','mediaUrl':'https://cdn.jsdelivr.net/gh/dlaneycreative-design/studio-open@6f2e628d62a7a4f7ce57617554e4d2a4e1e499f9/biscuit/biscuit-from-stray-dog-to-superhero.mp4','publisherCommit':'6f2e628d62a7a4f7ce57617554e4d2a4e1e499f9','assetGitBlob':'3a68959abee7209e94d3bf8b087ab12ee0c623ba','rightsRef':'https://www.thestudio.io/osvideo/','evidenceRef':'https://github.com/dlaneycreative-design/studio-open'},{'id':'MDN-flower-CC0','title':'MDN Flower — 官方 CC0 實拍公共 MP4','url':'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4','rightsRef':'https://github.com/mdn/interactive-examples/blob/main/LICENSE','evidenceRef':'https://interactive-examples.mdn.mozilla.net/pages/tabbed/video.html'},{'id':'BBB-trailer-W3','title':'Big Buck Bunny — CC BY 官方影片預告公共 MP4','url':'https://media.w3.org/2010/05/bunny/trailer.mp4','rightsRef':'https://peach.blender.org/about/','evidenceRef':'https://media.w3.org/2010/05/bunny/'},{'id':'B-independent-flash-control','title':'自有短片：獨立閃光對照','url':'http://'+self.headers['Host']+'/media/entry-control.mp4','rightsRef':'self-authored flash-controls','evidenceRef':'test_flash_candidate.py single_flash'},{'id':'Blender-ToS-2012','title':'Tears of Steel — Blender 官方影片','url':'https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov','rightsRef':'https://mango.blender.org/sharing/','evidenceRef':'https://mango.blender.org/download/'}])
    if path=='/api/materials':return self.js(read_json(materialsfile) if materialsfile.exists() else [])
    if path=='/api/detection':return self.js(read_json(state/'detection-frozen.json'))
    if path=='/api/flash-candidate':return self.js(read_json(state/'flash-candidate.json'))
@@ -114,6 +114,14 @@ def main():
       saved={'parent':parent,'child':child,'parentSha256':digest(json.dumps(parent,sort_keys=True).encode())};target=state/'learned-versions'/(version+'.json')
       if target.exists():assert read_json(target)==saved
       atomic_json(target,saved);return self.js(saved)
+     if self.path=='/api/animation-render':
+      current=read_json(projectfile);assert data['revision']==current['timeline']['revision'];return self.js(render_animation(ROOT,state,data['plan'],data['revision'],current))
+     if self.path=='/api/render-learning-version':
+      version=data['version'];assert re.fullmatch(r'[A-Za-z0-9_-]+',version);saved=read_json(state/'learned-versions'/(version+'.json'));current=read_json(projectfile);child=saved['child'];assert child['sourceRef']==current['timeline']['sourceRef'];derived=json.loads(json.dumps(current));t=derived['timeline'];edges=[0];t['cuts']=[]
+      for i,slot in enumerate(child['slots']):
+       edges.append(round(slot['targetOut']*1000000))
+       if i<len(child['slots'])-1:t['cuts'].append({'id':current['timeline']['cuts'][i]['id'],'detectedUs':current['timeline']['cuts'][i]['detectedUs'],'us':edges[-1]})
+      t['endUs']=edges[-1];t['revision']+=1000;t['clockDomain']='template-output';derived['learnedVersion']=version;proof=render(state,derived,manifest);proof['learningVersion']=version;proof['parentVersion']=child['parentVersion'];atomic_json(state/'learned-render.json',proof);return self.js(proof)
      if self.path=='/api/person-render':
       current=read_json(projectfile);assert data['revision']==current['timeline']['revision'];return self.js(render_live(ROOT,state,data['plan'],data['revision']))
      if self.path=='/api/source-entry':
@@ -130,7 +138,7 @@ def main():
       atomic_json(state/'detection-frozen.json',d);atomic_json(state/'stream-frame-evidence.json',{**d,'frames':[{k:v for k,v in f.items() if k!='rgbBase64'} for f in frames]})
       entry=data['source'];entry['acquisition']={k:v for k,v in data.items() if k not in ['frames','source']};entry['acquisition']['status']='ACTUAL_BROWSER_FRAMES_READ';atomic_json(state/'source-entry.json',entry)
       edges=[0]+rawcuts+[end];baseEnd=round(float(media_info(baseline)['format']['duration'])*1e6);mats=[{'id':f'material-{i+1}','inUs':round(round(Fraction(a,1000000)*baseFps)/baseFps*1000000),'outUs':baseEnd} for i,a in enumerate(edges[:-1])]
-      project={'timeline':{'version':1,'sourceRef':entry['canonicalUrl'],'endUs':end,'revision':1,'clockDomain':'media-pts','cuts':[{'id':f'cut-{i+1}','detectedUs':u,'us':u} for i,u in enumerate(rawcuts)],'framePtsUs':pts},'materialsBySlot':[m['id'] for m in mats],'sourceInfo':{'mode':'authorized-stream-frames','shareTextOriginal':entry['originalShareText'],'sourceOffsetUs':offset,'playbackUrl':entry['canonicalUrl'],'verifiedWorkRef':entry['workRef'],'captureElapsedUs':None}}
+      project={'renderFps':max(25,round(1000000/step)),'timeline':{'version':1,'sourceRef':entry.get('mediaUrl',entry['canonicalUrl']),'endUs':end,'revision':1,'clockDomain':'media-pts','cuts':[{'id':f'cut-{i+1}','detectedUs':u,'us':u} for i,u in enumerate(rawcuts)],'framePtsUs':pts},'materialsBySlot':[m['id'] for m in mats],'sourceInfo':{'mode':'authorized-stream-frames','shareTextOriginal':entry['originalShareText'],'sourceOffsetUs':offset,'playbackUrl':entry.get('mediaUrl',entry['canonicalUrl']),'originalCanonicalUrl':entry['canonicalUrl'],'verifiedWorkRef':entry['workRef'],'captureElapsedUs':None}}
       atomic_json(projectfile,project);atomic_json(originalfile,project);atomic_json(materialsfile,mats);td=state/'thumbs';td.mkdir(exist_ok=True)
       for i,(a,b) in enumerate(zip(edges,edges[1:])):
        ix=min(range(len(pts)),key=lambda n:abs(pts[n]-(a+b)//2));ppm=td/f'slot-{i+1}.ppm';ppm.write_bytes(b'P6\n32 18\n255\n'+rgb[ix]);command(['ffmpeg','-v','error','-y','-i',str(ppm),str(td/f'slot-{i+1}.jpg')])

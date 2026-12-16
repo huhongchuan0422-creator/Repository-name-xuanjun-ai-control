@@ -1,4 +1,4 @@
-name: V5 B external public CC0 stream
+name: V5 B public60 v2 animation learned render
 on:
   push:
     branches: [codex/v5-b-dots02-20261216]
@@ -13,10 +13,11 @@ concurrency:
 jobs:
   b-workbench:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare existing B FFmpeg and browser
+      - name: Prepare original B toolchain
+        id: prepare
         working-directory: experiments/v5-b/workbench
         run: |
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
@@ -25,11 +26,17 @@ jobs:
           fi
           npm install --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Only new external public MP4 normal entry
+      - name: V2 advisory target and independent real-jump dissolve controls
         working-directory: experiments/v5-b/workbench
-        run: node public-mp4-test.mjs
+        run: python3 test_flash_v2.py
+      - name: New public60 source animation and learned child actual exports
+        if: ${{ always() && steps.prepare.outcome == 'success' }}
+        working-directory: experiments/v5-b/workbench
+        run: node biscuit-browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-public-MDN-stream
-          path: experiments/v5-b/workbench/public-mp4-output/**
+          name: V5-B-public60-v2-animation-learning
+          path: |
+            experiments/v5-b/workbench/v2-output/**
+            experiments/v5-b/workbench/biscuit-output/**

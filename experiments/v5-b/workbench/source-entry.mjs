@@ -4,8 +4,8 @@ const domain=await globalThis.ShiliuLocalModules.load('src/domain.js');
 export const provenance={parser:'ShiliuDraftSession.parseReferenceVideoLink',domain:'DraftSession.domain.validateReferenceLink',release:'5210e83e1aa49189026c7c1a89b0f3dd03b0ebda'};
 export function referenceFromText(originalText,kind='link',selected=null){
  const parsed=globalThis.ShiliuDraftSession.parseReferenceVideoLink(originalText);
- const url=domain.validateReferenceLink(parsed.href);if(selected&&new URL(selected.url).href!==url)selected=null;
- return {kind,originalShareText:originalText,canonicalUrl:url,workRef:selected?{id:selected.id,title:selected.title,evidenceRef:selected.evidenceRef,matchBasis:'selected catalog URL; media content not yet verified'}:null,rightsRef:selected?.rightsRef??null,acquisition:{mode:'manual-allowed-view',status:'LINK_SAVED_NOT_MEDIA_RESOLVED'},parser:provenance};
+ const url=domain.validateReferenceLink(parsed.href);const normal=u=>{const x=new URL(u);if(x.hostname==='cdn.jsdelivr.net')x.pathname=x.pathname.replace(/^(\/gh\/[^/]+\/[^/%]+)%40([^/]+\/)/,'$1@$2');return x.href;};const normalized=normal(url);if(selected&&normal(selected.url)!==normalized)selected=null;
+ return {kind,originalShareText:originalText,canonicalUrl:url,mediaUrl:selected?.mediaUrl||normalized,resolution:{originalCanonical:url,normalizedMedia:normalized,pinnedPublisherCommit:selected?.publisherCommit??null},workRef:selected?{id:selected.id,title:selected.title,evidenceRef:selected.evidenceRef,matchBasis:'selected catalog URL; media content not yet verified'}:null,rightsRef:selected?.rightsRef??null,acquisition:{mode:'manual-allowed-view',status:'LINK_SAVED_NOT_MEDIA_RESOLVED'},parser:provenance};
 }
 export function searchCatalog(query,catalog){const q=query.trim().toLocaleLowerCase();return q?catalog.filter(x=>(x.title+' '+x.id+' '+x.url).toLocaleLowerCase().includes(q)):[];}
 export async function streamFrames(video,url,{start=0,end=2,canvas=document.createElement('canvas')}={}){
