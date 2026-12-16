@@ -60,7 +60,20 @@ def main():
  class Handler(BaseHTTPRequestHandler):
   def log_message(self,*a):pass
   def send(self,b,mime,status=200,download=None):
+   total=len(b);content_range=None
+   if mime=='video/mp4':
+    requested=self.headers.get('Range')
+    if requested:
+     match=re.fullmatch(r'bytes=(\d*)-(\d*)',requested)
+     if not match or not any(match.groups()):
+      self.send_response(416);self.send_header('Content-Range','bytes */'+str(total));self.send_header('Content-Length','0');self.end_headers();return
+     left,right=match.groups();start=int(left) if left else max(0,total-int(right));end=min(int(right),total-1) if left and right else total-1
+     if start>=total or start>end:
+      self.send_response(416);self.send_header('Content-Range','bytes */'+str(total));self.send_header('Content-Length','0');self.end_headers();return
+     b=b[start:end+1];status=206;content_range=f'bytes {start}-{end}/{total}'
    self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store')
+   if mime=='video/mp4':self.send_header('Accept-Ranges','bytes')
+   if content_range:self.send_header('Content-Range',content_range)
    if download:self.send_header('Content-Disposition','attachment; filename="'+download+'"')
    self.end_headers();self.wfile.write(b)
   def js(self,v,status=200):self.send(json.dumps(v,ensure_ascii=False).encode(),'application/json',status)
