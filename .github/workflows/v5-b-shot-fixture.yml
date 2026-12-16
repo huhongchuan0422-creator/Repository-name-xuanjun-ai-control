@@ -22,12 +22,13 @@ jobs:
         run: |
           command -v google-chrome
           google-chrome --version
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null || ! fc-match -f '%{family}' ':lang=zh' | grep -Eq 'Noto.*CJK|WenQuanYi'; then
             test -f /etc/apt/sources.list.d/ubuntu.sources
             apt_scope=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0)
             sudo apt-get "${apt_scope[@]}" update -qq
-            sudo apt-get "${apt_scope[@]}" install -y --no-install-recommends ffmpeg
+            sudo apt-get "${apt_scope[@]}" install -y --no-install-recommends ffmpeg fontconfig fonts-noto-cjk
           fi
+          fc-match -f '%{family}\n' ':lang=zh'
           npm install --ignore-scripts --no-audit --no-fund
           # The test uses the existing system Chrome channel, not downloaded Chromium.
       - name: UI only two sizes and same saved project material output
