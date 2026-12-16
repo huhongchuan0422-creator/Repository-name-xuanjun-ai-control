@@ -28,6 +28,7 @@ function commitPendingNextAction(nodes,node){
  }else{
   target={type:rule.type,flowExecution:requested,mode:'单人办理',dept:'全部部门',job:'全部合资格岗位',people:[],next:null};
  }
+ if(rule.type==='回复'&&!oldNodes.includes(target))target.replyActions={reply:rule.reply,transfer:!rule.reply};
  if(final)links.delete(target);
  else links.set(target,links.get(node));
  links.set(node,target);
