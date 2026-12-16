@@ -13,10 +13,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Check existing media tools
+      - name: Prepare media tools in ephemeral B runner
         run: |
-          command -v ffmpeg
-          command -v ffprobe
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
       - name: Run B isolated fixture without production access
         run: python3 experiments/v5-b/run_B_fixture.py
       - uses: actions/upload-artifact@v4
