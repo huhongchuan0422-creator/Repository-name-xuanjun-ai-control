@@ -1,0 +1,31 @@
+"""Export the already captured, licensed source timeline; no search or source substitution."""
+import json,subprocess,urllib.request
+from server import read_json,atomic_json,digest,media_info
+
+def record_source_binding(state,entry,frozen):
+ # Same media that the browser actually read; no search, alternative host, or auth request.
+ rights=entry.get('rightsRef');work=entry.get('workRef');url=entry.get('mediaUrl')
+ if not isinstance(rights,dict) or rights.get('license')!='CC BY-SA 3.0' or not work or not work.get('id','').startswith('commons:'):return {'available':False,'reason':'此來源尚無已核同許可匯出綁定'}
+ assert url==frozen['sourceUrl']==frozen['actualCurrentSrc']
+ with urllib.request.urlopen(urllib.request.Request(url,method='HEAD'),timeout=30) as r:
+  assert r.status in [200,206] and r.headers.get('Access-Control-Allow-Origin')=='*' and r.headers.get('ETag')
+  binding={'pageId':int(work['id'].split(':')[1]),'mediaUrl':url,'etag':r.headers['ETag'],'mime':r.headers.get('Content-Type'),'cors':'*','sourceFilePage':rights['source'],'license':rights['license'],'licenseUrl':rights['licenseUrl'],'author':rights['attribution']}
+ atomic_json(state/'source-binding.json',binding);return {'available':True,'license':rights['license']}
+
+def export_source(root,state,current):
+ if not (state/'source-entry.json').exists() or not (state/'source-binding.json').exists():raise ValueError('此來源尚缺可核的授權與媒體綁定；目前模板合成匯出仍保留')
+ entry=read_json(state/'source-entry.json');frozen=read_json(state/'detection-frozen.json');url=entry['mediaUrl'];rights=entry['rightsRef'];t=current['timeline']
+ assert t['sourceRef']==url==frozen['sourceUrl']==frozen['actualCurrentSrc']
+ assert entry['acquisition']['status']=='ACTUAL_BROWSER_FRAMES_READ' and entry['workRef']['id'] and rights['attribution'] and rights['licenseUrl']
+ binding=read_json(state/'source-binding.json');assert url==binding['mediaUrl'] and rights['source']==binding['sourceFilePage'] and rights['license']=='CC BY-SA 3.0'
+ with urllib.request.urlopen(urllib.request.Request(url,method='HEAD'),timeout=30) as r:
+  status=r.status;etag=r.headers.get('ETag');cors=r.headers.get('Access-Control-Allow-Origin');mime=r.headers.get('Content-Type')
+ assert status in [200,206] and etag==binding['etag'] and cors=='*' and mime.startswith('video/')
+ before=(state/'project.json').read_bytes();frozenBytes=(state/'detection-frozen.json').read_bytes();key=digest(before+json.dumps(binding,sort_keys=True).encode());od=state/'outputs';od.mkdir(exist_ok=True);out=od/f'r{t["revision"]+4000}-{key[:12]}.mp4'
+ source=media_info(url);sourceTracks=[s['codec_type'] for s in source['streams']];credit=entry['workRef']['title']+' — '+rights['attribution']+' — CC BY-SA 3.0 — '+rights['licenseUrl']+' — Source: '+rights['source'];change='Adaptation: WebM to H.264 MP4; retained source chronology and captured-template duration; no shot accuracy claim'
+ offset=current['sourceInfo'].get('sourceOffsetUs',0)/1e6
+ args=['ffmpeg','-v','error','-nostdin','-y','-ss',str(offset),'-i',url,'-t',str(t['endUs']/1e6),'-map','0:v:0','-map','0:a?','-c:v','libx264','-threads','2','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-fps_mode','passthrough','-c:a','aac','-metadata','copyright='+credit,'-metadata','license='+rights['licenseUrl'],'-metadata','comment='+change,'-movflags','+faststart+use_metadata_tags',str(out)]
+ subprocess.run(args,capture_output=True,check=True,timeout=240);subprocess.run(['ffmpeg','-v','error','-xerror','-i',str(out),'-f','null','-'],capture_output=True,check=True,timeout=180)
+ info=media_info(out);v=next(s for s in info['streams'] if s['codec_type']=='video');tracks=[s['codec_type'] for s in info['streams']];tags=info['format']['tags'];assert abs(float(info['format']['duration'])-t['endUs']/1e6)<.1 and tracks==sourceTracks;assert tags['license']==rights['licenseUrl'] and rights['attribution'] in tags['copyright']
+ assert (state/'project.json').read_bytes()==before and (state/'detection-frozen.json').read_bytes()==frozenBytes
+ proof={'scope':'same previously API-selected licensed source, original chronology MP4 export; not replacement baseline or search replay','sourceBinding':binding,'sourceHead':{'status':status,'etag':etag,'cors':cors,'mime':mime},'sourceTracks':sourceTracks,'projectSha256':digest(before),'detectionSha256':digest(frozenBytes),'sourceOffsetUs':round(offset*1e6),'cutsUs':[c['us'] for c in t['cuts']],'cutAccuracy':'UNVERIFIED_REQUIRES_POST_EXPORT_REVIEW','output':{'url':'/outputs/'+out.name,'sha256':digest(out.read_bytes()),'bytes':out.stat().st_size,'durationSeconds':float(info['format']['duration']),'videoFrames':int(v['nb_frames']),'tracks':tracks},'license':{'name':rights['license'],'url':rights['licenseUrl'],'attribution':rights['attribution'],'source':rights['source'],'changes':change,'publicDistribution':False},'embeddedMetadata':tags,'fullDecodeExit':0,'parentAndFrozenUnchanged':True};atomic_json(state/'source-export-receipt.json',proof);return proof

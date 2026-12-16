@@ -1,4 +1,4 @@
-name: V5 B self drawn character and measured learning
+name: V5 B same searched source full MP4 export
 on:
   push:
     branches: [codex/v5-b-dots02-20261216]
@@ -26,13 +26,12 @@ jobs:
           fi
           npm install --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
-          python -m pip install --disable-pip-version-check numpy==2.2.6 scipy==1.15.3 Pillow==11.2.1
-      - name: Only self drawn characters and measured learning integration
+      - name: Only saved Commons source full MP4 and playback
         if: ${{ always() && steps.prepare.outcome == 'success' }}
         working-directory: experiments/v5-b/workbench
-        run: node roles-browser-test.mjs
+        run: node commons-export-browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-roles-B03-B04
-          path: experiments/v5-b/workbench/roles-output/**
+          name: V5-B-Commons-source-export
+          path: experiments/v5-b/workbench/commons-export-output/**

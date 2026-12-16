@@ -117,6 +117,9 @@ def main():
       saved={'parent':parent,'child':child,'parentSha256':digest(json.dumps(parent,sort_keys=True).encode())};target=state/'learned-versions'/(version+'.json')
       if target.exists():assert read_json(target)==saved
       atomic_json(target,saved);return self.js(saved)
+     if self.path=='/api/export-source':
+      from source_export import export_source
+      current=read_json(projectfile);assert data['revision']==current['timeline']['revision'];return self.js(export_source(ROOT,state,current))
      if self.path=='/api/character-render':
       from role_candidates import character
       current=read_json(projectfile);assert data['revision']==current['timeline']['revision'];return self.js(character(ROOT,state,data['choice'],data['revision']))
@@ -163,7 +166,10 @@ def main():
       atomic_json(projectfile,project);atomic_json(originalfile,project);atomic_json(materialsfile,mats);td=state/'thumbs';td.mkdir(exist_ok=True)
       for i,(a,b) in enumerate(zip(edges,edges[1:])):
        ix=min(range(len(pts)),key=lambda n:abs(pts[n]-(a+b)//2));ppm=td/f'slot-{i+1}.ppm';ppm.write_bytes(b'P6\n32 18\n255\n'+rgb[ix]);command(['ffmpeg','-v','error','-y','-i',str(ppm),str(td/f'slot-{i+1}.jpg')])
-      return self.js({'project':project,'materials':mats,'detection':d,'frameCount':len(frames)})
+      from source_export import record_source_binding
+      try:exportAvailability=record_source_binding(state,entry,d)
+      except Exception as e:exportAvailability={'available':False,'reason':'來源匯出綁定未完成；已讀畫格與模板保留','firstError':type(e).__name__}
+      return self.js({'project':project,'materials':mats,'detection':d,'frameCount':len(frames),'sourceExportAvailability':exportAvailability})
      current=read_json(projectfile);original=read_json(originalfile);t=current['timeline']
      if self.path=='/api/project':
       n=data['timeline'];o=original['timeline'];assert n['revision']==t['revision']
