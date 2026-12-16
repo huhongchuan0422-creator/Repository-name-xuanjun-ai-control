@@ -4,6 +4,7 @@ import bisect
 import argparse, hashlib,json,os,pathlib,re,subprocess,tempfile,threading
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from urllib.parse import urlparse
+from flash_candidate import analyze_media
 from server import atomic_json,read_json,digest,frame_pts,media_info
 ROOT=pathlib.Path(__file__).resolve().parent
 LOCK=threading.Lock()
@@ -63,6 +64,7 @@ def main():
    if path=='/api/project':return self.js(read_json(projectfile) if projectfile.exists() else None)
    if path=='/api/materials':return self.js(read_json(materialsfile) if materialsfile.exists() else [])
    if path=='/api/detection':return self.js(read_json(state/'detection-frozen.json'))
+   if path=='/api/flash-candidate':return self.js(read_json(state/'flash-candidate.json'))
    static={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript'),'/timeline.mjs':('timeline.mjs','text/javascript')}
    if path in static:
     f,m=static[path];return self.send((ROOT/f).read_bytes(),m)
@@ -81,13 +83,15 @@ def main():
     count=int(self.headers.get('Content-Length','0'));assert 0<count<100_000_000
     body=self.rfile.read(count)
     with LOCK:
-     if self.path=='/api/upload-reference':
+     if urlparse(self.path).path=='/api/upload-reference':
       if projectfile.exists():raise ValueError('PROJECT_ALREADY_EXISTS_USE_NEW_STATE')
       reference.write_bytes(body);d,pts=detect(reference,state,args.threshold)
-      edges=[0]+d['observedCutsUs']+[d['endUs']];baseEnd=round(float(media_info(baseline)['format']['duration'])*1e6)
+      flash=analyze_media(reference,pts,d['observedCutsUs']);use_flash=urlparse(self.path).query=='flash=1';flash['optedIn']=use_flash;atomic_json(state/'flash-candidate.json',flash)
+      effective=flash['proposedCutsUs'] if use_flash else d['observedCutsUs'];d['effectiveCutsUs']=effective;d['flashCorrectionOptedIn']=use_flash
+      edges=[0]+effective+[d['endUs']];baseEnd=round(float(media_info(baseline)['format']['duration'])*1e6)
       if baseEnd<d['endUs']:raise ValueError('REPLACEMENT_SHORTER_THAN_REFERENCE')
       mats=[{'id':f'material-{i+1}','inUs':round(round(Fraction(a,1000000)*baseFps)/baseFps*1000000),'outUs':baseEnd} for i,a in enumerate(edges[:-1])];atomic_json(materialsfile,mats)
-      p={'timeline':{'version':1,'sourceRef':'sha256:'+d['sourceSha256'],'endUs':d['endUs'],'revision':1,'clockDomain':'media-pts','cuts':[{'id':f'cut-{i+1}','detectedUs':u,'us':u} for i,u in enumerate(d['observedCutsUs'])],'framePtsUs':pts},'materialsBySlot':[m['id'] for m in mats],'sourceInfo':{'mode':'local-material','shareTextOriginal':'','verifiedWorkRef':{'platform':'local-upload','id':d['sourceSha256']},'captureElapsedUs':None}}
+      p={'timeline':{'version':1,'sourceRef':'sha256:'+d['sourceSha256'],'endUs':d['endUs'],'revision':1,'clockDomain':'media-pts','cuts':[{'id':f'cut-{d["observedCutsUs"].index(u)+1}','detectedUs':u,'us':u} for u in effective],'framePtsUs':pts},'materialsBySlot':[m['id'] for m in mats],'sourceInfo':{'mode':'local-material','shareTextOriginal':'','verifiedWorkRef':{'platform':'local-upload','id':d['sourceSha256']},'captureElapsedUs':None}}
       atomic_json(originalfile,p);atomic_json(projectfile,p);td=state/'thumbs';td.mkdir(exist_ok=True)
       for i,(a,b) in enumerate(zip(edges,edges[1:])):command(['ffmpeg','-v','error','-y','-ss',str((a+b)/2e6),'-i',str(reference),'-frames:v','1',str(td/f'slot-{i+1}.jpg')])
       return self.js({'project':p,'materials':mats,'detection':d})

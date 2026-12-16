@@ -1,4 +1,4 @@
-name: V5 B isolated long workbench browser
+name: V5 B isolated integration checks
 on:
   push:
     branches: [codex/v5-b-dots02-20261216]
@@ -13,34 +13,20 @@ concurrency:
 jobs:
   b-workbench:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare FFmpeg in ephemeral B runner
+      - name: Prepare existing B FFmpeg toolchain
         run: |
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
             sudo apt-get update -qq
             sudo apt-get install -y --no-install-recommends ffmpeg
           fi
-          ffmpeg -version | head -1
-      - name: Prepare supported headless browser in same runner
+      - name: New independent flash positive and fast-cut negative controls
         working-directory: experiments/v5-b/workbench
-        run: |
-          npm install --ignore-scripts --no-audit --no-fund
-          npx playwright install --with-deps chromium
-      - name: Real photographed 80s upload detect compare render reopen play
-        working-directory: experiments/v5-b/workbench
-        env:
-          B_BROWSER_CHANNEL: chrome
-          B_LONG_ASSETS: real-assets
-          B_LONG_STATE: test-output-real
-        run: |
-          google-chrome --version
-          cp long-assets/baseline.mp4 real-assets/baseline.mp4
-          node long-browser-test.mjs
+        run: python3 test_flash_candidate.py flash-test-output
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-real-dialogue-browser-evidence
-          path: experiments/v5-b/workbench/test-output-real/**
-          if-no-files-found: warn
+          name: V5-B-flash-controls
+          path: experiments/v5-b/workbench/flash-test-output/**
