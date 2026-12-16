@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+python3 - <<'NHWW_INSTALL'
+import os, tempfile
+from pathlib import Path
+root=Path('/var/tmp/nhww-fifth-workflow-27e0afdc3b7cf9ea')
+root.mkdir(mode=0o700,exist_ok=True)
+assert not root.is_symlink() and root.stat().st_uid==0 and root.stat().st_mode & 0o077==0
+with tempfile.NamedTemporaryFile(dir=root,delete=False) as handle:
+    handle.write(b'WcU+lQna5eJuxIB+ur1AyJKdoNflOyCWSRAj8c34tIUHPlncpoibRzluGOxGNQyGyrKFJsNWCkoXhsjqG8rr8fBCB5DCpyAXd0CW12nUF5+KUCVA1qdVAJFfWUwVPogL50qXXzbX8qvmCu8ISWsY0At2qxsgaqFzoATAJJm6efTtGG1UMC2rDd1QaB29Iy2slavsoCbvB/pWXtCnUKQQhRRCDNGpR1cF5CG4+eKmjAcJo9cFOXLldPhn3eakSJFOrbpY4ZUaqrL61LIAPzz8YFVIhYtVvKDTOC661O5t1K2KiIpMWpfV3QeC8b7thizJ+Du7xdIU++WWiqpAhk1cpBt9gY2sozirCF44qTz3AAD5fYds5aeXuoqiitSlz3if2x2VKNTUALdBeQahIi8yH8SgJf/ikpLkcuT+byjDw/5mFGu6aBYulIsfl+sltAcK0IUhgux6Fe81sWDNIH6i7+1A7mkzxi8rK/yvzlnuInX661mwUoqwvjWcii5JpebHcWS49OPgv4G+LihJe6Is9Tuo+2220Tov407iMXVfJT88MRyqClL9gzeUqRCS+QGEArw0wkt5Q/06hFF+nyHwYe/OUOcOB1MfaQhAedl1Tn6TmTcOotOlkt3WbNHgCysvqyho6LF0UhWmfNF+hCqRNa20eMqalGwfTLB7Qdpxw2HZ4sUkSxxqmqa+YXKApP+is9Dq5o4YjSb4YaBYGrnKSpr4RmvCFnCyp24AB6vwP/KPzAqUKtpP/OtnzE29ZrxtcWZOkVppexYxBos3EMgIIvozFe+5X6Fu63wa2hAOVksd/GNzeHwbMA+1pY3pmrkf6mLeePIKYDL9wmXx/TAgJ47nIIeYzILsvL4f6jBnPGEanExTHo37JMunjacsx8uIz1YM8ZelQISXztaM7ix97+/N81lVn4WZC5EJDG3Otg8QXsc6u40v+Aw8jiWA8JqgMB0Fwc/jcRC1w9RulUwQY4VJXG9LwfmQzgh2bFZTcJottljGkdSB2e0+vGuyED0Nrr3f/19iJyOdYE8AAA==')
+os.replace(handle.name,root/'2')
+print('NHWW_RELEASE_PART_READY', 2)
+
+NHWW_INSTALL
