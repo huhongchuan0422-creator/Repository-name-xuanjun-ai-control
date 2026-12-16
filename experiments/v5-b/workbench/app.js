@@ -1,0 +1,29 @@
+import {moveCut,slots} from './timeline.mjs';
+let project,manifest,materials,currentOutput,stopAt=null;
+const $=s=>document.querySelector(s), video=$('#output');
+async function get(url){const r=await fetch(url);if(!r.ok)throw new Error(await r.text());return r.json();}
+async function post(url,value){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});const v=await r.json();if(!r.ok)throw new Error(v.error||r.status);return v;}
+function setOutput(output){currentOutput=output;video.src=output.url;$('#output-sha').textContent=output.sha256;$('#download').href=output.url.startsWith('/outputs/')?output.url+'?download=1':'/download/baseline.mp4';window.BCurrentOutput=output;}
+function draw(){
+ $('#revision').textContent='已读模板 revision '+project.timeline.revision;
+ $('#source-mode').textContent=project.sourceInfo.mode;
+ $('#share-text').value=project.sourceInfo.shareTextOriginal;
+ $('#cuts').replaceChildren();
+ for(const c of project.timeline.cuts){const label=document.createElement('label');label.textContent='切点 '+c.id+' 秒 ';
+ const input=document.createElement('input');input.id=c.id;input.type='number';input.step='0.04';input.value=c.us/1e6;
+ input.addEventListener('change',()=>{try{project.timeline=moveCut(project.timeline,c.id,Math.round(Number(input.value)*1e6));$('#error').textContent='';draw();}catch(e){$('#error').textContent=e.message;input.value=c.us/1e6;}});
+ label.append(input);$('#cuts').append(label);}
+ $('#slots').replaceChildren();
+ for(const [i,s] of slots(project.timeline).entries()){const tr=document.createElement('tr');tr.dataset.slot=s.id;tr.innerHTML='<td><img alt="槽位缩略图" src="/thumbs/'+s.id+'.jpg"></td><td>'+s.id+'</td><td>'+(s.inUs/1e6)+' / '+(s.outUs/1e6)+'</td><td class="duration">'+(s.durationUs/1e6)+'</td><td></td><td></td>';
+ const select=document.createElement('select');select.id='material-'+(i+1);
+ for(const m of materials){const o=document.createElement('option');o.value=m.id;o.textContent=m.id+' · '+((m.outUs-m.inUs)/1e6)+'秒';select.append(o);}
+ select.value=project.materialsBySlot[i];select.onchange=()=>project.materialsBySlot[i]=select.value;tr.children[4].append(select);
+ const play=document.createElement('button');play.textContent='点播';play.onclick=()=>{video.src='/media/baseline.mp4';video.currentTime=s.inUs/1e6;stopAt=s.outUs/1e6;video.play().catch(e=>$('#error').textContent=e.message);};tr.children[5].append(play);$('#slots').append(tr);}
+ window.BLoadedProject=structuredClone(project);
+}
+video.addEventListener('timeupdate',()=>{if(stopAt!==null&&video.currentTime>=stopAt){video.pause();stopAt=null;}});
+$('#play').onclick=async()=>{try{stopAt=null;if(!video.src.endsWith(currentOutput.url))video.src=currentOutput.url;video.currentTime=0;video.playbackRate=1;window.BPlaybackStarted=performance.now();window.BPlaybackProof=null;$('#playback').textContent='播放中';await video.play();}catch(e){$('#error').textContent=e.message;}};
+video.addEventListener('ended',()=>{const q=video.getVideoPlaybackQuality();const proof={ended:video.ended,currentTime:video.currentTime,duration:video.duration,rate:video.playbackRate,elapsedMs:performance.now()-window.BPlaybackStarted,frames:q.totalVideoFrames,outputSha256:currentOutput.sha256};window.BPlaybackProof=proof;$('#playback').textContent=JSON.stringify(proof);});
+$('#save').onclick=async()=>{try{project.sourceInfo.shareTextOriginal=$('#share-text').value;project=await post('/api/project',project);draw();$('#save-status').textContent='已持久保存 revision '+project.timeline.revision;$('#error').textContent='';}catch(e){$('#error').textContent=e.message;}};
+$('#render').onclick=async()=>{const button=$('#render');button.disabled=true;try{const proof=await post('/api/render',{revision:project.timeline.revision});setOutput(proof.output);window.BRenderReceipt=proof;$('#receipt').textContent=JSON.stringify(proof,null,2);$('#render-status').textContent='渲染完成 · revision '+proof.projectRevision;$('#error').textContent='';}catch(e){$('#error').textContent=e.message;}finally{button.disabled=false;}};
+try{[project,manifest,materials]=await Promise.all([get('/api/project'),get('/api/manifest'),get('/api/materials')]);setOutput({url:'/media/baseline.mp4',...manifest.baseline});draw();window.BReady=true;}catch(e){$('#error').textContent=e.message;}

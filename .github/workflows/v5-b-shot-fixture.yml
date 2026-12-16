@@ -1,36 +1,39 @@
-name: V5 B isolated shot-template fixture
+name: V5 B isolated workbench browser
 on:
   push:
     branches: [codex/v5-b-dots02-20261216]
     paths:
-      - experiments/v5-b/**
+      - experiments/v5-b/workbench/**
       - .github/workflows/v5-b-shot-fixture.yml
 permissions:
   contents: read
+concurrency:
+  group: v5-b-workbench-browser
+  cancel-in-progress: false
 jobs:
-  b-fixture:
+  b-workbench:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare media tools in ephemeral B runner
+      - name: Prepare FFmpeg in ephemeral B runner
         run: |
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
             sudo apt-get update -qq
             sudo apt-get install -y --no-install-recommends ffmpeg
           fi
           ffmpeg -version | head -1
-          ffprobe -version | head -1
-      - name: Run B isolated fixture without production access
-        run: python3 experiments/v5-b/run_B_fixture.py
+      - name: Prepare supported headless browser in same runner
+        working-directory: experiments/v5-b/workbench
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Real browser HTTP save reopen render download playback
+        working-directory: experiments/v5-b/workbench
+        run: node browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-shot-template-fixture
-          path: |
-            experiments/v5-b/B-*.mp4
-            experiments/v5-b/B-*.jpg
-            experiments/v5-b/B-*.json
-            experiments/v5-b/B-scene-detection.log
-            experiments/v5-b/SHA256SUMS
-          if-no-files-found: error
+          name: V5-B-workbench-browser-evidence
+          path: experiments/v5-b/workbench/test-output/**
+          if-no-files-found: warn

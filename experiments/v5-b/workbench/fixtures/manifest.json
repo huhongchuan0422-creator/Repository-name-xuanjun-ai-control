@@ -1,0 +1,23 @@
+{
+  "sourceRun": 49759959836,
+  "sourceCommit": "5c4cd3198b86dd531cc926d9a7342d4d8742e633",
+  "sourceArtifact": 16981430070,
+  "sourceArtifactSha256": "d8f749b8740d99690c8e3853613cced53877c03ea05c9408624804e737bca202",
+  "baseline": {
+    "file": "baseline.mp4",
+    "sha256": "cf82e14f92424c89e384b2de69793fddc8ce99dad424cc49c9742f41bf3299ef",
+    "bytes": 1459346,
+    "durationSeconds": 6,
+    "videoFrames": 150,
+    "tracks": [
+      "video",
+      "audio"
+    ]
+  },
+  "reference": {
+    "file": "reference.mp4",
+    "sha256": "69c874dd4286c42e63fa69c20bf22c4c94cb95dac437b9abe927be91b88bad51",
+    "bytes": 8450
+  },
+  "rights": "self-authored FFmpeg fixture only; no customer/platform media"
+}
