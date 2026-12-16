@@ -1,0 +1,38 @@
+[
+  {
+    "file": "B02-vfx-adopted-80s.mp4",
+    "libraryId": "libfile_fde3_f-cd434e83c9e08191930114b3e4b14da0_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "43dc39f64fccaf2206c376f454bd756ea5e8bb31973008bcb699d0f943109e1b",
+    "bytes": 2720332,
+    "libraryRoundtripByteEqual": true,
+    "returnedSha256": "43dc39f64fccaf2206c376f454bd756ea5e8bb31973008bcb699d0f943109e1b"
+  },
+  {
+    "file": "B06-reverse-seven-shots-60s.mp4",
+    "libraryId": "libfile_fde3_f-51b50e56284481919450e28f62a6d5d5_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "ee55cd9c02878f80928a89c0b3a723af40a4f1b93e4d4d571a072e0c9a1af32d",
+    "bytes": 1985438,
+    "libraryRoundtripByteEqual": true,
+    "returnedSha256": "ee55cd9c02878f80928a89c0b3a723af40a4f1b93e4d4d571a072e0c9a1af32d"
+  },
+  {
+    "file": "B02-B06-repair-receipt.json",
+    "libraryId": "libfile_fde3_f-ab7d5ab428fc8191a55c814a65c2cd51_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "5d7e59abebfe2c0a9334b5803856dbad3bbe139fb1560bc4088d7452646f4afb",
+    "bytes": 1568,
+    "libraryRoundtripByteEqual": true,
+    "returnedSha256": "5d7e59abebfe2c0a9334b5803856dbad3bbe139fb1560bc4088d7452646f4afb"
+  },
+  {
+    "file": "B-repair-B02-B06-49785860079.zip",
+    "libraryId": "libfile_fde3_f-600225e3b340819197b99a90063c08c4_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "137ddbfb388c8e7325c6c62e33ab8d0418b3f3929ed861e73e1274ebd75a1761",
+    "bytes": 21630805,
+    "libraryRoundtripByteEqual": true,
+    "returnedSha256": "137ddbfb388c8e7325c6c62e33ab8d0418b3f3929ed861e73e1274ebd75a1761"
+  }
+]

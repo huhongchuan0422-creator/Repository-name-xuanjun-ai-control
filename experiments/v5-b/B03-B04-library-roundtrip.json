@@ -1,0 +1,47 @@
+[
+  {
+    "file": "B03-fox-self-drawn-6s.mp4",
+    "libraryId": "libfile_fde3_f-0bd4562c84a0819193b3ec75d7848254_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "78c2db7493e7116b8972bc1f168fa3b230c35943989310891a809ec1be697d5d",
+    "bytes": 38979,
+    "libraryRoundtripByteEqual": true,
+    "returnedSha256": "78c2db7493e7116b8972bc1f168fa3b230c35943989310891a809ec1be697d5d"
+  },
+  {
+    "file": "B03-robot-self-drawn-6s.mp4",
+    "libraryId": "libfile_fde3_f-751a6982b1e08191a64b09c61a33d1d9_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "79d928839f2f0e12a925e52abccebe6bbd5d835db48578df030fe7756a18ffb2",
+    "bytes": 34987,
+    "libraryRoundtripByteEqual": true,
+    "returnedSha256": "79d928839f2f0e12a925e52abccebe6bbd5d835db48578df030fe7756a18ffb2"
+  },
+  {
+    "file": "B04-measured-learning-credited-77s.mp4",
+    "libraryId": "libfile_fde3_f-dcf00c72a1a881919a902e52e7336e01_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "e176b78e4fdbf54837054ace9f9db0896b8ad47209678582759bc2e29ddd1e71",
+    "bytes": 16211109,
+    "libraryRoundtripByteEqual": true,
+    "returnedSha256": "e176b78e4fdbf54837054ace9f9db0896b8ad47209678582759bc2e29ddd1e71"
+  },
+  {
+    "file": "B03-B04-role-receipt.json",
+    "libraryId": "libfile_fde3_f-296bbcf0704c8191a5f3c36bd6f9ff9f_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "8bdaf7405c14ae99948966253e33ef888b0e961e8b3d94775dbe187877e7995d",
+    "bytes": 2207,
+    "libraryRoundtripByteEqual": true,
+    "returnedSha256": "8bdaf7405c14ae99948966253e33ef888b0e961e8b3d94775dbe187877e7995d"
+  },
+  {
+    "file": "B-roles-B03-B04-49786791684.zip",
+    "libraryId": "libfile_fde3_f-2ea192d48b988191af1d86118feccf64_10f5ec6eafd48191805bef58d20b8af4",
+    "version": 0,
+    "sha256": "55ec2a20f5980e5672c729d75a99d8cf54936e876b60657a4dd00157311ebe4e",
+    "bytes": 42229234,
+    "libraryRoundtripByteEqual": true,
+    "returnedSha256": "55ec2a20f5980e5672c729d75a99d8cf54936e876b60657a4dd00157311ebe4e"
+  }
+]

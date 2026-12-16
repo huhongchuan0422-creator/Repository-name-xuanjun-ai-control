@@ -1,0 +1,76 @@
+{
+  "commit": "7205721c1bf083730ee7bb04d5b5338cc326c4e2",
+  "run": 49786791684,
+  "job": 153383811174,
+  "artifact": 16993843259,
+  "artifactSha256": "55ec2a20f5980e5672c729d75a99d8cf54936e876b60657a4dd00157311ebe4e",
+  "files": [
+    {
+      "file": "B03-fox-self-drawn-6s.mp4",
+      "output": {
+        "url": "/outputs/r2002-c073680a2711.mp4",
+        "sha256": "78c2db7493e7116b8972bc1f168fa3b230c35943989310891a809ec1be697d5d",
+        "bytes": 38979,
+        "durationSeconds": 6,
+        "videoFrames": 150,
+        "tracks": [
+          "video"
+        ],
+        "credit": "Self-drawn fox/robot original test art; no likeness input or provider"
+      }
+    },
+    {
+      "file": "B03-robot-self-drawn-6s.mp4",
+      "output": {
+        "url": "/outputs/r2002-7657270ac089.mp4",
+        "sha256": "79d928839f2f0e12a925e52abccebe6bbd5d835db48578df030fe7756a18ffb2",
+        "bytes": 34987,
+        "durationSeconds": 6,
+        "videoFrames": 150,
+        "tracks": [
+          "video"
+        ],
+        "credit": "Self-drawn fox/robot original test art; no likeness input or provider"
+      }
+    },
+    {
+      "file": "B04-measured-learning-credited-77s.mp4",
+      "output": {
+        "url": "/outputs/r3002-c3715a5b1d40.mp4",
+        "sha256": "e176b78e4fdbf54837054ace9f9db0896b8ad47209678582759bc2e29ddd1e71",
+        "bytes": 16211109,
+        "durationSeconds": 77.916667,
+        "videoFrames": 1870,
+        "tracks": [
+          "video"
+        ],
+        "credit": "Tears of Steel (CC) Blender Foundation | mango.blender.org; CC BY 3.0; measured learning re-edit, original audio omitted"
+      }
+    }
+  ],
+  "characterActualPixelQA": [
+    {
+      "frame": 15,
+      "backgroundAnchorMeanDifference": 0.0,
+      "changedPixelsOver20": 6206
+    },
+    {
+      "frame": 60,
+      "backgroundAnchorMeanDifference": 0.0,
+      "changedPixelsOver20": 14652
+    },
+    {
+      "frame": 100,
+      "backgroundAnchorMeanDifference": 0.0,
+      "changedPixelsOver20": 22514
+    },
+    {
+      "frame": 130,
+      "backgroundAnchorMeanDifference": 0.0,
+      "changedPixelsOver20": 6253
+    }
+  ],
+  "parentAndFrozenUnchanged": true,
+  "savedReopened": true,
+  "noVisionProviderResult": true
+}

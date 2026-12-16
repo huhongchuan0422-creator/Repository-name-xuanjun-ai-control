@@ -1,0 +1,45 @@
+{
+  "commit": "738f0baa3091e2a6c5e0d2190d94c06bb1cd15e9",
+  "run": 49785860079,
+  "job": 153380602644,
+  "artifact": 16994065849,
+  "artifactSha256": "137ddbfb388c8e7325c6c62e33ab8d0418b3f3929ed861e73e1274ebd75a1761",
+  "files": [
+    {
+      "case": "B02",
+      "file": "B02-vfx-adopted-80s.mp4",
+      "sha256": "43dc39f64fccaf2206c376f454bd756ea5e8bb31973008bcb699d0f943109e1b",
+      "durationSeconds": 80,
+      "frames": 2000,
+      "playback": {
+        "ended": true,
+        "currentTime": 80,
+        "duration": 80,
+        "rate": 1,
+        "elapsedMs": 80066.90000000001,
+        "frames": 2000,
+        "outputSha256": "43dc39f64fccaf2206c376f454bd756ea5e8bb31973008bcb699d0f943109e1b"
+      },
+      "frozenEvidenceUnchanged": true,
+      "credit": "Tears of Steel (CC) Blender Foundation | mango.blender.org, CC BY3.0; video-only template, own replacement baseline"
+    },
+    {
+      "case": "B06",
+      "file": "B06-reverse-seven-shots-60s.mp4",
+      "sha256": "ee55cd9c02878f80928a89c0b3a723af40a4f1b93e4d4d571a072e0c9a1af32d",
+      "durationSeconds": 60,
+      "frames": 1500,
+      "playback": {
+        "ended": true,
+        "currentTime": 60,
+        "duration": 60,
+        "rate": 1,
+        "elapsedMs": 60094.29999999999,
+        "frames": 1500,
+        "outputSha256": "ee55cd9c02878f80928a89c0b3a723af40a4f1b93e4d4d571a072e0c9a1af32d"
+      },
+      "frozenEvidenceUnchanged": true,
+      "credit": "Biscuit by The Studio (thestudio.io), CC BY4.0; seven-shot template on own replacement baseline, no new generated person"
+    }
+  ]
+}
