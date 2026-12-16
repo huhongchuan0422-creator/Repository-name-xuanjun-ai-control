@@ -6,6 +6,7 @@ import argparse, hashlib,json,os,pathlib,re,subprocess,tempfile,threading
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from urllib.parse import urlparse
 from flash_candidate import analyze_media
+from stream_detector import detect_frames
 from server import atomic_json,read_json,digest,frame_pts,media_info
 ROOT=pathlib.Path(__file__).resolve().parent
 LOCK=threading.Lock()
@@ -123,6 +124,11 @@ def main():
        edges.append(round(slot['targetOut']*1000000))
        if i<len(child['slots'])-1:t['cuts'].append({'id':current['timeline']['cuts'][i]['id'],'detectedUs':current['timeline']['cuts'][i]['detectedUs'],'us':edges[-1]})
       t['endUs']=edges[-1];t['revision']+=1000;t['clockDomain']='template-output';derived['learnedVersion']=version;proof=render(derived);proof['learningVersion']=version;proof['parentVersion']=child['parentVersion'];atomic_json(state/'learned-render.json',proof);return self.js(proof)
+     if self.path=='/api/vfx-suggestions':
+      from vfx_ramp_candidate import evaluate
+      current=read_json(projectfile);assert data['revision']==current['timeline']['revision']
+      if not reference.exists():raise ValueError('LOCAL_REFERENCE_REQUIRED_FOR_THIS_VFX_REVIEW')
+      frozen=read_json(state/'detection-frozen.json');out=evaluate(reference,[u/1e6 for u in frozen['observedCutsUs']]);out.update({'framePtsUs':read_json(originalfile)['timeline']['framePtsUs'],'enabledByDefault':False,'autoApply':False,'rawDetectionSha256':digest((state/'detection-frozen.json').read_bytes())});atomic_json(state/'vfx-suggestions.json',out);return self.js(out)
      if self.path=='/api/person-render':
       current=read_json(projectfile);assert data['revision']==current['timeline']['revision'];return self.js(render_live(ROOT,state,data['plan'],data['revision']))
      if self.path=='/api/source-entry':
@@ -134,8 +140,9 @@ def main():
       assert all(digest(b)==f['sha256'] for b,f in zip(rgb,frames))
       absolute=[f['mediaPtsUs'] for f in frames];assert absolute==sorted(set(absolute))
       offset=absolute[0];pts=[x-offset for x in absolute];step=round(statistics.median(b-a for a,b in zip(pts,pts[1:])));end=pts[-1]+step
-      rawcuts=[pts[i] for i in range(1,len(rgb)) if sum(abs(a-b) for a,b in zip(rgb[i-1],rgb[i]))/len(rgb[i])/255>.15]
+      spatial=detect_frames(rgb,pts);rawcuts=spatial['observedCutsUs']
       d={'algorithm':'browser readable RGB adjacent MAD experimental .15','sourceUrl':data['sourceUrl'],'actualCurrentSrc':data['actualCurrentSrc'],'clockDomain':'media-pts','sourceOffsetUs':offset,'observedCutsUs':rawcuts,'endUs':end,'frameCount':len(frames),'coverage':data['coverage'],'missedPresented':data['missedPresented'],'coverageCounters':data.get('coverageCounters'),'frozenBeforeTruthComparison':True,'inputContract':'actual browser frame bytes and media PTS; no manual cut input'}
+      d.update(spatial);atomic_json(state/'analysis-pts.json',pts);(state/'analysis-frames.rgb').write_bytes(b''.join(rgb))
       atomic_json(state/'detection-frozen.json',d);atomic_json(state/'stream-frame-evidence.json',{**d,'frames':[{k:v for k,v in f.items() if k!='rgbBase64'} for f in frames]})
       entry=data['source'];entry['acquisition']={k:v for k,v in data.items() if k not in ['frames','source']};entry['acquisition']['status']='ACTUAL_BROWSER_FRAMES_READ';atomic_json(state/'source-entry.json',entry)
       edges=[0]+rawcuts+[end];baseEnd=round(float(media_info(baseline)['format']['duration'])*1e6);mats=[{'id':f'material-{i+1}','inUs':round(round(Fraction(a,1000000)*baseFps)/baseFps*1000000),'outUs':baseEnd} for i,a in enumerate(edges[:-1])]
@@ -148,12 +155,28 @@ def main():
      if self.path=='/api/project':
       n=data['timeline'];o=original['timeline'];assert n['revision']==t['revision']
       assert n['sourceRef']==o['sourceRef'] and n['endUs']==o['endUs'] and n['version']==1 and n['clockDomain']=='media-pts'
-      assert [(c['id'],c['detectedUs']) for c in n['cuts']]==[(c['id'],c['detectedUs']) for c in o['cuts']]
+      originalCuts={c['id']:c for c in o['cuts']};ids=[c['id'] for c in n['cuts']];assert len(ids)==len(set(ids))
+      for c in n['cuts']:
+       if c['id'] in originalCuts:assert c['detectedUs']==originalCuts[c['id']]['detectedUs']
+       else:assert re.fullmatch(r'manual-[0-9a-f-]{36}',c['id']) and c['detectedUs'] is None and c.get('origin')=='manual'
+      n['deletedDetectedIds']=[c['id'] for c in o['cuts'] if c['id'] not in ids]
+      old={c['id']:c for c in t['cuts']};new={c['id']:c for c in n['cuts']}
+      changes=[{'operation':'add' if k not in old else 'move','cutId':k,'us':c['us']} for k,c in new.items() if k not in old or c['us']!=old[k]['us']]+[{'operation':'delete','cutId':k,'us':c['us']} for k,c in old.items() if k not in new]
+      n['editHistory']=t.get('editHistory',[])+[{'fromRevision':t['revision'],'changes':changes}]
+      n['detectionSha256']=digest((state/'detection-frozen.json').read_bytes())
       us=[c['us'] for c in n['cuts']];assert us==sorted(set(us)) and all(0<x<n['endUs'] and x in o['framePtsUs'] for x in us)
       mats={m['id']:m for m in read_json(materialsfile)};edges=[0]+us+[n['endUs']];assert len(data['materialsBySlot'])==len(edges)-1
       for i,mid in enumerate(data['materialsBySlot']):assert edges[i+1]-edges[i]<=mats[mid]['outUs']-mats[mid]['inUs']
       assert data['sourceInfo']['mode']==original['sourceInfo']['mode'] and isinstance(data['sourceInfo']['shareTextOriginal'],str)
-      n['framePtsUs']=o['framePtsUs'];n['revision']+=1;atomic_json(projectfile,data);return self.js(data)
+      n['framePtsUs']=o['framePtsUs'];n['revision']+=1
+      td=state/'thumbs';td.mkdir(exist_ok=True)
+      for i,(a,b) in enumerate(zip(edges,edges[1:])):
+       if reference.exists():command(['ffmpeg','-v','error','-y','-ss',str((a+b)/2e6),'-i',str(reference),'-frames:v','1',str(td/f'slot-{i+1}.jpg')])
+       elif (state/'analysis-frames.rgb').exists():
+        pts=read_json(state/'analysis-pts.json');ix=min(range(len(pts)),key=lambda j:abs(pts[j]-(a+b)//2));size=32*18*3
+        with (state/'analysis-frames.rgb').open('rb') as f:f.seek(ix*size);raw=f.read(size)
+        ppm=td/f'slot-{i+1}.ppm';ppm.write_bytes(b'P6\n32 18\n255\n'+raw);command(['ffmpeg','-v','error','-y','-i',str(ppm),str(td/f'slot-{i+1}.jpg')])
+      atomic_json(projectfile,data);return self.js(data)
      if self.path=='/api/render':
       assert data['revision']==t['revision'];return self.js(render(current))
      return self.js({'error':'NOT_FOUND'},404)

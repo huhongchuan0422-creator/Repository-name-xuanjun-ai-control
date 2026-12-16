@@ -1,4 +1,4 @@
-import {moveCut,slots} from './timeline.mjs';
+import {moveCut,slots,addCut,deleteCut,remapMaterials} from './timeline.mjs';
 let project,manifest,materials,currentOutput,stopAt=null;
 const $=s=>document.querySelector(s), video=$('#output');
 async function get(url){const r=await fetch(url);if(!r.ok)throw new Error(await r.text());return r.json();}
@@ -12,7 +12,7 @@ function draw(){
  for(const c of project.timeline.cuts){const label=document.createElement('label');label.textContent='切点 '+c.id+' 秒 ';
  const input=document.createElement('input');input.id=c.id;input.type='number';input.step='0.04';input.value=c.us/1e6;
  input.addEventListener('change',()=>{try{project.timeline=moveCut(project.timeline,c.id,Math.round(Number(input.value)*1e6));$('#error').textContent='';draw();}catch(e){$('#error').textContent=e.message;input.value=c.us/1e6;}});
- label.append(input);$('#cuts').append(label);}
+ const del=document.createElement('button');del.textContent='刪除此切點';del.dataset.deleteCut=c.id;del.onclick=()=>editTimeline(deleteCut(project.timeline,c.id));label.append(input,del);$('#cuts').append(label);}
  $('#slots').replaceChildren();
  for(const [i,s] of slots(project.timeline).entries()){const tr=document.createElement('tr');tr.dataset.slot=s.id;tr.innerHTML='<td><img alt="槽位缩略图" src="/thumbs/'+s.id+'.jpg"></td><td>'+s.id+'</td><td>'+(s.inUs/1e6)+' / '+(s.outUs/1e6)+'</td><td class="duration">'+(s.durationUs/1e6)+'</td><td></td><td></td>';
  const select=document.createElement('select');select.id='material-'+(i+1);
@@ -33,3 +33,7 @@ $('#upload-detect').onclick=async()=>{try{const file=$('#reference-file').files[
 window.addEventListener('B-project-loaded',e=>{project=e.detail.project;materials=e.detail.materials;draw();});
 
 window.addEventListener('B-output-selected',e=>setOutput(e.detail));
+
+function editTimeline(next){project.materialsBySlot=remapMaterials(project.timeline,next,project.materialsBySlot);project.timeline=next;draw();}
+$('#add-cut').onclick=()=>{try{editTimeline(addCut(project.timeline,Math.round(Number($('#new-cut-seconds').value)*1e6)));$('#error').textContent='';}catch(e){$('#error').textContent=e.message;}};
+$('#vfx-review').onclick=async()=>{try{const r=await post('/api/vfx-suggestions',{revision:project.timeline.revision});window.BVfxSuggestions=r;$('#vfx-suggestions').replaceChildren();for(const row of r.rows.filter(x=>x.advisory==='LIKELY_SAME_SHOT_VFX_RAMP')){const b=document.createElement('button');b.textContent='建議同鏡光效 '+row.rawMediaPts+' 秒：明確採納移除此點';b.dataset.vfxFrame=row.frame;b.onclick=()=>{const us=r.framePtsUs[row.frame],c=project.timeline.cuts.find(c=>c.detectedUs===us);if(c){editTimeline(deleteCut(project.timeline,c.id));window.BVfxAdopted={frame:row.frame,us};}};$('#vfx-suggestions').append(b);}}catch(e){$('#error').textContent=e.message;}};

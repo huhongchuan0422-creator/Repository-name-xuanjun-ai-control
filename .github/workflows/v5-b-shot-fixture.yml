@@ -1,4 +1,4 @@
-name: V5 B actual Commons API browser acceptance
+name: V5 B optional VFX and reverse-shot editing repair
 on:
   push:
     branches: [codex/v5-b-dots02-20261216]
@@ -13,7 +13,7 @@ concurrency:
 jobs:
   b-workbench:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Prepare original B toolchain
@@ -26,12 +26,25 @@ jobs:
           fi
           npm install --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Only new actual API search and browser frame path
+          python -m pip install --disable-pip-version-check numpy==2.2.6 scipy==1.15.3
+      - name: Local editable API and structural negative controls
         if: ${{ always() && steps.prepare.outcome == 'success' }}
         working-directory: experiments/v5-b/workbench
-        run: node commons-search-browser-test.mjs
+        run: |
+          python test_edit_api.py
+          python test_stream_detector.py
+      - name: B02 original optional suggestion explicit adoption
+        if: ${{ always() && steps.prepare.outcome == 'success' }}
+        working-directory: experiments/v5-b/workbench
+        run: B_CASE=B02 node repair-browser-test.mjs
+      - name: B06 reverse auto detection and manual add delete seven shot render
+        if: ${{ always() && steps.prepare.outcome == 'success' }}
+        working-directory: experiments/v5-b/workbench
+        run: B_CASE=B06 node repair-browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-commons-search
-          path: experiments/v5-b/workbench/commons-search-output/**
+          name: V5-B-repair-B02-B06
+          path: |
+            experiments/v5-b/workbench/B02-repair-output/**
+            experiments/v5-b/workbench/B06-repair-output/**

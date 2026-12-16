@@ -17,3 +17,11 @@ export function slots(timeline) {
  const edges=[0,...timeline.cuts.map(c=>c.us),timeline.endUs];
  return edges.slice(0,-1).map((a,i)=>({id:'slot-'+(i+1),inUs:a,outUs:edges[i+1],durationUs:edges[i+1]-a}));
 }
+
+export function addCut(timeline,value,id='manual-'+crypto.randomUUID()){
+ const t=structuredClone(timeline),us=snapUs(value,t.framePtsUs);
+ if(!(0<us&&us<t.endUs)||t.cuts.some(c=>c.us===us||c.id===id))throw Error('CUT_NOT_DISTINCT_INTERIOR_PTS');
+ t.cuts.push({id,detectedUs:null,us,origin:'manual'});t.cuts.sort((a,b)=>a.us-b.us);return t;
+}
+export function deleteCut(timeline,id){const t=structuredClone(timeline);if(!t.cuts.some(c=>c.id===id))throw Error('CUT_NOT_FOUND');t.cuts=t.cuts.filter(c=>c.id!==id);return t;}
+export function remapMaterials(before,after,materials){return slots(after).map(s=>{const previous=slots(before).findIndex(x=>x.inUs<=s.inUs&&s.inUs<x.outUs);return materials[Math.max(0,previous)];});}
