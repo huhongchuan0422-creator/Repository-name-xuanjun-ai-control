@@ -1,4 +1,4 @@
-name: V5 B isolated integration checks
+name: V5 B new real switch and role acceptance
 on:
   push:
     branches: [codex/v5-b-dots02-20261216]
@@ -13,30 +13,26 @@ concurrency:
 jobs:
   b-workbench:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare existing B FFmpeg toolchain
+      - name: Prepare existing B FFmpeg and browser
+        working-directory: experiments/v5-b/workbench
         run: |
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
             sudo apt-get update -qq
             sudo apt-get install -y --no-install-recommends ffmpeg
           fi
-      - name: New independent flash positive and fast-cut negative controls
-        working-directory: experiments/v5-b/workbench
-        run: python3 test_flash_candidate.py flash-test-output
-      - name: Prepare original B browser toolchain
-        working-directory: experiments/v5-b/workbench
-        run: |
           npm install --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Real source entries stream frames and flash selection
+      - name: Only new optional classifier on frozen real baseline
         working-directory: experiments/v5-b/workbench
-        run: node entry-browser-test.mjs
+        run: python3 prepare_flash_real.py
+      - name: Real new switch playback live render learning restart public stream
+        working-directory: experiments/v5-b/workbench
+        run: node next-browser-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-entry-and-flash-evidence
-          path: |
-            experiments/v5-b/workbench/flash-test-output/**
-            experiments/v5-b/workbench/entry-test-output/**
+          name: V5-B-new-switch-roles-public-stream
+          path: experiments/v5-b/workbench/next-test-output/**

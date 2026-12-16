@@ -31,3 +31,5 @@ try{[project,manifest,materials]=await Promise.all([get('/api/project'),get('/ap
 $('#upload-detect').onclick=async()=>{try{const file=$('#reference-file').files[0];if(!file)throw new Error('请选择原片');$('#upload-status').textContent='自动检测中';const r=await fetch('/api/upload-reference'+($('#flash-option')?.checked?'?flash=1':''),{method:'POST',headers:{'Content-Type':'video/mp4'},body:file});const v=await r.json();if(!r.ok)throw new Error(v.error);project=v.project;materials=v.materials;window.BDetection=v.detection;draw();$('#upload-status').textContent='自动检测已冻结 '+v.detection.observedCutsUs.length+' 个切点';}catch(e){$('#error').textContent=e.message;}};
 
 window.addEventListener('B-project-loaded',e=>{project=e.detail.project;materials=e.detail.materials;draw();});
+
+window.addEventListener('B-output-selected',e=>setOutput(e.detail));

@@ -1,6 +1,7 @@
 """B long-video upload/detect workbench; loopback only, no acquisition services."""
 from fractions import Fraction
 import bisect,base64,statistics
+from role_render import render_live
 import argparse, hashlib,json,os,pathlib,re,subprocess,tempfile,threading
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from urllib.parse import urlparse
@@ -31,7 +32,7 @@ def main():
  ap=argparse.ArgumentParser();ap.add_argument('--state',required=True);ap.add_argument('--ready',required=True);ap.add_argument('--assets',required=True);ap.add_argument('--threshold',type=float,default=.15);args=ap.parse_args()
  state=pathlib.Path(args.state).resolve();state.mkdir(parents=True,exist_ok=True);assets=pathlib.Path(args.assets).resolve();baseline=assets/'baseline.mp4';reference=state/'reference.mp4';projectfile=state/'project.json';originalfile=state/'original.json';materialsfile=state/'materials.json'
  baseInfo=media_info(baseline);baseFps=Fraction(next(x for x in baseInfo['streams'] if x['codec_type']=='video')['r_frame_rate'])
- manifest={'sourceRun':'B-long-fixed-assets-not-regenerated','baseline':{'sha256':digest(baseline.read_bytes()),'bytes':baseline.stat().st_size},'scripts':{n:{'url':'/'+n,'sha256':digest((ROOT/n).read_bytes())} for n in ['app.js','timeline.mjs','entry-ui.mjs','source-entry.mjs','person-cut.mjs','template-learning.mjs']}}
+ manifest={'sourceRun':'B-long-fixed-assets-not-regenerated','baseline':{'sha256':digest(baseline.read_bytes()),'bytes':baseline.stat().st_size},'scripts':{n:{'url':'/'+n,'sha256':digest((ROOT/n).read_bytes())} for n in ['app.js','timeline.mjs','entry-ui.mjs','source-entry.mjs','person-cut.mjs','template-learning.mjs','role-workbench.mjs']}}
  atomic_json(state/'runtime-manifest.json',manifest)
  def render(p):
   ph=digest(json.dumps(p,sort_keys=True,ensure_ascii=False).encode());key=f"r{p['timeline']['revision']}-{ph[:12]}";od=state/'outputs';od.mkdir(exist_ok=True);out=od/(key+'.mp4');receipt=od/(key+'.json')
@@ -62,8 +63,13 @@ def main():
    if path=='/health':return self.js({'status':'B_ISOLATED_READY'})
    if path=='/api/manifest':return self.js(manifest)
    if path=='/api/project':return self.js(read_json(projectfile) if projectfile.exists() else None)
+   if path=='/api/learning-version':
+    from urllib.parse import parse_qs
+    version=parse_qs(urlparse(self.path).query).get('version',[''])[0]
+    if re.fullmatch(r'[A-Za-z0-9_-]+',version) and (state/'learned-versions'/(version+'.json')).is_file():return self.js(read_json(state/'learned-versions'/(version+'.json')))
+    return self.js({'error':'VERSION_NOT_FOUND'},404)
    if path=='/api/source-entry':return self.js(read_json(state/'source-entry.json') if (state/'source-entry.json').exists() else None)
-   if path=='/api/source-catalog':return self.js([{'id':'B-independent-flash-control','title':'自有短片：獨立閃光對照','url':'http://'+self.headers['Host']+'/media/entry-control.mp4','rightsRef':'self-authored flash-controls','evidenceRef':'test_flash_candidate.py single_flash'},{'id':'Blender-ToS-2012','title':'Tears of Steel — Blender 官方影片','url':'https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov','rightsRef':'https://mango.blender.org/sharing/','evidenceRef':'https://mango.blender.org/download/'}])
+   if path=='/api/source-catalog':return self.js([{'id':'BBB-trailer-W3','title':'Big Buck Bunny — CC BY 官方影片預告公共 MP4','url':'https://media.w3.org/2010/05/bunny/trailer.mp4','rightsRef':'https://peach.blender.org/about/','evidenceRef':'https://media.w3.org/2010/05/bunny/'},{'id':'B-independent-flash-control','title':'自有短片：獨立閃光對照','url':'http://'+self.headers['Host']+'/media/entry-control.mp4','rightsRef':'self-authored flash-controls','evidenceRef':'test_flash_candidate.py single_flash'},{'id':'Blender-ToS-2012','title':'Tears of Steel — Blender 官方影片','url':'https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov','rightsRef':'https://mango.blender.org/sharing/','evidenceRef':'https://mango.blender.org/download/'}])
    if path=='/api/materials':return self.js(read_json(materialsfile) if materialsfile.exists() else [])
    if path=='/api/detection':return self.js(read_json(state/'detection-frozen.json'))
    if path=='/api/flash-candidate':return self.js(read_json(state/'flash-candidate.json'))
@@ -71,7 +77,7 @@ def main():
    if path.startswith('/vendor/'):
     name=path.rsplit('/',1)[1]
     if name in ['draft-session-0569eb2d.js','local-modules.js']:return self.send((ROOT/'vendor'/name).read_bytes(),'text/javascript')
-   if path in ['/'+x for x in ['entry-ui.mjs','source-entry.mjs','person-cut.mjs','template-learning.mjs']]:return self.send((ROOT/path.lstrip('/')).read_bytes(),'text/javascript')
+   if path in ['/'+x for x in ['entry-ui.mjs','source-entry.mjs','person-cut.mjs','template-learning.mjs','role-workbench.mjs']]:return self.send((ROOT/path.lstrip('/')).read_bytes(),'text/javascript')
    static={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript'),'/timeline.mjs':('timeline.mjs','text/javascript')}
    if path in static:
     f,m=static[path];return self.send((ROOT/f).read_bytes(),m)
@@ -103,6 +109,13 @@ def main():
       for i,(a,b) in enumerate(zip(edges,edges[1:])):command(['ffmpeg','-v','error','-y','-ss',str((a+b)/2e6),'-i',str(reference),'-frames:v','1',str(td/f'slot-{i+1}.jpg')])
       return self.js({'project':p,'materials':mats,'detection':d})
      data=json.loads(body)
+     if self.path=='/api/learning-version':
+      parent,child=data['parent'],data['child'];assert child['parentVersion']==parent['version'] and child['sourceRef']==parent['sourceRef']==read_json(projectfile)['timeline']['sourceRef'];version=child['version'];assert re.fullmatch(r'[A-Za-z0-9_-]+',version)
+      saved={'parent':parent,'child':child,'parentSha256':digest(json.dumps(parent,sort_keys=True).encode())};target=state/'learned-versions'/(version+'.json')
+      if target.exists():assert read_json(target)==saved
+      atomic_json(target,saved);return self.js(saved)
+     if self.path=='/api/person-render':
+      current=read_json(projectfile);assert data['revision']==current['timeline']['revision'];return self.js(render_live(ROOT,state,data['plan'],data['revision']))
      if self.path=='/api/source-entry':
       atomic_json(state/'source-entry.json',data);return self.js(data)
      if self.path=='/api/stream-frames':
