@@ -1,4 +1,4 @@
-name: V5 B new raw17 odd even material combination
+name: V5 B licensed Commons challenge E2E
 on:
   push:
     branches: [codex/v5-b-dots02-20261216]
@@ -31,18 +31,15 @@ jobs:
           fc-match -f '%{family}\n' ':lang=zh'
           npm install --ignore-scripts --no-audit --no-fund
           # The test uses the existing system Chrome channel, not downloaded Chromium.
-      - uses: actions/download-artifact@v4
-        with:
-          name: V5-B-new-raw17-odd-even
-          run-id: 49803818875
-          github-token: ${{ github.token }}
-          path: experiments/v5-b/workbench/combo-17-output
-      - name: Resume original output only, no render
+      - name: Search, select, detect, export and fully play one licensed source
         if: ${{ always() && steps.prepare.outcome == 'success' }}
         working-directory: experiments/v5-b/workbench
-        run: node combo-17-resume-test.mjs
+        run: node commons-challenge-acceptance.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-new-raw17-resumed
-          path: experiments/v5-b/workbench/combo-17-output/**
+          name: V5-B-licensed-Commons-challenge-E2E
+          path: |
+            experiments/v5-b/workbench/commons-challenge-output/search-evidence.json
+            experiments/v5-b/workbench/commons-challenge-output/actual-result.png
+            experiments/v5-b/workbench/commons-challenge-output/commons-challenge.mp4
