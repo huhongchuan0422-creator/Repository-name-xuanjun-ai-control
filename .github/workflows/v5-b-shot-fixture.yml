@@ -1,4 +1,4 @@
-name: V5 B same-commit real footage and role acceptance
+name: V5 B new source search and export acceptance
 on:
   push:
     branches: [codex/v5-b-dots02-20261216]
@@ -11,40 +11,7 @@ concurrency:
   group: v5-b-workbench-browser
   cancel-in-progress: false
 jobs:
-  real-footage-browser:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Prepare FFmpeg in ephemeral B runner
-        run: |
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
-          ffmpeg -version | head -1
-      - name: Prepare supported headless browser in same runner
-        working-directory: experiments/v5-b/workbench
-        run: |
-          npm install --ignore-scripts --no-audit --no-fund
-          npx playwright install --with-deps chromium
-      - name: Real photographed 80s upload detect compare render reopen play
-        working-directory: experiments/v5-b/workbench
-        env:
-          B_BROWSER_CHANNEL: chrome
-          B_LONG_ASSETS: real-assets
-          B_LONG_STATE: test-output-real
-        run: |
-          google-chrome --version
-          cp long-assets/baseline.mp4 real-assets/baseline.mp4
-          node long-browser-test.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: V5-B-current-real-80s-browser
-          path: experiments/v5-b/workbench/test-output-real/**
-          if-no-files-found: warn
-  role-preview-browser:
+  b-workbench:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -53,19 +20,27 @@ jobs:
         id: prepare
         working-directory: experiments/v5-b/workbench
         run: |
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends ffmpeg
+          command -v google-chrome
+          google-chrome --version
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null || ! fc-match -f '%{family}' ':lang=zh' | grep -Eq 'Noto.*CJK|WenQuanYi'; then
+            test -f /etc/apt/sources.list.d/ubuntu.sources
+            apt_scope=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0)
+            sudo apt-get "${apt_scope[@]}" update -qq
+            sudo apt-get "${apt_scope[@]}" install -y --no-install-recommends ffmpeg fontconfig fonts-noto-cjk
           fi
+          fc-match -f '%{family}\n' ':lang=zh'
           npm install --ignore-scripts --no-audit --no-fund
-          npx playwright install --with-deps chromium
-          python -m pip install --disable-pip-version-check numpy==2.2.6 scipy==1.15.3 Pillow==11.2.1
-      - name: Only self drawn characters and measured learning integration
+          # The test uses the existing system Chrome channel, not downloaded Chromium.
+      - name: Search, select, detect, export and fully play one licensed source
         if: ${{ always() && steps.prepare.outcome == 'success' }}
         working-directory: experiments/v5-b/workbench
-        run: node roles-browser-test.mjs
+        run: node commons-wiki-intro-acceptance.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V5-B-current-animation-and-learning
-          path: experiments/v5-b/workbench/roles-output/**
+          name: V5-B-licensed-Wiki-intro-E2E
+          path: |
+            experiments/v5-b/workbench/commons-wiki-intro-output/search-evidence.json
+            experiments/v5-b/workbench/commons-wiki-intro-output/actual-result.png
+            experiments/v5-b/workbench/commons-wiki-intro-output/commons-wiki-intro.mp4
+            experiments/v5-b/workbench/commons-wiki-intro-output/CREDITS.txt
