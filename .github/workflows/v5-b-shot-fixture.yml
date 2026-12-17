@@ -45,6 +45,7 @@ jobs:
           path: experiments/v5-b/workbench/test-output-real/**
           if-no-files-found: warn
   role-preview-browser:
+    if: ${{ !contains(github.event.head_commit.message, '[long-only]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
