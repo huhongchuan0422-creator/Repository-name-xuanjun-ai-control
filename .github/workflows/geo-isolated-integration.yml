@@ -40,6 +40,8 @@ jobs:
           PY
       - name: Center GEO and HTTP regressions
         run: python -B -m unittest -v tests.test_pr122_customer_geo tests.test_pr122_customer_geo_versions tests.test_pr122_customer_http
+      - name: Public indexing notifications with offline transport
+        run: python -B -m unittest -v tests.test_geo_indexnow
       - name: Read original Center login source for isolated upgrade rehearsal
         uses: actions/checkout@v4
         with:
