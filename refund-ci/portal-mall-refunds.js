@@ -23,7 +23,7 @@ function createPortalMallRefunds(main, getIdentity) {
     if(requester !== identity || requester !== getIdentity()) throw Error('请重新打开退款管理。');
     return result;
   }
-  function render(record) {
+  function render(record, refundEnabled) {
     const row=document.createElement('li'), summary=document.createElement('p');
     const tail=String(record.reference).replace(/[^0-9]/g,'').slice(-6).padStart(6,'0');
     const kind=document.createElement('strong');
@@ -71,8 +71,14 @@ function createPortalMallRefunds(main, getIdentity) {
       const button=document.createElement('button');
       button.type='button';
       button.textContent=title;
+      if(!refundEnabled && operation!=='mall_return_approve'){
+        button.disabled=true;
+        const hint=document.createElement('p');
+        hint.textContent='商城微信退款尚未启用，请联系平台支付管理员。';
+        row.append(hint);
+      }
       button.onclick=async()=>{
-        if(busy)return;
+        if(busy||button.disabled)return;
         const params={application_id:record.application_id};
         if(operation!=='mall_refund_query')params.expected_revision=record.revision;
         if(instructionsInput){
@@ -139,7 +145,7 @@ function createPortalMallRefunds(main, getIdentity) {
       const data=await request('mall_refunds',{after_id:cursor});
       if(ticket!==generation)return;
       if(!Array.isArray(data?.records)||data.has_more&&!data.next_cursor)throw Error('未能读取退款申请。');
-      for(const record of data.records)render(record);
+      for(const record of data.records)render(record,data.refund_enabled===true);
       cursor=data.has_more?data.next_cursor:'';
       next.hidden=!cursor;
       status.textContent=list.childElementCount?'':'暂无退款申请。';

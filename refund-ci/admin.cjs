@@ -7,6 +7,7 @@ async function exercise() {
   const identity = {csrf:'fake'};
   let record = {reference:'mall_123456',application_id:'test',status:'SUBMITTED',return_required:true,revision:1,amount_minor:1000,reason:'外包装破损'};
   let calls = [];
+  let enabled=false;
   window.fetch = async (url, options) => {
     const {operation,params} = JSON.parse(options.body);
     if (operation !== 'mall_refunds') {
@@ -18,7 +19,7 @@ async function exercise() {
         record = {...record,status:'AWAITING_RETURN',revision:2,return_instructions:params.return_instructions};
       } else if (operation==='mall_return_receive') record = {...record,status:'EXECUTION_RESERVED',revision:3};
     }
-    return {ok:true,json:async()=>({result:{records:[record]}})};
+    return {ok:true,json:async()=>({result:{records:[record],refund_enabled:enabled}})};
   };
   const app = createPortalMallRefunds(document.querySelector('main'),()=>identity);
   await app.open();
@@ -32,6 +33,12 @@ async function exercise() {
   document.querySelector('textarea').value='柜台 A';
   const approve=button();
   await Promise.all([approve.onclick(),approve.onclick()]);
+  check('确认收到退货并退款');
+  if(!button().disabled || !document.body.textContent.includes('商城微信退款尚未启用'))throw Error('Unavailable refund action');
+  await button().onclick();
+  if(calls.length!==1)throw Error('Refund dispatched with disabled policy');
+  enabled=true;
+  await app.open();
   check('确认收到退货并退款');
   if(!document.querySelector('li').textContent.includes('柜台 A'))throw Error('instructions missing');
   await button().onclick();

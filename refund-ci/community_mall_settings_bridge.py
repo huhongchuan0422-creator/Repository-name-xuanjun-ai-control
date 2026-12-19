@@ -48,9 +48,9 @@ def _validate_operation(operation, params, scene):
         raise ValueError('INVALID_PLATFORM_MALL_SETTINGS_REQUEST')
 
 
-def resolve_mall_grant(binding, actor, f_owners):
+def resolve_mall_grant(binding, actor, f_owners, *, portal=None):
     """Use the original system-owned F realm for an explicitly mapped portal root."""
-    owner = f_owners.get(actor)
+    owner = f_owners.get(actor) if portal is None else 'system_community_platform'
     if owner != 'system_community_platform':
         return None
     identity = binding.application.identity
@@ -62,6 +62,12 @@ def resolve_mall_grant(binding, actor, f_owners):
     scope = identity.runtime.bindings.get(registered['principal'])
     if scope is None or not binding.application.commerce.is_platform_mall(project, scope):
         return None
+    if portal is not None:
+        if (scene != 'f-love-mall' or portal.get('kind') != 'ROOT'
+                or portal.get('uid') != actor or actor == owner
+                or portal.get('project') != project or portal.get('tenant') != scope['tenant_id']
+                or type(portal.get('revision')) is not int or portal['revision'] < 1):
+            return None
     center = identity.center
     row = center.db.execute('SELECT * FROM projects WHERE id=? AND active=1', (project,)).fetchone()
     if row is None or row['owner'] != owner or row['tenant'] != scope['tenant_id']:
@@ -71,6 +77,9 @@ def resolve_mall_grant(binding, actor, f_owners):
             or document.get('source') != 'OWNER_APPROVED_FIRST_INSTALL'
             or document.get('authority_ref') != row['authority_ref'] or document.get('requirements') != []):
         return None
+    if portal is not None:
+        return dict(role='PLATFORM_OWNER', project=project, scope=scope, tenant=row['tenant'],
+                    user_id=actor, portal_actor=actor, portal_revision=portal['revision'])
     return {'role': 'PLATFORM_OWNER', 'project': project, 'scope': scope,
             'user_id': owner, 'portal_actor': actor}
 
@@ -78,7 +87,6 @@ def resolve_mall_grant(binding, actor, f_owners):
 
 def _mall_refunds(binding, resolve_grant, actor, operation, params):
     from types import SimpleNamespace
-    from scripts.community_admin_route_gate import community_project
     from scripts.community_refund_requests import RefundRequests
 
     app = binding.application
@@ -87,25 +95,15 @@ def _mall_refunds(binding, resolve_grant, actor, operation, params):
         raise PermissionError('PLATFORM_MALL_PROVIDER_ACTIONS_UNAVAILABLE')
 
     def authorize():
-        mapped = resolve_grant(actor)
-        if (mapped is None or mapped.get('portal_actor') != actor
-                or actor == mapped['user_id'] or mapped.get('role') != 'PLATFORM_OWNER'):
+        grant = resolve_grant(actor)
+        if (grant is None or grant.get('portal_actor') != actor or grant.get('user_id') != actor
+                or grant.get('role') != 'PLATFORM_OWNER' or not grant.get('portal_revision')):
             raise PermissionError('PLATFORM_MALL_REFUND_APPROVER_REQUIRED')
-        # The settings owner identifies the realm. Financial authority belongs
-        # to the authenticated operator and must be registered independently.
-        candidates = [grant for grant in actions.operations.grants.values()
-                      if grant['role'] in ('PLATFORM_OWNER', 'FINANCE_APPROVER') and grant['user_id'] == actor
-                      and grant['project'] == mapped['project'] and grant['scope'] == mapped['scope']]
-        if len(candidates) != 1:
-            raise PermissionError('PLATFORM_MALL_REFUND_GRANT_REQUIRED')
-        grant = candidates[0]
-        principal = grant['principal']
-        project, _, _ = community_project(actions.center, grant['user_id'], grant['project'], grant['project_roles'])
         policy = actions.bindings.get(tuple(grant['scope'][name] for name in ('tenant_id','merchant_id','store_id')))
-        if (principal.role != grant['role'] or principal.tenant_id != grant['tenant']
-                or grant['scope']['tenant_id'] != grant['tenant']
-                or actions.runtime.bindings.get(principal) != grant['scope']
-                or project['tenant'] != grant['tenant'] or policy is None or 'REFUND' not in policy['enabled_operations']):
+        if grant['scope']['tenant_id'] != grant['tenant']:
+            raise PermissionError('PLATFORM_MALL_REFUND_GRANT_REQUIRED')
+        if operation not in ('mall_refunds', 'mall_refund_reject', 'mall_return_approve') and (
+                policy is None or 'REFUND' not in policy['enabled_operations']):
             raise PermissionError('PLATFORM_MALL_REFUND_GRANT_REQUIRED')
         return grant, policy
 
@@ -113,7 +111,8 @@ def _mall_refunds(binding, resolve_grant, actor, operation, params):
     refunds = RefundRequests(app.commerce)
     if operation == 'mall_refunds':
         page = refunds.directory(grant, params)
-        return dict(page, records=[dict({key: record[key] for key in
+        return dict(page, refund_enabled=bool(policy and 'REFUND' in policy['enabled_operations']),
+                    records=[dict({key: record[key] for key in
             ('application_id','reference','amount_minor','reason','status','revision')},
             opinion=record.get('opinion', '') if record['status'] == 'REJECTED' else '',
             return_required=refunds.platform_return_required(grant, record),
@@ -129,10 +128,10 @@ def _mall_refunds(binding, resolve_grant, actor, operation, params):
             application_id=application, expected_revision=params['expected_revision'],
             decision='REJECTED', opinion=opinion.strip()))
         return {key: result[key] for key in ('application_id', 'status', 'revision')}
-    actions._order_policy(grant, policy, record['reference'], 'REFUND')
     if operation == 'mall_return_approve':
         result = refunds.review(grant, operation, params)
         return {key: result[key] for key in ('application_id', 'status', 'revision', 'return_instructions')}
+    actions._order_policy(grant, policy, record['reference'], 'REFUND')
     if operation == 'mall_return_receive':
         refunds.review(grant, operation, params)
     if operation == 'mall_refund_approve' and record['status']=='SUBMITTED':
@@ -161,7 +160,8 @@ def send_mall_settings(path, root_account, operation, params, *, scene):
     """The portal calls this only after verifying the session and CSRF."""
     if not root_account or root_account.get('kind') != 'ROOT':
         raise PermissionError('PLATFORM_MALL_SETTINGS_ROOT_REQUIRED')
-    actor = root_account.get('user_id')
+    refund = operation.startswith(('mall_refund', 'mall_return'))
+    actor = root_account.get('uid' if refund else 'user_id')
     if not isinstance(actor, str) or not 1 <= len(actor) <= 128:
         raise PermissionError('PLATFORM_MALL_SETTINGS_ROOT_REQUIRED')
     _validate_operation(operation, params, scene)
@@ -169,7 +169,10 @@ def send_mall_settings(path, root_account, operation, params, *, scene):
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
             connection.settimeout(24 if operation.startswith(('mall_refund', 'mall_return')) else 5)
             connection.connect(path)
-            _send(connection, {'actor': actor, 'operation': operation, 'params': params}, MAX_REQUEST)
+            message = {'actor': actor, 'operation': operation, 'params': params}
+            if refund:
+                message['portal'] = {k: root_account[k] for k in ('uid','kind','project','tenant','revision')}
+            _send(connection, message, MAX_REQUEST)
             response = _read(connection, MAX_RESPONSE)
     except OSError as error:
         raise RuntimeError('PLATFORM_MALL_SETTINGS_UNAVAILABLE') from error
@@ -193,12 +196,20 @@ def serve_mall_settings(connection, *, portal_uid, resolve_grant, binding, scene
         if uid != portal_uid:
             raise PermissionError('PLATFORM_MALL_SETTINGS_PEER_DENIED')
         request = _read(connection, MAX_REQUEST)
-        if set(request) != {'actor', 'operation', 'params'}:
+        if not {'actor', 'operation', 'params'} <= set(request):
             raise ValueError('INVALID_PLATFORM_MALL_SETTINGS_REQUEST')
         actor, operation, params = (request[key] for key in ('actor', 'operation', 'params'))
         if not isinstance(actor, str) or not 1 <= len(actor) <= 128:
             raise PermissionError('PLATFORM_MALL_SETTINGS_ACTOR_DENIED')
         _validate_operation(operation, params, scene)
+        if operation.startswith(('mall_refund','mall_return')):
+            portal = request.get('portal')
+            if type(portal) is not dict or set(request) != {'actor','operation','params','portal'}:
+                raise PermissionError('PLATFORM_MALL_SETTINGS_ACTOR_DENIED')
+            # Only the authenticated portal peer may supply the server-resolved role.
+            resolve_grant = lambda uid: resolve_mall_grant(binding, uid, {}, portal=portal)
+        elif set(request) != {'actor','operation','params'}:
+            raise ValueError('INVALID_PLATFORM_MALL_SETTINGS_REQUEST')
         grant = resolve_grant(actor)
         if grant is None or grant.get('role') != 'PLATFORM_OWNER':
             raise PermissionError('PLATFORM_MALL_SETTINGS_ACTOR_DENIED')
