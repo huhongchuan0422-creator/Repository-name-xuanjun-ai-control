@@ -186,16 +186,8 @@ async function check(browser, width) {
   assert.equal(await page.locator('.setupgrid input').count(),2);
   assert.equal(await page.locator('#brandurl').inputValue(),'https://example.invalid/');
   assert.equal(await page.locator('#brandname').inputValue(),'隔离品牌');
-  page.on('response',response=>{
-   if(response.url().includes('/api/geo/'))console.log('V7 HTTP',new URL(response.url()).pathname,response.status());
-  });
   await page.locator('.formactions button').click();
-  try{
-   await page.waitForURL('**#diagnosis',{timeout:8000});
-  }catch(error){
-   console.log('V7 status',await page.locator('#toast').textContent(),errors,page.url());
-   throw error;
-  }
+  await page.waitForURL(url=>url.hash==='#diagnosis'&&url.pathname==='/customer/workspace/geo/');
   await page.locator('#geo-brand-start').getByRole('heading',{name:'隔离品牌'}).waitFor();
   await runPanel.locator('summary').click();
   await runPanel.getByRole('button',{name:'查看本题原回答'}).click();
