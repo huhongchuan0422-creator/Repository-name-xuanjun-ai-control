@@ -194,6 +194,9 @@ async function check(browser, width) {
   await runPanel.getByText('已读取本题原回答。',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   await page.evaluate(()=>window.go('plan'));
+  const review=page.locator('#geo-review-items');
+  await review.getByText('Example service public description.',{exact:true}).waitFor();
+  assert.equal(await review.getByRole('link',{name:'核对官网原文'}).getAttribute('href'),'https://example.invalid/about');
   await page.locator('#geo-review-items').getByRole('button',{name:'查看回答和来源'}).click();
   await runPanel.getByText('已读取本题原回答。',{exact:true}).waitFor();
   assert.equal(await runPanel.getByRole('link',{name:'Example about'}).getAttribute('href'),'https://example.invalid/about');

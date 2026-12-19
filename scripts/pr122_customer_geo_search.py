@@ -4,6 +4,7 @@ import json
 import os
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 from scripts.pr122_customer_core import Conflict, Denied, Unavailable, canonical, identifier, private_path
 from scripts.pr122_customer_providers import post_json
 
@@ -86,7 +87,21 @@ class SearchCatalog:
                     prompt = prompt.replace('{{brand}}',brand_name.strip())
                     if len(prompt)>2000:
                         raise Denied('GEO_SEARCH_QUESTION_TEXT')
-                questions.append({'id':qid,'prompt':prompt})
+                question = {'id':qid,'prompt':prompt}
+                if 'public_fact' in row:
+                    fact = row['public_fact']
+                    if (not bank.get('brand_website') or type(fact) is not dict
+                            or set(fact)!={'url','text','brand_name'} or fact['brand_name']!=brand_name
+                            or type(fact['text']) is not str or not fact['text'].strip()
+                            or len(fact['text'])>2000 or type(fact['url']) is not str):
+                        raise Denied('GEO_PUBLIC_FACT_SCOPE')
+                    url = urlsplit(fact['url'])
+                    if (url.scheme!='https' or not url.hostname or url.netloc!=urlsplit(brand_website).netloc
+                            or url.username is not None or url.password is not None or url.query or url.fragment
+                            or '\\' in fact['url'] or len(fact['url'])>2000):
+                        raise Denied('GEO_PUBLIC_FACT_URL')
+                    question['public_fact'] = fact
+                questions.append(question)
         if not questions or len(questions)>profile['max_questions']:
             raise Unavailable('GEO_SEARCH_QUESTION_BUDGET')
         return {'project_id':project_id,'tenant_id':tenant_id,'profile_id':profile_id,

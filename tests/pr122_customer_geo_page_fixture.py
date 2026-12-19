@@ -45,8 +45,9 @@ try:
   if command.get('control')=='enable-search-fixture':
    revision+=1
    qset='synthetic-v1'
-   bank=canonical({'schema_version':1,'question_set_id':qset,'questions':[
-    {'id':'synthetic-search-question','language':'zh-CN','prompt':'Which official page explains the example service?'}]})
+   bank=canonical({'schema_version':1,'question_set_id':qset,'brand_website':'https://example.invalid/','questions':[
+    {'id':'synthetic-search-question','language':'zh-CN','prompt':'Which official page explains the example service?',
+     'public_fact':{'brand_name':'隔离品牌','url':'https://example.invalid/about','text':'Example service public description.'}}]})
    source=fixture.root/'geo-browser-bank.json'
    source.write_bytes(bank);source.chmod(0o600)
    profile={'id':'synthetic-search','label':'隔离搜索方案'}

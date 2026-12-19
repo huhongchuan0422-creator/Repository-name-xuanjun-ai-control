@@ -310,7 +310,7 @@ class Geo:
                           (project['id'],run_id,uid,'QUEUED',self.c.now(),payload))
         return run_id
 
-    def optimization_review(self, project_id, brand, run):
+    def optimization_review(self, project_id, brand, run, entitlement):
         if not brand or run['state'] not in ('COMPLETED','PARTIAL'):
             return []
         run_id = run['run_id']
@@ -321,6 +321,9 @@ class Geo:
         if plan.get('brand_name')!=brand['name'] or plan['brand_website']!=brand['website']:
             return []
         host = urlsplit(brand['website']).hostname
+        current_digest = entitlement['sampling_question_sets'].get(plan['settings']['question_set'])
+        facts = {q['id']:q['public_fact'] for q in plan['execution_plan']['questions']
+                 if 'public_fact' in q and current_digest==plan['question_set_sha256']}
         items = []
         for row in self.c.db.execute(
                 'SELECT question_id,payload FROM geo_search_receipts WHERE project=? AND run_id=? ORDER BY rowid',
@@ -330,7 +333,10 @@ class Geo:
             receipt = json.loads(self.c.decrypt(row['payload'],aad))
             signal = search_signal(receipt,host)
             if signal in ('OFFICIAL_HOST_REVIEW','NO_OFFICIAL_HOST_CITATION'):
-                items.append({'question_id':qid,'question':receipt['question'],'source_review':signal})
+                item = {'question_id':qid,'question':receipt['question'],'source_review':signal}
+                if qid in facts:
+                    item['public_fact'] = facts[qid]
+                items.append(item)
         return items
 
     def snapshot(self, uid, body):
@@ -358,7 +364,7 @@ class Geo:
                 result['diagnosis_start'] = readiness
                 if latest:
                     result['diagnosis_run'] = latest
-                    result['optimization_review'] = self.optimization_review(p['id'],brand,latest)
+                    result['optimization_review'] = self.optimization_review(p['id'],brand,latest,ent)
                 actions['REFRESH_DIAGNOSIS'] = readiness['status']=='READY' and actions['SAVE_BRAND']
             # Missing real sampling/version/usage providers stay missing, not mock READY.
             for domain in ('diagnosis','task','versions','results','next_round','billing_usage'):

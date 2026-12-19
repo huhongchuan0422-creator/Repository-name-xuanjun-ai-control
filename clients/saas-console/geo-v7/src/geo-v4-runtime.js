@@ -546,7 +546,18 @@ function hydrateOptimizationReview(window,document,runtime){
     panel.scrollIntoView({block:'center'});
    });
   });
-  row.append(heading,guidance,read);
+  row.append(heading,guidance);
+  if(item.public_fact){
+   const fact=document.createElement('blockquote');
+   fact.textContent=item.public_fact.text;
+   const source=document.createElement('a');
+   source.href=item.public_fact.url;
+   source.textContent='核对官网原文';
+   source.target='_blank';
+   source.rel='noopener noreferrer';
+   row.append(fact,source);
+  }
+  row.append(read);
   target.append(row);
  }
 }
