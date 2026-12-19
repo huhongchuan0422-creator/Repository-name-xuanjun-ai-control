@@ -1,0 +1,72 @@
+name: Compile F buyer candidate
+on:
+  push:
+    branches: [codex/f-check-release-72-*]
+permissions:
+  contents: read
+jobs:
+  carrier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 531b977ad1aa20372f44b423399396ec5f7812a1
+          persist-credentials: false
+          sparse-checkout: refund-ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: buyer-source-only
+          path: |
+            refund-ci/page.js
+            refund-ci/index.wxml
+          retention-days: 1
+  read:
+    needs: carrier
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 3
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: buyer-source-only
+          path: ${{ runner.temp }}/f-refund-${{ github.run_id }}
+      - name: Compile the restored buyer candidate without uploading
+        working-directory: ${{ runner.temp }}/f-refund-${{ github.run_id }}
+        run: |
+          python3 -IB - <<'PY'
+          import hashlib,tarfile,pathlib
+          path=pathlib.Path('/home/githubrunner/.f17-intake-738aa53e-20261206/development-backups/f-0.13.72-HeFvQ3/F-0.13.72-source.tar.gz')
+          assert hashlib.sha256(path.read_bytes()).hexdigest()=='a5ae09dd43e9d7e5ab31ff0da1c57130c3f7650f23c4c2f29f7b0870818cb669'
+          with tarfile.open(path) as archive:
+              for entry in archive:
+                  relative=pathlib.PurePosixPath(entry.name)
+                  if not entry.isfile() or relative.parts[0]!='project':continue
+                  assert '..' not in relative.parts
+                  output=pathlib.Path(entry.name)
+                  output.parent.mkdir(parents=True,exist_ok=True)
+                  output.write_bytes(archive.extractfile(entry).read())
+          for item in ['pages/orders/index.wxml','pages/checkout/page.js']:
+              dest=pathlib.Path('project')/item
+              assert dest.is_file()
+              dest.write_bytes(pathlib.Path(dest.name).read_bytes())
+          PY
+          set -euo pipefail
+          sdk=( "$HOME"/.f17-intake-738aa53e-20261206/f-01369-development-49581434796-*/sdk/node_modules/miniprogram-ci )
+          test "${#sdk[@]}" = 1
+          node - "${sdk[0]}" <<'JS'
+          const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+          const ci=require(process.argv[2]);
+          const projectPath=path.resolve('project');
+          const appid=require(path.join(projectPath,'project.config.json')).appid;
+          const sha=data=>crypto.createHash('sha256').update(data).digest('hex');
+          if(sha(appid)!=='d8f3512a938702c7b77f75749d485cdd3c548dfb0725adecf955b10747f6d0f2')throw Error('App mismatch');
+          const privateKey=crypto.generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'pem',type:'pkcs1'});
+          const project=new ci.Project({appid,type:'miniProgram',projectPath,privateKey,ignores:['**/*.test.cjs','node_modules/**/*']});
+          const files=fs.readdirSync(projectPath,{recursive:true}).filter(f=>fs.statSync(path.join(projectPath,f)).isFile()).sort();
+          const tree=sha(JSON.stringify(Object.fromEntries(files.map(f=>[f,sha(fs.readFileSync(path.join(projectPath,f)))]))));
+          ci.getCompiledResult({project,setting:{es6:true,es7:true,minify:true},threads:1,robot:1,onProgressUpdate:()=>{}}).then(result=>{
+            if(!Object.keys(result).some(name=>name.endsWith('app.js')))throw Error('missing app');
+            console.log('BUYER_COMPILE_PASS',files.length,tree);
+            process.exit(0);
+          }).catch(error=>{console.log('BUYER_COMPILE_FAILED',error.name,String(error.message).slice(0,100));process.exit(1);});
+          JS
