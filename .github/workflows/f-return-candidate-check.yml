@@ -5,9 +5,10 @@ on:
 permissions:
   contents: read
 jobs:
-  compile:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m compileall -q refund-ci
+      - run: python3 refund-ci/check_return_review.py
       - run: node --check refund-ci/page.js && node --check refund-ci/portal-mall-refunds.js
