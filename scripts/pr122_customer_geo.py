@@ -275,7 +275,7 @@ class Geo:
                 'sampling_revision':sampling['revision'],'settings':settings,
                 'question_set_sha256':digest,'execution_plan':plan}
 
-    def latest_search(self, project_id):
+    def latest_search(self, project_id, *, current_brand=None):
         row = self.c.db.execute(
             'SELECT run_id,state,created_at,payload FROM geo_search_runs WHERE project=? ORDER BY rowid DESC LIMIT 1',
             (project_id,)).fetchone()
@@ -286,6 +286,9 @@ class Geo:
             (project_id,row['run_id'])).fetchall()
         run_id = row['run_id']
         plan = json.loads(self.c.decrypt(row['payload'],'geo-search-run:'+project_id+':'+run_id))
+        if current_brand is not None and row['state'] not in ('QUEUED','RUNNING','UNKNOWN'):
+            if (plan.get('brand_name'),plan['brand_website']) != (current_brand['name'],current_brand['website']):
+                return None
         planned_ids = [question['id'] for question in plan['execution_plan']['questions']]
         received_ids = [receipt['question_id'] for receipt in receipts]
         skipped_ids = {item['question_id'] for item in self.c.db.execute(
@@ -306,7 +309,7 @@ class Geo:
     def search_readiness(self, project, brand, sampling, entitlement):
         settings = sampling['settings'] or entitlement['sampling_default']
         digest = entitlement['sampling_question_sets'].get(settings['question_set']) if settings else None
-        latest = self.latest_search(project['id'])
+        latest = self.latest_search(project['id'],current_brand=brand)
         plan, requested = None, None
         if latest and latest['state']=='UNKNOWN':
             reason = 'GEO_SEARCH_RUN_OUTCOME_UNKNOWN'
@@ -825,8 +828,13 @@ class Geo:
                 if form['website'] != '':safe_text(form['website'],2000)
                 if not form['name'].strip() or (form['website'] and not form['website'].startswith('https://')):
                     raise ValueError('GEO_BRAND_INPUT')
-                old_brand = self.c.db.execute('SELECT revision FROM geo_brand WHERE project=?', (p['id'],)).fetchone()
-                revision = old_brand[0]+1 if old_brand else 1
+                old_brand = self.brand(p)
+                if old_brand and any(old_brand[key]!=form[key] for key in ('name','website')):
+                    pending = self.c.db.execute('SELECT state FROM geo_search_runs WHERE project=? ORDER BY rowid DESC LIMIT 1',
+                                                (p['id'],)).fetchone()
+                    if pending and pending['state'] in ('QUEUED','RUNNING','UNKNOWN'):
+                        raise Conflict('GEO_SEARCH_RUN_OUTCOME_UNKNOWN' if pending['state']=='UNKNOWN' else 'GEO_SEARCH_RUN_ACTIVE')
+                revision = old_brand['revision']+1 if old_brand else 1
                 self.c.db.execute('INSERT OR REPLACE INTO geo_brand VALUES(?,?,?)', (p['id'],revision,self.c.encrypt(canonical(form), 'geo-brand:'+p['id'])))
                 self.c.db.execute('DELETE FROM geo_site_checks WHERE project=?',(p['id'],))
                 if entitlement.get('site_check_url') and entitlement['site_check_url'].rstrip('/')==form['website'].rstrip('/'):

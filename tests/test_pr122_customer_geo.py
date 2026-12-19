@@ -233,6 +233,18 @@ class GeoTests(unittest.TestCase):
   snapshot=self.c.geo.snapshot(self.owner,self.scope)
   self.assertEqual(snapshot['diagnosis_run']['run_id'],result['run_id'])
   self.assertEqual(snapshot['diagnosis_run']['state'],'QUEUED')
+  change={**self.cmd,'form':{**self.cmd['form'],'name':'另一个品牌'}}
+  for state in ('QUEUED','RUNNING','UNKNOWN'):
+   self.c.db.execute('UPDATE geo_search_runs SET state=? WHERE run_id=?',(state,result['run_id']))
+   with self.assertRaisesRegex(Conflict,'GEO_SEARCH_RUN_'):
+    self.c.geo.command(self.owner,{**change,'idempotency_key':'switch-brand-'+state.lower()})
+  self.c.db.execute("UPDATE geo_search_runs SET state='COMPLETED' WHERE run_id=?",(result['run_id'],))
+  self.c.geo.command(self.owner,{**change,'idempotency_key':'switch-brand-complete'})
+  changed=self.c.geo.snapshot(self.owner,self.scope)
+  self.assertNotIn('diagnosis_run',changed)
+  self.assertTrue(changed['actions']['REFRESH_DIAGNOSIS'])
+  self.assertEqual(self.c.geo.latest_search('project-a')['run_id'],result['run_id'])
+  self.assertEqual(reservations,[result['run_id']])
   self.assertFalse(snapshot['actions']['REFRESH_DIAGNOSIS'])
   self.assertEqual(snapshot['diagnosis']['status'],'NOT_CONNECTED')
 
