@@ -494,11 +494,14 @@ function hydrateSearchComparison(window,document,getRuntime){
  submit.className='primary';
  status.setAttribute('role','status');
  form.append(advanced,submit,status);
- card.append(title,form);
+ const evidence=document.createElement('div');
+ evidence.className='geo-paired-evidence';
+ card.append(title,form,evidence);
  anchor.insertAdjacentElement('afterend',card);
  form.addEventListener('submit',async event=>{
   event.preventDefault();
   if(submit.disabled)return;
+  evidence.replaceChildren();
   const fields=new window.FormData(form);
   submit.disabled=true;
   status.textContent='正在比较同一范围的问题。';
@@ -518,6 +521,60 @@ function hydrateSearchComparison(window,document,getRuntime){
      +(result.public_release?'两轮之间已核验发布回执 '+result.public_release.release_id+'。'
        :'这两轮尚未绑定同一笔正式发布回执。')+' 引用正文与发布影响待核。'
     :'两轮没有同时具备有效搜索回执的同题样本。';
+   if(result.status!=='READY'||!result.paired_question_ids?.length)return;
+   const select=document.createElement('select');
+   select.setAttribute('aria-label','可比题号');
+   for(const id of result.paired_question_ids)select.add(new window.Option(id,id));
+   const read=document.createElement('button');
+   read.type='button';
+   read.textContent='查看两轮原回答';
+   const answers=document.createElement('div');
+   answers.setAttribute('aria-live','polite');
+   evidence.append(select,read,answers);
+   select.addEventListener('change',()=>answers.replaceChildren());
+   read.addEventListener('click',async()=>{
+    const qid=select.value;
+    read.disabled=true;
+    answers.textContent='正在读取两轮证据…';
+    try{
+     const pair=await Promise.all([result.before_run_id,result.after_run_id].map(run_id=>
+      r.service.searchReceipt({project_id:r.project.id,tenant_id:r.project.tenant,
+       customer_id:r.project.customer||null,run_id,question_id:qid})));
+     if(!answers.isConnected||select.value!==qid||getRuntime()!==current)return;
+     answers.replaceChildren();
+     const question=document.createElement('h3');
+     question.textContent=pair[0].question;
+     answers.append(question);
+     pair.forEach((receipt,index)=>{
+      const group=document.createElement('section');
+      const heading=document.createElement('h4');
+      heading.textContent=index===0?'前一轮':'后一轮';
+      group.append(heading);
+      group.style.overflowWrap='anywhere';
+      for(const part of receipt.answers){
+       const text=document.createElement('p');
+       text.style.whiteSpace='pre-wrap';
+       text.textContent=part.text;
+       group.append(text);
+       for(const citation of part.annotations||[]){
+        if(citation.type!=='url_citation')continue;
+        let url;
+        try{url=new window.URL(citation.url)}catch{continue}
+        if(!['http:','https:'].includes(url.protocol)||url.username||url.password)continue;
+        const link=document.createElement('a');
+        link.href=url.href;
+        link.target='_blank';
+        link.rel='noopener noreferrer';
+        link.textContent=citation.title||url.href;
+        group.append(link,document.createElement('br'));
+       }
+      }
+      answers.append(group);
+     });
+    }catch{
+     if(select.value===qid)answers.textContent='无法读取两轮回答，请核对项目访问权限。';
+    }finally{read.disabled=false}
+   });
   }catch(error){
    status.textContent=error?.status===409?'两轮尚未完成或采样条件不同，暂无法比较。'
     :'无法读取对应轮次，请核对运行号和项目权限。';

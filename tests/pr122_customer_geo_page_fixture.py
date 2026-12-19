@@ -61,7 +61,7 @@ try:
    fixture.admit(revision=revision,**draft_scope)
    catalog=SearchCatalog({
     'profiles':{profile['id']:{'model':'synthetic-search-model','budget_ref':'synthetic-browser-budget',
-                             'max_questions':1,'max_calls':2,'max_output_tokens':100}},
+                             'max_questions':1,'max_calls':3,'max_output_tokens':100}},
     'question_sets':{qset:str(source)},'markets':{'not fixed':None},'api_key':'synthetic-only',
    },transport=synthetic_response)
    fixture.c.geo.search_catalog=catalog

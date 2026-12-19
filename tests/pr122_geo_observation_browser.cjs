@@ -232,6 +232,18 @@ async function check(browser, width) {
   const comparison=page.locator('#geo-search-comparison');
   await comparison.getByRole('button',{name:'对比上一轮'}).click();
   await comparison.getByText(/尚无可对比的两轮记录/).waitFor();
+  await page.evaluate(()=>window.go('diagnosis'));
+  await brand.getByRole('button',{name:'开始 AI 诊断'}).click();
+  await brand.getByText(/已有诊断任务等待执行或回执/).waitFor();
+  assert.equal((await control('drain-search-fixture')).state,'COMPLETED');
+  await page.reload();
+  await page.locator('#geo-runtime-guard').waitFor({state:'detached'});
+  await page.evaluate(()=>window.go('results'));
+  await comparison.getByRole('button',{name:'对比上一轮'}).click();
+  await comparison.getByText(/可比 1 \/ 1 题/).waitFor();
+  await comparison.getByRole('button',{name:'查看两轮原回答'}).click();
+  await comparison.getByRole('heading',{name:'后一轮'}).waitFor();
+  assert.equal(await comparison.getByRole('link',{name:'Example about'}).count(),2);
   assert.deepEqual(errors,[]);
   console.log('V7 brand save, diagnosis, plan, evidence and baseline check passed at viewport '+width);
  } finally {
