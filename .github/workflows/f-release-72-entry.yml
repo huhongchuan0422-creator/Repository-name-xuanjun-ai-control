@@ -1,0 +1,21 @@
+name: Check F developer release buyer entry
+on:
+  push:
+    branches: [codex/f-check-release-72-*]
+permissions: {}
+jobs:
+  read:
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 3
+    steps:
+      - name: Inspect source of uploaded buyer page
+        run: |
+          python3 -IB - <<'PY'
+          import hashlib,tarfile,pathlib
+          path=pathlib.Path('/home/githubrunner/.f17-intake-738aa53e-20261206/development-backups/f-0.13.72-HeFvQ3/F-0.13.72-source.tar.gz')
+          assert hashlib.sha256(path.read_bytes()).hexdigest()=='a5ae09dd43e9d7e5ab31ff0da1c57130c3f7650f23c4c2f29f7b0870818cb669'
+          with tarfile.open(path) as archive:
+              for name in ['pages/orders/index.wxml','pages/checkout/page.js','session.js']:
+                  text=archive.extractfile('project/'+name).read().decode()
+                  print('BUYER_ENTRY',name, [key for key in ['openMallRefund','refund_current','refund_apply','申请售后','申请退货退款','申请退款','AWAITING_RETURN'] if key in text])
+          PY
