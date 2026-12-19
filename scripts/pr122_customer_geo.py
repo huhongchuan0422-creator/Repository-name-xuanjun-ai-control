@@ -310,6 +310,29 @@ class Geo:
                           (project['id'],run_id,uid,'QUEUED',self.c.now(),payload))
         return run_id
 
+    def optimization_review(self, project_id, brand, run):
+        if not brand or run['state'] not in ('COMPLETED','PARTIAL'):
+            return []
+        run_id = run['run_id']
+        payload = self.c.db.execute(
+            'SELECT payload FROM geo_search_runs WHERE project=? AND run_id=?',
+            (project_id,run_id)).fetchone()[0]
+        plan = json.loads(self.c.decrypt(payload,'geo-search-run:'+project_id+':'+run_id))
+        if plan.get('brand_name')!=brand['name'] or plan['brand_website']!=brand['website']:
+            return []
+        host = urlsplit(brand['website']).hostname
+        items = []
+        for row in self.c.db.execute(
+                'SELECT question_id,payload FROM geo_search_receipts WHERE project=? AND run_id=? ORDER BY rowid',
+                (project_id,run_id)):
+            qid = row['question_id']
+            aad = 'geo-search-receipt:'+project_id+':'+run_id+':'+qid
+            receipt = json.loads(self.c.decrypt(row['payload'],aad))
+            signal = search_signal(receipt,host)
+            if signal in ('OFFICIAL_HOST_REVIEW','NO_OFFICIAL_HOST_CITATION'):
+                items.append({'question_id':qid,'question':receipt['question'],'source_review':signal})
+        return items
+
     def snapshot(self, uid, body):
         if type(body) is not dict or set(body) != {'project_id','tenant_id','customer_id'}:
             raise ValueError('GEO_SNAPSHOT_FIELDS')
@@ -335,6 +358,7 @@ class Geo:
                 result['diagnosis_start'] = readiness
                 if latest:
                     result['diagnosis_run'] = latest
+                    result['optimization_review'] = self.optimization_review(p['id'],brand,latest)
                 actions['REFRESH_DIAGNOSIS'] = readiness['status']=='READY' and actions['SAVE_BRAND']
             # Missing real sampling/version/usage providers stay missing, not mock READY.
             for domain in ('diagnosis','task','versions','results','next_round','billing_usage'):

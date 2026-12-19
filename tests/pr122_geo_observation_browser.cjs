@@ -193,7 +193,12 @@ async function check(browser, width) {
   await runPanel.getByRole('button',{name:'查看本题原回答'}).click();
   await runPanel.getByText('已读取本题原回答。',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);
-  console.log('V7 same-tab Center brand save, diagnosis and evidence passed at viewport '+width);
+  await page.evaluate(()=>window.go('plan'));
+  await page.locator('#geo-review-items').getByRole('button',{name:'查看回答和来源'}).click();
+  await runPanel.getByText('已读取本题原回答。',{exact:true}).waitFor();
+  assert.equal(await runPanel.getByRole('link',{name:'Example about'}).getAttribute('href'),'https://example.invalid/about');
+  assert.deepEqual(errors,[]);
+  console.log('V7 same-tab Center brand save, diagnosis, plan and evidence passed at viewport '+width);
  } finally {
   await context.close();
   child.stdin.end();

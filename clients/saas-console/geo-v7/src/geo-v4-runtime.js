@@ -515,6 +515,42 @@ function hydrateSearchComparison(window,document,getRuntime){
  });
 }
 
+function hydrateOptimizationReview(window,document,runtime){
+ const target=document.querySelector('#geo-review-items');
+ if(!target)return;
+ const items=runtime.snapshot?.optimization_review||[];
+ const fallback=target.nextElementSibling;
+ if(fallback)fallback.hidden=items.length>0;
+ target.replaceChildren();
+ for(const item of items){
+  const row=document.createElement('article');
+  const heading=document.createElement('h3');
+  const guidance=document.createElement('p');
+  const read=document.createElement('button');
+  heading.textContent=item.question;
+  guidance.textContent=item.source_review==='OFFICIAL_HOST_REVIEW'
+   ?'回答提到了官网链接。核对引用段落能否支持回答，再判断是否需要改稿。'
+   :'回答缺少官网引用。检查对应的公开页面是否直接回答了这个问题。';
+  read.type='button';
+  read.textContent='查看回答和来源';
+  read.addEventListener('click',()=>{
+   window.go('diagnosis');
+   window.requestAnimationFrame(()=>{
+    const panel=document.querySelector('#geo-search-receipts');
+    if(!panel||panel.dataset.run!==runtime.snapshot.diagnosis_run.run_id)return;
+    const question=panel.querySelector('select');
+    question.value=item.question_id;
+    if(question.value!==item.question_id)return;
+    panel.open=true;
+    panel.querySelector('[data-read-answer]').click();
+    panel.scrollIntoView({block:'center'});
+   });
+  });
+  row.append(heading,guidance,read);
+  target.append(row);
+ }
+}
+
 function hydrateSearchReceipts(window,document,getRuntime,refresh){
  const anchor=document.querySelector('#issuelist');
  const r=getRuntime(),run=r?.snapshot?.diagnosis_run;
@@ -529,6 +565,7 @@ function hydrateSearchReceipts(window,document,getRuntime,refresh){
  existing?.remove();
  const panel=document.createElement('details');
  panel.id='geo-search-receipts';
+ panel.dataset.run=run.run_id;
  panel.dataset.scope=key;
  panel.open=wasOpen;
  const summary=document.createElement('summary');
@@ -550,6 +587,7 @@ function hydrateSearchReceipts(window,document,getRuntime,refresh){
  const read=document.createElement('button');
  read.type='button';
  read.textContent='查看本题原回答';
+ read.dataset.readAnswer='true';
  read.hidden=!select.options.length;
  const status=document.createElement('p'),body=document.createElement('pre'),links=document.createElement('ul');
  const guidance=document.createElement('p');
@@ -814,6 +852,7 @@ export async function installGeoV4Runtime({window=globalThis.window,document=glo
   try {
    applyGeoRuntimeView(document,current);
    guards?.hydrateButtons();
+   hydrateOptimizationReview(window,document,current);
   } finally {
    observer?.observe(document.body,observationOptions);
   }
