@@ -32,6 +32,7 @@ export async function loadGeoRuntime({api=makeApi(),service=globalThis[GEO_SERVI
    :'ACCOUNT_SERVICE_ERROR';
   return closed(mode,null,null,error);
  }
+ if(me?.account_status==='VERIFIED'&&!Object.hasOwn(me,'projects'))return closed('LOGIN_ONLY',null,me);
  const selected=resolveGeoProject(me,search);if(selected.status!=='READY')return closed(selected.status,null,me);
  const p=selected.project,tenant=typeof p.tenant==='string'&&p.tenant?p.tenant:null;
  if(!tenant)return closed('TENANT_UNKNOWN',p,me);
@@ -61,6 +62,7 @@ export function geoRuntimeNotice(r){
  switch(r?.mode){
   case 'LOADING': return '正在读取 GEO 状态';
   case 'SIGNED_OUT': return '请先登录后查看 GEO 服务';
+  case 'LOGIN_ONLY': return '账号已登录。GEO 服务尚未接入。';
   case 'ACCOUNT_ACCESS_DENIED': return '账户身份校验未通过，请检查登录状态或账户权限';
   case 'ACCOUNT_ROUTE_UNAVAILABLE': return '账户入口暂不可用，请稍后重试';
   case 'ACCOUNT_SERVICE_ERROR': return '暂时无法核对账户，请检查网络或稍后重试';
@@ -76,6 +78,21 @@ export function geoRuntimeNotice(r){
   case 'NOT_READY': return r.state?.service_label||'GEO 服务当前不可执行';
   case 'CONNECTED': {
    const snapshot=r.snapshot||{};
+   const run=snapshot.diagnosis_run;
+   if(run?.state==='UNKNOWN')return '上一轮有请求结果待核对，请查看逐题回执。';
+   if(run?.state==='STOPPED_AUTHORITY')return '项目权限已变化，本轮采样已停止。';
+   if(run?.state==='QUEUED'||run?.state==='RUNNING'){
+    return '正在采样，已收到 '+run.receipts+' / '+run.planned_questions+' 道题的回执。';
+   }
+   if(ready(snapshot.metrics)&&snapshot.metrics.valid_answers){
+    return '本轮有 '+snapshot.metrics.valid_answers.value+' 条有效回答，可在行动计划中核对来源。';
+   }
+   if(snapshot.diagnosis_start?.status==='READY'&&snapshot.actions?.REFRESH_DIAGNOSIS){
+    return '已连接当前项目，可以开始 AI 诊断。';
+   }
+   if(snapshot.diagnosis_start?.reason==='BRAND_WEBSITE_REQUIRED'){
+    return '填写品牌名称和官网，保存后查看诊断范围。';
+   }
    if(['diagnosis','task','results'].every(name=>!ready(snapshot[name]))){
     if(snapshot.actions?.IMPORT_OBSERVATION===true)return '已连接当前项目，可以录入人工观察。自动诊断、优化任务和效果数据暂未接入。';
     if(snapshot.actions?.SAVE_BRAND===true)return '已连接当前项目，可以保存品牌资料。自动诊断、优化任务和效果数据暂未接入。';
