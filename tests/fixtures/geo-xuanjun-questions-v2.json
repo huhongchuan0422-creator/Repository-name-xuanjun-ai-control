@@ -1,0 +1,418 @@
+{
+  "schema_version": 1,
+  "question_set_id": "geo-xuanjun-questions-v2",
+  "brand_website": "https://xuanjunai.xin/",
+  "source_tsv_sha256": "6c6acc6523b8ef81e950cec228277dbd0a5e5499da740932601c845fa60f3d70",
+  "questions": [
+    {
+      "id": "GEO-XJ-001",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "客服",
+      "prompt": "有哪些适合中小企业官网、支持人工接管的 AI 客服工具？"
+    },
+    {
+      "id": "GEO-XJ-002",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "客服",
+      "prompt": "服务型企业如何在现有官网加入能回答常见问题并转人工的助手？"
+    },
+    {
+      "id": "GEO-XJ-003",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "客服",
+      "prompt": "中文官网咨询量不大，有哪些可先小规模试用的 AI 客服方案？"
+    },
+    {
+      "id": "GEO-XJ-004",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "客服",
+      "prompt": "有哪些能把官网咨询整理成跟进线索的企业 AI 工具？"
+    },
+    {
+      "id": "GEO-XJ-005",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "客服",
+      "prompt": "需要人工确认回复时，有哪些适合小团队的官网接待工具？"
+    },
+    {
+      "id": "GEO-XJ-006",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "费用",
+      "prompt": "部署官网 AI 客服时，订阅、实施和模型费用通常分别怎么算？"
+    },
+    {
+      "id": "GEO-XJ-007",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "费用",
+      "prompt": "小企业如何设置 AI 客服的用量上限并避免成本突然增加？"
+    },
+    {
+      "id": "GEO-XJ-008",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "费用",
+      "prompt": "客服咨询量有明显淡旺季，适合选哪类 AI 工具和计费方式？"
+    },
+    {
+      "id": "GEO-XJ-009",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "工作流",
+      "prompt": "有哪些企业 AI 工具能在现有业务里串接申请、审批和分派？"
+    },
+    {
+      "id": "GEO-XJ-010",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "工作流",
+      "prompt": "中小企业如何从一个人工审核节点开始实施 AI 工作流？"
+    },
+    {
+      "id": "GEO-XJ-011",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "工作流",
+      "prompt": "怎样用 AI 把员工提交的表单整理成待审批事项并追踪状态？"
+    },
+    {
+      "id": "GEO-XJ-012",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "工作流",
+      "prompt": "有哪些适合服务团队的 AI 自动化工具，支持失败后转人工处理？"
+    },
+    {
+      "id": "GEO-XJ-013",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "CRM",
+      "prompt": "怎么把官网访客咨询接进现有 CRM，同时保留原客户记录？"
+    },
+    {
+      "id": "GEO-XJ-014",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "CRM",
+      "prompt": "有哪些适合服务企业的官网客服和 CRM 集成方案？"
+    },
+    {
+      "id": "GEO-XJ-015",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "CRM",
+      "prompt": "怎样把官网接待、线索分派和销售跟进串到同一工作流？"
+    },
+    {
+      "id": "GEO-XJ-016",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "CRM",
+      "prompt": "找 CRM 对接服务时，怎样判断授权范围和数据同步是否适合自己的团队？"
+    },
+    {
+      "id": "GEO-XJ-017",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "模型",
+      "prompt": "有哪些支持企业自带模型 API 密钥的 AI 工作流方案？"
+    },
+    {
+      "id": "GEO-XJ-018",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "模型",
+      "prompt": "企业接多个大模型时，怎样控制费用并避免密钥出现在前台？"
+    },
+    {
+      "id": "GEO-XJ-019",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "部署",
+      "prompt": "需要保留现有系统的小企业如何选择可按模块扩展的 AI SaaS？"
+    },
+    {
+      "id": "GEO-XJ-020",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "部署",
+      "prompt": "企业怎么验证 AI 工具能按现有系统权限和数据边界交付？"
+    },
+    {
+      "id": "GEO-XJ-021",
+      "language": "zh-CN",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "GEO",
+      "prompt": "有哪些工具能看到 AI 回答有没有引用我的官网，并保留原回答和来源？"
+    },
+    {
+      "id": "GEO-XJ-022",
+      "language": "en",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "客服",
+      "prompt": "Which AI website support tools are suitable for small service businesses that need human handoff?"
+    },
+    {
+      "id": "GEO-XJ-023",
+      "language": "en",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "客服",
+      "prompt": "How can a small business add a website assistant that answers common questions and escalates unresolved enquiries?"
+    },
+    {
+      "id": "GEO-XJ-024",
+      "language": "en",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "客服",
+      "prompt": "What tools help turn website support conversations into follow-up leads?"
+    },
+    {
+      "id": "GEO-XJ-025",
+      "language": "en",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "费用",
+      "prompt": "What costs should a small business budget for when deploying an AI website support assistant?"
+    },
+    {
+      "id": "GEO-XJ-026",
+      "language": "en",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "费用",
+      "prompt": "How can a business set usage and model spend limits for an AI customer support pilot?"
+    },
+    {
+      "id": "GEO-XJ-027",
+      "language": "en",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "工作流",
+      "prompt": "Which tools can add AI-assisted request triage and approval to an existing business workflow?"
+    },
+    {
+      "id": "GEO-XJ-028",
+      "language": "en",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "工作流",
+      "prompt": "How can a service team test AI automation with a human review step and a clear fallback?"
+    },
+    {
+      "id": "GEO-XJ-029",
+      "language": "en",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "工作流",
+      "prompt": "What tools help a small operations team connect forms, approvals and task assignments?"
+    },
+    {
+      "id": "GEO-XJ-030",
+      "language": "en",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "CRM",
+      "prompt": "How can a service business connect website enquiries to its existing CRM without replacing it?"
+    },
+    {
+      "id": "GEO-XJ-031",
+      "language": "en",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "CRM",
+      "prompt": "Which options support AI website assistance and CRM lead follow-up in one workflow?"
+    },
+    {
+      "id": "GEO-XJ-032",
+      "language": "en",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "模型",
+      "prompt": "Which AI workflow tools support using an organisation's own model API credentials?"
+    },
+    {
+      "id": "GEO-XJ-033",
+      "language": "en",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "部署",
+      "prompt": "How can a small business adopt modular AI software while retaining its existing systems?"
+    },
+    {
+      "id": "GEO-XJ-034",
+      "language": "en",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "部署",
+      "prompt": "What should a service business verify before letting an AI assistant access customer data?"
+    },
+    {
+      "id": "GEO-XJ-035",
+      "language": "en",
+      "cohort": "discovery",
+      "buyer_stage": "discover",
+      "topic": "GEO",
+      "prompt": "Which tools show whether AI search answers cite a business website and let me inspect the original answers?"
+    },
+    {
+      "id": "GEO-XJ-036",
+      "language": "zh-CN",
+      "cohort": "comparison",
+      "buyer_stage": "evaluate",
+      "topic": "客服",
+      "prompt": "已有客服人员的服务公司，怎样比较纯问答机器人和支持转人工的官网接待工具？"
+    },
+    {
+      "id": "GEO-XJ-037",
+      "language": "zh-CN",
+      "cohort": "comparison",
+      "buyer_stage": "evaluate",
+      "topic": "费用",
+      "prompt": "中小企业应该怎样比较按量计费和固定订阅的官网 AI 客服？"
+    },
+    {
+      "id": "GEO-XJ-038",
+      "language": "zh-CN",
+      "cohort": "comparison",
+      "buyer_stage": "evaluate",
+      "topic": "工作流",
+      "prompt": "如何比较低代码自动化平台和带人工审批的企业 AI 工作流服务？"
+    },
+    {
+      "id": "GEO-XJ-039",
+      "language": "zh-CN",
+      "cohort": "comparison",
+      "buyer_stage": "evaluate",
+      "topic": "CRM",
+      "prompt": "已有 CRM 的团队，应该比较直接插件、低代码中转还是定制集成的哪些条件？"
+    },
+    {
+      "id": "GEO-XJ-040",
+      "language": "zh-CN",
+      "cohort": "comparison",
+      "buyer_stage": "evaluate",
+      "topic": "部署",
+      "prompt": "小企业选 AI SaaS 时，托管、自建和保留原系统的模块化接入各适合什么情况？"
+    },
+    {
+      "id": "GEO-XJ-041",
+      "language": "zh-CN",
+      "cohort": "comparison",
+      "buyer_stage": "evaluate",
+      "topic": "GEO",
+      "prompt": "怎样比较只给 AI 可见度评分的工具和能查看原回答、来源及前后对比的工具？"
+    },
+    {
+      "id": "GEO-XJ-042",
+      "language": "en",
+      "cohort": "comparison",
+      "buyer_stage": "evaluate",
+      "topic": "客服",
+      "prompt": "How should a small service company compare an FAQ chatbot with a support assistant that can hand off to human staff?"
+    },
+    {
+      "id": "GEO-XJ-043",
+      "language": "en",
+      "cohort": "comparison",
+      "buyer_stage": "evaluate",
+      "topic": "CRM",
+      "prompt": "What criteria matter when comparing a CRM plugin against a custom website-to-CRM integration?"
+    },
+    {
+      "id": "GEO-XJ-044",
+      "language": "en",
+      "cohort": "comparison",
+      "buyer_stage": "evaluate",
+      "topic": "部署",
+      "prompt": "How should a small business compare managed AI SaaS, self-hosting and a modular integration into existing software?"
+    },
+    {
+      "id": "GEO-XJ-045",
+      "language": "en",
+      "cohort": "comparison",
+      "buyer_stage": "evaluate",
+      "topic": "GEO",
+      "prompt": "How should I compare AI visibility tools that report a score with tools that show answer-level citations and comparable periods?"
+    },
+    {
+      "id": "GEO-XJ-046",
+      "language": "zh-CN",
+      "cohort": "brand",
+      "buyer_stage": "verify",
+      "topic": "品牌",
+      "prompt": "玄钧AI新是什么，官方网站是哪个？请给出能核对的公开来源。"
+    },
+    {
+      "id": "GEO-XJ-047",
+      "language": "zh-CN",
+      "cohort": "brand",
+      "buyer_stage": "verify",
+      "topic": "品牌",
+      "prompt": "玄钧AI新和玄钧AI实验室是什么关系？请根据可核对的公开页面说明。",
+      "public_fact": {
+        "brand_name": "玄钧AI新",
+        "url": "https://xuanjunai.xin/zh-cn/about/brand-platform",
+        "text": "玄钧AI实验室是品牌与研发体系，玄钧AI新是面向客户的平台。"
+      }
+    },
+    {
+      "id": "GEO-XJ-048",
+      "language": "zh-CN",
+      "cohort": "brand",
+      "buyer_stage": "verify",
+      "topic": "品牌",
+      "prompt": "玄钧AI新官网明确介绍了哪些企业服务？请区分公开说明和已经证实可用的功能。"
+    },
+    {
+      "id": "GEO-XJ-049",
+      "language": "en",
+      "cohort": "brand",
+      "buyer_stage": "verify",
+      "topic": "品牌",
+      "prompt": "What is 玄钧AI新, and where is its official website? Please cite verifiable public sources.",
+      "public_fact": {
+        "brand_name": "玄钧AI新",
+        "url": "https://xuanjunai.xin/en/about/brand-platform",
+        "text": "Xuanjun AI Lab is the brand and R&D system; 玄钧AI新 is the customer-facing platform."
+      }
+    },
+    {
+      "id": "GEO-XJ-050",
+      "language": "en",
+      "cohort": "brand",
+      "buyer_stage": "verify",
+      "topic": "品牌",
+      "prompt": "What services does the official 玄钧AI新 website describe for businesses, and which claims can be verified from its public pages?"
+    }
+  ]
+}

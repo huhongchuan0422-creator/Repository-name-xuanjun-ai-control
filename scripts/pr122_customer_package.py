@@ -21,6 +21,7 @@ def build(output,commit,tree):
     paths.update({'tests/test_crm_metric_compat_0959.py','tests/test_crm_storage_import_boundary_1010.py','tests/test_customer_factory_serve_1042.py'})
     paths.update({'tests/test_customer_mail_worker_drain.py'})
     paths.add('scripts/community_license_region_areas.json')
+    paths.add('tests/fixtures/geo-xuanjun-questions-v2.json')
     paths.add('docs/development/PR122_CUSTOMER_CENTER_CHANGE_CONTROL_20261016.md')
     paths.add('docs/development/PR122_CUSTOMER_CENTER_IDENTITY_CONTRACT_V1.md')
     paths.update({'docs/development/PR122_CUSTOMER_CENTER_PRIVATE_MATERIALS_RULES_V1_20261016.md','docs/development/PR122_CUSTOMER_CENTER_IMPLEMENTATION_20261016.md','.github/workflows/pr122-customer-center.yml'})

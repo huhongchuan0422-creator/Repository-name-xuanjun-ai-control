@@ -321,6 +321,58 @@ class GeoTests(unittest.TestCase):
   with self.assertRaisesRegex(Unavailable,'GEO_SEARCH_BUDGET_EXHAUSTED'):
    self.c.geo.command(self.owner,{**cmd,'idempotency_key':'synthetic-worker-third'})
 
+ def test_xuanjun_full_bank_two_rounds_with_interleaved_languages(self):
+  from pathlib import Path
+  from scripts.pr122_customer_geo_search import SearchCatalog,run_scheduled
+  raw=(Path(__file__).parent/'fixtures/geo-xuanjun-questions-v2.json').read_bytes()
+  bank=json.loads(raw)
+  source=self.root/'first-case.json'
+  source.write_bytes(raw)
+  source.chmod(0o600)
+  qset=bank['question_set_id']
+  profile={'id':'fixture-search','label':'Synthetic provider'}
+  inputs=[]
+  def transport(url,body,headers):
+   inputs.append(body['input'])
+   return {'id':f'fixture-{len(inputs)}','model':'fixture','status':'completed','output':[
+      {'type':'web_search_call','status':'completed'},
+      {'type':'message','role':'assistant','content':[
+       {'type':'output_text','text':'Synthetic answer','annotations':[]}]}]}
+  self.c.geo.search_catalog=SearchCatalog({
+   'profiles':{profile['id']:{'model':'fixture','budget_ref':'first-case',
+                            'max_questions':30,'max_output_tokens':200,'max_calls':100}},
+   'question_sets':{qset:str(source)},'markets':{'global':None},'api_key':'fixture-only'
+  },transport=transport)
+  self.admit(quota=100,remaining=100,sampling_profiles=[profile],
+             sampling_question_sets={qset:hashlib.sha256(raw).hexdigest()})
+  self.c.geo.command(self.owner,{**self.cmd,'form':{'name':'玄钧AI新','website':bank['brand_website']}})
+  baseline={}
+  for i,language in enumerate(('zh-CN','en','zh-CN','en')):
+   expected=[q for q in bank['questions'] if q['language']==language]
+   self.assertEqual(len(expected),30 if language=='zh-CN' else 20)
+   self.c.geo.command(self.owner,{**self.cmd,'type':'SAVE_SAMPLING','idempotency_key':f'scope-{i}',
+    'form':{'expected_revision':i,'profile_id':profile['id'],'language':language,
+            'market':'global','question_set':qset}})
+   command={**self.cmd,'type':'REFRESH_DIAGNOSIS','idempotency_key':f'run-{i}',
+            'form':{'brand_revision':1,'sampling_revision':i+1}}
+   run_id=self.c.geo.command(self.owner,command)['run_id']
+   start=len(inputs)
+   for index in range(len(expected)):
+    state='COMPLETED' if index+1==len(expected) else 'QUEUED'
+    self.assertEqual(run_scheduled(self.c),{'state':state,'run_id':run_id})
+   self.assertEqual(inputs[start:],[q['prompt'] for q in expected])
+   _,result=self.c.geo.compare_search(self.owner,{**self.scope,'before_run_id':None,'after_run_id':run_id})
+   if language in baseline:
+    self.assertEqual(result['before_run_id'],baseline[language])
+    self.assertEqual(result['paired_question_ids'],[q['id'] for q in expected])
+    self.assertIsNone(result['public_release'])
+   else:
+    self.assertEqual(result['status'],'NO_BASELINE')
+    baseline[language]=run_id
+  self.assertEqual(len(inputs),100)
+  self.assertEqual(self.c.geo.snapshot(self.owner,self.scope)['diagnosis_start']['reason'],
+                   'GEO_SEARCH_BUDGET_EXHAUSTED')
+
  def test_brand_starter_freezes_only_this_projects_brand(self):
   from pathlib import Path
   from scripts.pr122_customer_geo_search import SearchCatalog
