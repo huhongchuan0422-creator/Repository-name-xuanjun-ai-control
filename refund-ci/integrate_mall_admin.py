@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 
-def integrate(source):
+def integrate(source, *, socket_path=None):
     fields = 'FIELDS={\n'
     root_guard = " if authority['kind']!='ROOT':raise Denied('ROOT_ADMIN_MANAGEMENT_REQUIRED')\n"
     if source.count(fields) != 1 or source.count(root_guard) != 1:
@@ -30,6 +30,12 @@ def integrate(source):
   except PermissionError as error:
    raise Denied(str(error)) from error
 """
+    if socket_path is not None:
+        if not isinstance(socket_path, str) or not Path(socket_path).is_absolute() or '..' in Path(socket_path).parts:
+            raise ValueError('Invalid installed portal socket')
+        refund_branch = refund_branch.replace(
+            "path=os.environ.get('COMMUNITY_MALL_SETTINGS_SOCKET','')",
+            "path=" + repr(socket_path), 1)
     source = source.replace(root_guard, root_guard + refund_branch, 1)
     if 'mall_payee_options' in source:
         if source.count(payee_branch) != 1 or source.index(payee_branch) < source.index(root_guard):

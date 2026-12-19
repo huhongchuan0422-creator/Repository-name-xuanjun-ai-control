@@ -285,10 +285,15 @@ class ProviderActions:
         now_policy=self._order_policy(current,now_policy,saved['reference'],saved['kind'])
         if current['scope']!=g['scope'] or self._policy_hash(now_policy)!=self._policy_hash(policy):raise PermissionError('PROVIDER_ACTION_POLICY_CHANGED')
         payload=saved['payload']
-        if data.get('sub_mchid')!=policy['sub_mchid']:raise ValueError('PROVIDER_SUBMERCHANT_MISMATCH')
+        if payload.get('sub_mchid') != policy['sub_mchid']:
+            raise ValueError('PROVIDER_SUBMERCHANT_MISMATCH')
+        # A signed refund response need not echo the request's sub_mchid.
+        if ('sub_mchid' in data or saved['kind'] != 'REFUND') and data.get('sub_mchid') != policy['sub_mchid']:
+            raise ValueError('PROVIDER_SUBMERCHANT_MISMATCH')
         if saved['kind']=='REFUND':
             amount=data.get('amount')
-            if (data.get('out_refund_no')!=saved['provider_reference'] or data.get('out_trade_no')!=payload['out_trade_no']
+            if (not isinstance(data.get('refund_id'), str) or not 1 <= len(data['refund_id']) <= 32
+                    or data.get('out_refund_no')!=saved['provider_reference'] or data.get('out_trade_no')!=payload['out_trade_no']
                     or data.get('transaction_id')!=saved['transaction_id']
                     or type(amount) is not dict or type(amount.get('total')) is not int or type(amount.get('refund')) is not int
                     or amount.get('total')!=payload['amount']['total'] or amount.get('refund')!=payload['amount']['refund']
@@ -316,6 +321,10 @@ class ProviderActions:
         with self.center.tx():
             persisted=self._load(key)
             if persisted is None or persisted['request_hash']!=saved['request_hash']:raise PermissionError('PROVIDER_INTENT_CHANGED')
+            if saved['kind'] == 'REFUND':
+                if persisted.get('wechat_refund_id', data['refund_id']) != data['refund_id']:
+                    raise ValueError('PROVIDER_REFUND_ID_CHANGED')
+                persisted['wechat_refund_id'] = data['refund_id']
             previous=persisted.get('result')
             if previous and previous['status'] in ('SUCCESS','CLOSED','FINISHED') and previous!=result:raise ProviderActionUnknown('TERMINAL_PROVIDER_RESULT_CONFLICT')
             retain_bill_evidence(persisted,bill_evidence)
