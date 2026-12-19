@@ -378,14 +378,14 @@ class Geo:
 
     def optimization_review(self, project_id, brand, run, entitlement):
         if not brand or run['state'] not in ('COMPLETED','PARTIAL'):
-            return []
+            return [],None
         run_id = run['run_id']
         payload = self.c.db.execute(
             'SELECT payload FROM geo_search_runs WHERE project=? AND run_id=?',
             (project_id,run_id)).fetchone()[0]
         plan = json.loads(self.c.decrypt(payload,'geo-search-run:'+project_id+':'+run_id))
         if plan.get('brand_name')!=brand['name'] or plan['brand_website']!=brand['website']:
-            return []
+            return [],None
         host = urlsplit(brand['website']).hostname
         current_digest = entitlement['sampling_question_sets'].get(plan['settings']['question_set'])
         facts = {q['id']:q['public_fact'] for q in plan['execution_plan']['questions']
@@ -425,7 +425,7 @@ class Geo:
                             if qid in cases:
                                 item['case_id'] = cases[qid]
                 items.append(item)
-        return items
+        return items,plan['execution_plan']
 
     @staticmethod
     def review_targets(entitlement, execution):
@@ -442,22 +442,22 @@ class Geo:
         latest = self.latest_search(project['id'])
         if not latest or latest['run_id']!=run_id:
             raise Conflict('GEO_DRAFT_RUN_CHANGED')
-        items = self.optimization_review(project['id'],self.brand(project),latest,entitlement)
+        items,execution = self.optimization_review(project['id'],self.brand(project),latest,entitlement)
         source = next((item for item in items if item['question_id']==qid and 'public_fact' in item),None)
         if source is None:
             raise Denied('GEO_DRAFT_FACT_REQUIRED')
-        row = self.c.db.execute('SELECT payload FROM geo_search_runs WHERE project=? AND run_id=?',
-                                (project['id'],run_id)).fetchone()
-        plan = json.loads(self.c.decrypt(row['payload'],'geo-search-run:'+project['id']+':'+run_id))
-        execution = plan['execution_plan']
-        if for_review:
-            return source,execution
-        if not self.search_catalog or not entitlement['remaining']:
+        if not for_review:
+            self.check_draft_profile(entitlement,execution)
+        return source,execution
+
+    def check_draft_profile(self, entitlement, execution):
+        if not self.search_catalog:
             raise Denied('GEO_DRAFT_UNAVAILABLE')
+        if not entitlement['remaining']:
+            raise Denied('GEO_SEARCH_BUDGET_EXHAUSTED')
         if (execution['profile_id'] not in {p['id'] for p in entitlement['sampling_profiles']}
                 or self.search_catalog.profile(execution['profile_id'])!=execution['profile']):
             raise Denied('GEO_DRAFT_PROFILE_CHANGED')
-        return source,execution
 
     def submit_draft(self, uid, project, entitlement, form):
         from scripts.pr122_customer_changes import Changes
@@ -534,8 +534,8 @@ class Geo:
                         readiness['questions'] = [q['prompt'] for q in plan['execution_plan']['questions']]
                 if latest:
                     result['diagnosis_run'] = latest
-                    result['optimization_review'] = self.optimization_review(p['id'],brand,latest,ent)
-                    reviews = result['optimization_review']
+                    reviews,execution = self.optimization_review(p['id'],brand,latest,ent)
+                    result['optimization_review'] = reviews
                     if reviews:
                         unprompted = [item for item in reviews if 'unprompted_mention' in item]
                         targeted = [item for item in reviews if 'target_cited' in item]
@@ -554,9 +554,16 @@ class Geo:
                     actions['SUBMIT_DRAFT'] = role=='OWNER' and any(
                         item.get('review_target_available') and 'case_id' not in item
                         for item in result['optimization_review'])
-                    actions['GENERATE_DRAFT'] = bool(actions['SAVE_BRAND'] and ent['draft_enabled']
-                        and self.search_catalog and ent['remaining'] and any('public_fact' in item
-                        and 'draft_state' not in item for item in result['optimization_review']))
+                    candidate = next((item for item in reviews if 'public_fact' in item
+                                      and 'draft_state' not in item),None)
+                    if candidate and actions['SAVE_BRAND'] and ent['draft_enabled']:
+                        try:
+                            self.check_draft_profile(ent,execution)
+                            self.search_catalog.check_budget(self.c,p,{**execution,'questions':[candidate]},ent)
+                            actions['GENERATE_DRAFT'] = True
+                        except (Denied,Unavailable) as error:
+                            result['draft_blocked'] = ('BUDGET' if str(error)=='GEO_SEARCH_BUDGET_EXHAUSTED'
+                                                       else 'PROFILE')
                 actions['REFRESH_DIAGNOSIS'] = readiness['status']=='READY' and actions['SAVE_BRAND']
             # Missing real sampling/version/usage providers stay missing, not mock READY.
             for domain in ('diagnosis','task','versions','results','next_round','billing_usage'):
@@ -767,14 +774,16 @@ class Geo:
         for citation in citations:
             if type(citation) is not str or not 0<len(citation)<=2000 or re.search(r'[\s\\]',citation):
                 raise ValueError('GEO_OBSERVATION_CITATION')
-            url = urlsplit(citation)
-            if url.scheme not in ('https','http') or not url.hostname or url.username or url.password:
+            if not citation_key(citation):
                 raise ValueError('GEO_OBSERVATION_CITATION')
         if len(set(citations))!=len(citations):
             raise ValueError('GEO_DUPLICATE_CITATION')
         seed = [project['id'], source_ref, question_id]
         observation_id = hashlib.sha256(canonical(seed)).hexdigest()
-        payload = self.c.encrypt(canonical(form), 'geo-observation:'+project['id']+':'+observation_id)
+        brand = self.brand(project)
+        scope = {k:brand[k] for k in ('name','website','revision')} if brand else None
+        payload = self.c.encrypt(canonical({**form,'recorded_brand':scope}),
+                                 'geo-observation:'+project['id']+':'+observation_id)
         old = self.c.db.execute(
             'SELECT observation_id FROM geo_observations WHERE project=? AND source_ref=? AND question_id=?',
             (project['id'], source_ref, question_id),
@@ -801,14 +810,14 @@ class Geo:
                 return 404, {'error':'GEO_OBSERVATION_NOT_FOUND'}
             payload = self.c.decrypt(row['payload'], 'geo-observation:'+project['id']+':'+observation_id)
             evidence = json.loads(payload)
-            brand = self.c.db.execute('SELECT payload FROM geo_brand WHERE project=?',(project['id'],)).fetchone()
-            website = json.loads(self.c.decrypt(brand['payload'],'geo-brand:'+project['id'])).get('website') if brand else None
-            try:
-                site_host = urlsplit(website).hostname if website else None
-            except ValueError:
-                site_host = None
-            same_host = [url for url in evidence['citations'] if site_host and urlsplit(url).hostname==site_host]
+            # Old observations lack a trustworthy site binding. Never infer it from today's project.
+            brand = evidence.pop('recorded_brand',None)
+            site = citation_key(brand['website']) if brand else None
+            site_host = site[0] if site else None
+            same_host = [url for url in evidence['citations']
+                         if site_host and (citation_key(url) or (None,))[0]==site_host]
             return 200, {'observation_id':observation_id, 'method':'MANUAL', 'evidence':evidence,
+                         'recorded_brand':brand,
                          'citation_review':{'registered_host':site_host,'same_host':same_host}}
 
     def command(self, uid, body):

@@ -177,6 +177,7 @@ async function check(browser, width, scoped) {
   assert.equal(await sources.getByRole('link',{name:fields.citations}).getAttribute('href'),fields.citations);
   await sources.getByText('同官网域名，正文待核',{exact:false}).waitFor();
   assert.ok(evidence.includes('联网状态 未证实'));
+  if(scoped)assert.ok(evidence.includes('录入时品牌 隔离品牌 · https://example.invalid/'));
   assert.deepEqual(errors,[]);
   const separate=await context.newPage();
   await separate.goto(origin+'/geo-v4/live.html?project=project-a');
@@ -301,6 +302,11 @@ async function check(browser, width, scoped) {
   await comparison.getByRole('button',{name:'查看两轮原回答'}).click();
   await comparison.getByRole('heading',{name:'后一轮'}).waitFor();
   assert.equal(await comparison.getByRole('link',{name:'Example about'}).count(),2);
+  await page.evaluate(()=>window.go('plan'));
+  await review.getByText(/本轮可用调用次数已用完/).waitFor();
+  assert.equal(await review.getByRole('button',{name:'生成 AI 改稿'}).count(),0);
+  assert.equal(await review.getByRole('button',{name:'查看回答和来源'}).count(),1);
+  assert.equal((await control('drain-draft-fixture')).state,'IDLE');
   await page.evaluate(()=>window.go('overview'));
   await page.locator('.metric').filter({hasText:'官网同域链接出现率'}).getByText('100.0%',{exact:true}).waitFor();
   await page.locator('.metric').filter({hasText:'无提示品牌提及率'}).getByText('0.0%',{exact:true}).waitFor();

@@ -827,6 +827,12 @@ function hydrateOptimizationReview(window,document,runtime,refresh){
     }
    });
    row.append(generate,status);
+  }else if(item.public_fact&&runtime.snapshot.draft_blocked){
+   const reason=document.createElement('p');
+   reason.textContent=runtime.snapshot.draft_blocked==='BUDGET'
+    ?'本轮可用调用次数已用完。仍可查看原回答和官网原文。'
+    :'本轮使用的 AI 方案暂不可用。请核对项目的采样设置。';
+   row.append(reason);
   }
   target.append(row);
  }
@@ -1073,6 +1079,8 @@ function hydrateManualEvidence(window,document,getRuntime,refresh){
    const e=record.evidence;
    status.textContent='已读取人工观察证据。';
    evidence.textContent=[
+    record.recorded_brand?'录入时品牌 '+record.recorded_brand.name+' · '+(record.recorded_brand.website||'未登记官网')
+     :'录入时未保留品牌资料，无法判断引用是否来自当时的官网。',
     '问题编号 '+e.question_id,'原始问题 '+e.question,'题库版本 '+e.question_set,
     '平台及入口 '+e.entry_point,'模型 '+e.model,'语言 '+e.language,'地区 '+e.region,
     '联网状态 '+(e.online===true?'已确认联网':e.online===false?'已确认离线':'未证实'),

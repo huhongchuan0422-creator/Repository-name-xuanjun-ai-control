@@ -244,6 +244,20 @@ class GeoTests(unittest.TestCase):
   with self.assertRaisesRegex(Conflict,'GEO_OBSERVATION_ALREADY_RECORDED'):
    self.c.geo.command(self.owner,repeated)
   self.assertEqual(self.c.geo.snapshot(self.owner,self.scope)['manual_evidence']['count'],1)
+  self.c.geo.command(self.owner,{**self.cmd,'idempotency_key':'save-another-site',
+     'form':{'name':'Another brand','website':'https://example.invalid.evidence.invalid/'}})
+  status,historical=self.wire('geo/observation',lookup)
+  self.assertEqual(status,200)
+  self.assertEqual(historical['recorded_brand'],{**self.cmd['form'],'revision':1})
+  self.assertEqual(historical['citation_review'],record['citation_review'])
+  self.assertEqual(historical['evidence'],evidence)
+  legacy=self.c.encrypt(canonical(evidence),'geo-observation:project-a:'+result['observation_id'])
+  self.c.db.execute('UPDATE geo_observations SET payload=? WHERE observation_id=?',(legacy,result['observation_id']))
+  status,prior=self.wire('geo/observation',lookup)
+  self.assertEqual(status,200)
+  self.assertIsNone(prior['recorded_brand'])
+  self.assertEqual(prior['citation_review'],{'registered_host':None,'same_host':[]})
+  self.assertEqual(prior['evidence'],evidence)
 
  def test_search_start_freezes_scope_and_queues_only_once(self):
   from types import SimpleNamespace
