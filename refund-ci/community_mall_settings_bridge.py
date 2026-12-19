@@ -90,7 +90,7 @@ def _mall_refunds(binding, resolve_grant, actor, operation, params):
     from scripts.community_refund_requests import RefundRequests
 
     app = binding.application
-    actions = app.provider_actions
+    actions = getattr(app.commerce, 'mall_refund_actions', None)
     if actions is None:
         raise PermissionError('PLATFORM_MALL_PROVIDER_ACTIONS_UNAVAILABLE')
 
@@ -99,7 +99,7 @@ def _mall_refunds(binding, resolve_grant, actor, operation, params):
         if (grant is None or grant.get('portal_actor') != actor or grant.get('user_id') != actor
                 or grant.get('role') != 'PLATFORM_OWNER' or not grant.get('portal_revision')):
             raise PermissionError('PLATFORM_MALL_REFUND_APPROVER_REQUIRED')
-        policy = actions.bindings.get(tuple(grant['scope'][name] for name in ('tenant_id','merchant_id','store_id')))
+        policy = actions.mall_refund_policy(grant)
         if grant['scope']['tenant_id'] != grant['tenant']:
             raise PermissionError('PLATFORM_MALL_REFUND_GRANT_REQUIRED')
         if operation not in ('mall_refunds', 'mall_refund_reject', 'mall_return_approve') and (

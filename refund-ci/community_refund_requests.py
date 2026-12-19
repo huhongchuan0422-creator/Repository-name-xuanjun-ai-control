@@ -87,6 +87,52 @@ class RefundRequests:
             c.audit(project, uid, 'CONSUMER_REFUND_SUBMITTED', p['application_id'])
             return record
 
+    def refresh_mall_status(self, token, scene, result, actions):
+        """The buyer can query only the reserved refund selected by the original order."""
+        record = result['application']
+        if scene != 'f-love-mall' or not record or record['status'] != 'EXECUTION_RESERVED':
+            return
+        from scripts.community_wechat_sp_actions import ProviderActionUnknown
+        identity = self.commerce.identity
+        reference = result['reference']
+        application = record['application_id']
+        scope, project = record['scope'], record['project']
+        event = hashlib.sha256(canonical([scope, application])).hexdigest()
+
+        def authorize():
+            identity.authorize_order_read(token, scene, reference, self.center.now())
+            uid, current_project, principal = identity._resolve(token, scene)
+            pointer = self.commerce._read(scope, project, 'REFUND_CURRENT', reference)
+            if (current_project != project or uid != record['user_id']
+                    or identity.runtime.bindings.get(principal) != scope
+                    or not pointer or pointer.get('application_id') != application):
+                raise PermissionError('CURRENT_REFUND_BINDING_REQUIRED')
+            grant = dict(scope=scope, tenant=scope['tenant_id'], project=project, user_id=uid)
+            return grant, actions.mall_refund_policy(grant)
+
+        grant, _ = authorize()
+        request = dict(workspace=scene, operation='query_refund',
+                       params=dict(reference=reference, request_id=application))
+        try:
+            observation = actions._dispatch(None, None, request, authorize=authorize)
+        except ProviderActionUnknown:
+            authorize()
+            return
+        except ValueError as error:
+            if str(error) != 'PROVIDER_ACTION_NOT_FOUND':
+                raise
+            return
+        authorize()
+        if (observation.get('provider_response_verified') is not True
+                or observation.get('request_id') != application or observation.get('reference') != reference):
+            raise PermissionError('REFUND_PROVIDER_RESULT_MISMATCH')
+        self._apply_result(grant, record, observation, event)
+        current = self.commerce._read(scope, project, 'REFUND_APPLICATION', application)
+        if not current or any(current[k] != record[k] for k in
+                              ('scope', 'project', 'reference', 'user_id', 'application_id', 'amount_minor')):
+            raise PermissionError('CURRENT_REFUND_BINDING_REQUIRED')
+        result['application'] = current
+
     def directory(self, g, params):
         """Discover original records, without a second queue or state projection."""
         if (type(params) is not dict or set(params) != {'after_id'}
@@ -234,9 +280,16 @@ class RefundRequests:
         if operation_name == 'refund':
             request.update(amount_minor=record['amount_minor'], reason=record['reason'])
         result = actions.dispatch(session, csrf, dict(workspace=workspace, operation=operation_name, params=request))
+        return self._apply_result(g, record, result, event)
+
+    def _apply_result(self, g, record, result, event):
+        c = self.center
         if result['status'] in ('SUCCESS', 'CLOSED'):
             with c.tx():
                 current = self.commerce._read(g['scope'], g['project'], 'REFUND_APPLICATION', record['application_id'])
+                if not current or any(current[k] != record[k] for k in
+                                      ('scope', 'project', 'reference', 'user_id', 'application_id', 'amount_minor')):
+                    raise PermissionError('CURRENT_REFUND_BINDING_REQUIRED')
                 if current['status'] not in ('EXECUTION_RESERVED', 'COMPLETED', 'CLOSED'):
                     raise ValueError('REFUND_APPLICATION_EXECUTION_CONFLICT')
                 new_status = 'COMPLETED' if result['status']=='SUCCESS' else 'CLOSED'

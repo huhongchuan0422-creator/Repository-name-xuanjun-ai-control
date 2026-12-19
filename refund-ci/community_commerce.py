@@ -206,7 +206,14 @@ class Commerce:
             return CustomerProfile(identity=i).consumer(token,scene,op,p)
         if op in ('refund_apply','refund_application','refund_current'):
             from scripts.community_refund_requests import RefundRequests
-            return RefundRequests(self).consumer(token,scene,op,p)
+            refunds = RefundRequests(self)
+            result = refunds.consumer(token, scene, op, p)
+            if op == 'refund_current' and scene == 'f-love-mall':
+                # Query the provider after the ownership read transaction has closed.
+                actions = getattr(self, 'mall_refund_actions', None)
+                if actions is not None and actions.commerce is self:
+                    refunds.refresh_mall_status(token, scene, result, actions)
+            return result
         if op == 'project_save_reference':
             # Reuse original Center requirement version and host-side provider
             # verification; a mini-supplied string is never proof of a secret.
