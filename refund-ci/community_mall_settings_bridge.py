@@ -144,7 +144,13 @@ def _mall_refunds(binding, resolve_grant, actor, operation, params):
 
     proxy = SimpleNamespace(_authorize=lambda *_:authorize(), dispatch=provider_dispatch)
     execute = 'execute_refund_application' if operation in ('mall_refund_approve', 'mall_return_receive') else 'query_refund_application'
-    result = refunds.execute(proxy, None, None, binding.settings_scene, execute, {'application_id':application})
+    try:
+        result = refunds.execute(proxy, None, None, binding.settings_scene, execute, {'application_id':application})
+    except ValueError as error:
+        if (operation == 'mall_refund_query' and record['status'] == 'EXECUTION_RESERVED'
+                and str(error) == 'PROVIDER_ACTION_NOT_FOUND'):
+            return dict(application_id=application, status='RESUME_REQUIRED')
+        raise
     return {key:result[key] for key in ('application_id','status','amount_minor') if key in result}
 
 def send_mall_settings(path, root_account, operation, params, *, scene):

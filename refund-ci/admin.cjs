@@ -10,6 +10,7 @@ async function exercise() {
   window.fetch = async (url, options) => {
     const {operation,params} = JSON.parse(options.body);
     if (operation !== 'mall_refunds') {
+      if(operation==='mall_refund_query')return {ok:true,json:async()=>({result:{status:'RESUME_REQUIRED',application_id:'test'}})};
       if (params.expected_revision !== record.revision || params.application_id !== 'test') throw Error('revision');
       calls.push(operation);
       if (operation==='mall_return_approve') {
@@ -36,6 +37,10 @@ async function exercise() {
   await button().onclick();
   check('刷新退款进度');
   if(calls.join(',')!=='mall_return_approve,mall_return_receive') throw Error('sequence');
+  await button().onclick();
+  check('继续原退款');
+  await button().onclick();
+  if(calls.at(-1)!=='mall_refund_approve')throw Error('resume');
   document.body.dataset.passed='yes';
 }
 const html = '<!DOCTYPE html><meta charset="utf-8"><style>'+css+'</style><main></main><script>'+panel+'\n('+exercise.toString()+')()</script>';

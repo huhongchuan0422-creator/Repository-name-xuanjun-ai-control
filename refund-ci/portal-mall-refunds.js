@@ -67,7 +67,7 @@ function createPortalMallRefunds(main, getIdentity) {
       row.append(label);
     }
     if(action){
-      const [operation,title]=action;
+      let [operation,title]=action;
       const button=document.createElement('button');
       button.type='button';
       button.textContent=title;
@@ -85,7 +85,15 @@ function createPortalMallRefunds(main, getIdentity) {
         }
         busy=true;button.disabled=true;const ticket=generation;
         try{
-          await request(operation,params);
+          const result=await request(operation,params);
+          if(ticket!==generation)return;
+          if(operation==='mall_refund_query' && result?.status==='RESUME_REQUIRED' &&
+              result.application_id===record.application_id){
+            operation='mall_refund_approve';
+            button.textContent='继续原退款';
+            status.textContent='上次操作在发起退款前中断，请继续原退款。';
+            return;
+          }
           if(ticket===generation)await load();
         }catch(error){if(ticket===generation)status.textContent=error.message;}
         finally{busy=false;if(ticket===generation)button.disabled=false;}
