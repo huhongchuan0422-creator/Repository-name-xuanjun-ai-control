@@ -11,6 +11,7 @@ ORIGINAL = SOURCE / 'original-login'
 DELTA = (
     'scripts/pr122_customer_changes.py', 'scripts/pr122_customer_geo.py',
     'scripts/pr122_customer_geo_search.py', 'scripts/pr122_customer_geo_site.py',
+    'scripts/pr122_customer_geo_public.py',
     'scripts/pr122_customer_ops.py', 'scripts/pr122_customer_http.py',
     'scripts/pr122_customer_profile.py', 'deploy/pr122-customer-center/ui/app.js',
     'deploy/pr122-customer-center/geo-brand-starter.json',

@@ -267,6 +267,43 @@ export function applyGeoRuntimeView(document,runtime){
 }
 
 function canAction(runtime,type){if(runtime?.mode!=='CONNECTED'||typeof runtime.service?.command!=='function')return false;const v=buildGeoView(runtime);if(v.actions[type]!==true)return false;return ['OWNER','EDITOR'].includes(runtime.state?.role)}
+function renderPublicSearch(document,section,report){
+ if(report?.kind!=='PUBLIC_SEARCH'||report.host!=='xuanjunai.xin'||!report.rows?.length)return;
+ function add(parent,tag,content){
+  const el=document.createElement(tag);
+  if(content!==undefined)el.textContent=content;
+  parent.append(el);
+  return el;
+ }
+ const box=add(section,'section');
+ box.id='geo-public-search';
+ add(box,'h3','公开搜索复测');
+ const stamp=part=>new Date(part.at*1000).toLocaleString('zh-CN',{
+  timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+ const count=field=>report.rows.reduce((sum,row)=>sum+row[field],0);
+ add(box,'p',stamp(report.before)+' 与 '+stamp(report.after)+'（北京时间） · 同题 '+report.rows.length+' 道');
+ add(box,'p','前后两轮分别查看 '+count('before')+' 条和 '+count('after')+' 条搜索结果。这里只统计搜索结果链接，AI 回答引用需另行核对。');
+ const hits=report.rows.filter(row=>row.new_host).length;
+ add(box,'strong','本轮有 '+hits+' 道题找到官网，'+report.rows.filter(row=>row.new_page).length+' 道题找到指定页面。');
+ if(!hits)add(box,'p','下一步先核对搜索引擎是否抓取并收录了指定页面，暂时无法从样本判断原因。');
+ for(const [id,title] of [['brand','品牌'],['category','品类'],['product','产品']]){
+  const rows=report.rows.filter(row=>row.group===id);
+  if(!rows.length)continue;
+  const group=add(box,'details');
+  add(group,'summary',title+'问题 · '+rows.length+' 道');
+  const label=(site,page)=>page?'找到指定页':site?'找到官网其他页':'未见官网';
+  for(const row of rows){
+   if(!/^\/(zh-cn|en)\/(projects|about|capabilities)\/[a-z0-9/-]+$/.test(row.path))continue;
+   const item=add(group,'article');
+   add(item,'h4',row.prompt);
+   add(item,'p','上轮 '+row.before+' 条，'+label(row.old_host,row.old_page)+'。本轮 '+row.after+' 条，'+label(row.new_host,row.new_page)+'。');
+   const link=add(item,'a','核对指定页面 ↗');
+   link.href='https://xuanjunai.xin'+row.path;
+   link.target='_blank';link.rel='noopener noreferrer';
+  }
+ }
+}
+
 function hydrateBrandStart(window,document,getRuntime,refresh){
  const existing=document.querySelector('#geo-brand-start');
  const r=getRuntime();
@@ -285,7 +322,8 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
  const sampling=r.snapshot?.sampling;
  const readiness=r.snapshot?.diagnosis_start;
  const key=JSON.stringify([r.me?.user_id,r.project.tenant,r.project.id,r.project.customer,brand?.revision,suggested,
-  readiness,sampling?.revision,sampling?.profiles,sampling?.suggested_settings,sampling?.question_sets,run?.run_id,run?.state,check]);
+  readiness,sampling?.revision,sampling?.profiles,sampling?.suggested_settings,sampling?.question_sets,run?.run_id,run?.state,check,
+  r.snapshot?.public_search?.before?.source_sha256,r.snapshot?.public_search?.after?.source_sha256]);
  if(existing?.dataset.scope===key)return;
  existing?.remove();
  const card=document.createElement('section');
@@ -417,6 +455,7 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
    card.append(reload);
   }
  }
+ if(diagnosis&&reason==='TRIAL_SITE_AND_MANUAL_ONLY')renderPublicSearch(document,card,r.snapshot?.public_search);
  anchor.insertAdjacentElement('afterend',card);
  start.addEventListener('click',async()=>{
   const current=getRuntime();

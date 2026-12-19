@@ -34,3 +34,12 @@ main[hidden],.detail-page[hidden]{display:none!important}.detail-page,.detail-pa
 #geo-brand-start form > p:empty {display:none}
 #geo-brand-start .geo-query-preview p {color:#485c78;margin:6px 0}
 .setupgrid .setupaside li,.setupgrid .setupaside .sourcebox,.setupgrid .field small,.setupgrid .formactions .mini {color:#485c78}
+#geo-public-search {margin:18px 0 0;border-top:1px solid var(--line);padding:18px 0 0;overflow-wrap:anywhere}
+#geo-public-search h3 {font-size:19px;margin:0 0 8px;color:var(--ink)}
+#geo-public-search p {color:#445875;margin:6px 0;line-height:1.65}
+#geo-public-search strong {display:block;background:var(--light);padding:13px 16px;color:var(--ink);border-radius:10px;margin:14px 0}
+#geo-public-search details {border-top:1px solid var(--line)}
+#geo-public-search summary {cursor:pointer;padding:14px 0;color:var(--green);font-weight:600}
+#geo-public-search article {padding:4px 0 15px}
+#geo-public-search h4 {margin:0;font-size:15px;line-height:1.6}
+#geo-public-search a {display:inline-block;padding:5px 0;color:var(--green);text-decoration:underline}

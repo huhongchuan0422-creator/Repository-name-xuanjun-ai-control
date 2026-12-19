@@ -160,6 +160,37 @@ class GeoTests(unittest.TestCase):
    self.assertEqual(self.c.db.execute('SELECT count(*) FROM '+table).fetchone()[0],0)
   self.assertEqual(before,list(map(tuple,self.c.db.execute('SELECT * FROM projects'))))
   self.assertTrue(call('geo/snapshot',scope)[1]['entitlement']['enabled'])
+ def test_public_search_pair_is_private_and_separate_from_ai_answers(self):
+  from scripts.pr122_customer_geo_public import compare
+  target={'GEO-XJ-021':{'path':'/zh-cn/projects/geo-growth/','prompt':'Which tool?','group':'category'}}
+  def sample(date,url,prompt='Which tool?'):
+   return canonical({'observed_at':date+' 13:05:00 UTC','results':[{'id':21,'prompt':prompt,'sources':[url]}]})
+  old=sample('2026-01-01','https://xuanjunai.xin.example.invalid/')
+  new=sample('2026-01-02','https://xuanjunai.xin/zh-cn/projects/geo-growth/?utm_source=test')
+  report=compare(old,new,target,'xuanjunai.xin')
+  self.assertFalse(report['rows'][0]['old_host'])
+  self.assertTrue(report['rows'][0]['new_page'])
+  self.assertNotIn('example.invalid',json.dumps(report))
+  for other in (old,sample('2026-01-02','https://xuanjunai.xin/','Different?')):
+   with self.assertRaises(ValueError):compare(old,other,target,'xuanjunai.xin')
+  path=self.root/'geo-site-public-search.json'
+  path.write_bytes(canonical(report))
+  self.trial={'owner_id':self.owner,'enabled':True}
+  current=self.factory(ops.GEO_TRIAL)
+  try:
+   scope={k:current.geo.trial[k] for k in self.scope}
+   self.assertNotIn('public_search',current.geo.snapshot(self.owner,scope))
+   current.geo.command(self.owner,{**self.cmd,'project_id':scope['project_id'],'tenant_id':scope['tenant_id'],
+                       'form':{'name':'玄钧AI新','website':'https://xuanjunai.xin/'}})
+   snapshot=current.geo.snapshot(self.owner,scope)
+   self.assertEqual(snapshot['public_search'],report)
+   self.assertNotIn('metrics',snapshot)
+   with self.assertRaises(Denied):current.geo.snapshot(self.other,scope)
+   path.write_bytes(canonical({**report,'host':'elsewhere.invalid'}))
+   self.assertNotIn('public_search',current.geo.snapshot(self.owner,scope))
+   path.write_bytes(b'{')
+   self.assertNotIn('public_search',current.geo.snapshot(self.owner,scope))
+  finally:current.db.close()
  def test_signed_grant_scope_replay_and_expiry(self):
   bad=self.grant();bad['signature']='0'*64
   with self.assertRaises(Denied):geo.import_authority(self.c,bad,self.auth)

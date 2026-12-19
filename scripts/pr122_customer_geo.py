@@ -547,6 +547,12 @@ class Geo:
                     result['suggested_website'] = ent['site_check_url']
                 if brand:
                     result['brand'] = brand
+                    if (self.trial is not None and brand['name']=='玄钧AI新'
+                            and brand['website'].rstrip('/')=='https://xuanjunai.xin'):
+                        from scripts.pr122_customer_geo_public import load_trial
+                        public_search=load_trial(self.c)
+                        if public_search:
+                            result['public_search']=public_search
                     if ent.get('site_check_url') and ent['site_check_url'].rstrip('/')==brand['website'].rstrip('/'):
                         check = self.c.db.execute('SELECT state,payload FROM geo_site_checks WHERE project=? AND revision=?',
                                                   (p['id'],brand['revision'])).fetchone()
