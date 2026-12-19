@@ -1,0 +1,52 @@
+name: Check F developer release buyer entry
+on:
+  push:
+    branches: [codex/f-check-release-72-*]
+permissions:
+  contents: read
+jobs:
+  carrier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 531b977ad1aa20372f44b423399396ec5f7812a1
+          persist-credentials: false
+          sparse-checkout: refund-ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: buyer-source-only
+          path: |
+            refund-ci/page.js
+            refund-ci/index.wxml
+          retention-days: 1
+  read:
+    needs: carrier
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 3
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: buyer-source-only
+          path: ${{ runner.temp }}/f-refund-${{ github.run_id }}
+      - name: Compare the two changed buyer files
+        working-directory: ${{ runner.temp }}/f-refund-${{ github.run_id }}
+        run: |
+          python3 -IB - <<'PY'
+          import hashlib,tarfile,pathlib
+          path=pathlib.Path('/home/githubrunner/.f17-intake-738aa53e-20261206/development-backups/f-0.13.72-HeFvQ3/F-0.13.72-source.tar.gz')
+          assert hashlib.sha256(path.read_bytes()).hexdigest()=='a5ae09dd43e9d7e5ab31ff0da1c57130c3f7650f23c4c2f29f7b0870818cb669'
+          with tarfile.open(path) as archive:
+              import difflib,re
+              for name in ['pages/orders/index.wxml','pages/checkout/page.js']:
+                  original=archive.extractfile('project/'+name).read().decode().splitlines()
+                  target=pathlib.Path(pathlib.Path(name).name).read_text().splitlines()
+                  delta=difflib.SequenceMatcher(None,original,target,autojunk=False)
+                  changed=[(a+1,b,c+1,d) for tag,a,b,c,d in delta.get_opcodes() if tag!='equal']
+                  print('BUYER_DIFF',name,len(original),len(target),changed[:30])
+                  if name.endswith('.js'):
+                      methods=lambda lines:set(re.findall(r'^  (?:async )?([a-zA-Z_]+)\(', '\n'.join(lines),re.M))
+                      print('BUYER_REMOVED',sorted(methods(original)-methods(target))[:12])
+                      print('BUYER_ADDED',sorted(methods(target)-methods(original))[:12])
+          PY
