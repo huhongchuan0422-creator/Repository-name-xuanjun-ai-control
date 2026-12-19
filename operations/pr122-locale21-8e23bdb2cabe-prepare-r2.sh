@@ -1,0 +1,115 @@
+#!/bin/bash
+set -eu
+umask 077
+/usr/bin/python3 -B - <<'PY'
+import hashlib,http.client,json,os,re,socket,stat,subprocess,tempfile,time,zipfile
+from pathlib import Path
+sha=lambda b:hashlib.sha256(b).hexdigest()
+pin='8e23bdb2cabe314cb4fefd8f92202f0ccadc107d6dbd317c1e5be99d2acf2356'
+manifest={"customer/workspace/geo/app.js":"676ae74683337fc1c8b2e216da9032a4b6822a5d468480195b4b7d9b1034ab74","customer/workspace/geo/detail-pages.js":"86c489736e8181905b893f8df20304ea4f9a0e16f829bbde6dcbde1078f86b61","customer/workspace/geo/ecosystem.css":"7b3ed7c4fc836377a352bbfd5d741db89c54343472076201fa90bfedf9bbb41c","customer/workspace/geo/index.html":"7fde7daac5bd34248f6b7d43e16682ff3a5834c8fe211ae5eda3db29878bf6c8","customer/workspace/geo/readability.css":"90e576d1feba7046153d8327b4dcc1ac8f9f7cf9d03d3d6a03de7452cca77bed","customer/workspace/geo/styles.css":"80f5292f8060b2d2574d3f336308bf46075d193d215de85dbc1cf111ea792132","customer/workspace/geo/src/api.js":"cb498455af688d7e1c68ce8032e42a9ec22aff6945f30256e3c8c0c559d17eef","customer/workspace/geo/src/geo-v4-http-service.js":"a0fffcb85b73f08c7f9d63afab9f2b9767eeebb0149049b2fcd15c12c9ac3ac9","customer/workspace/geo/src/geo-v4-runtime.js":"e542faa13230dbfbbf100c7791a5a6b88ffb49f097c90086b9f3cb11bd802e3e","customer/workspace/geo/src/geo.js":"00a7d890bbfa74657cc1ea10a7ca1a040c74e8c8dce55aab9aa6ba4b87568eee"}
+job='pr122-locale21-'+pin[:12]
+conf=Path('/etc/nginx/conf.d/pr122-xuanjunai-https.conf')
+before=conf.read_bytes()
+prefix='/customer/workspace/geo/'
+ng='/usr/sbin/nginx'
+data={}
+stage='archive'
+def note(state):
+ fd=os.open('/tmp/'+job+'-plan2.jsonl',os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_WRONLY,0o644)
+ os.fchmod(fd,0o644)
+ with os.fdopen(fd,'w') as o:o.write(json.dumps(dict(stage='checked',state=state,status=data,current=sha(conf.read_bytes())))+'\n')
+def test(cfg):
+ result=subprocess.run([ng,'-t','-c',str(cfg)],capture_output=True,timeout=25)
+ assert result.returncode==0
+try:
+ src=Path('/srv/xj-shanghai-publish/registered-incoming')/('ops-'+pin+'.zip')
+ assert src.resolve()==src and sha(src.read_bytes())==pin
+ z=zipfile.ZipFile(src)
+ assert set(z.namelist())==set(manifest) and len(z.infolist())==len(manifest)==10
+ assert sum(i.file_size for i in z.infolist())<400000
+ with tempfile.TemporaryDirectory(prefix='xj-geo-isolated-') as name:
+  t=Path(name);t.chmod(0o711)
+  for k,digest in manifest.items():
+   assert k.startswith(prefix[1:]) and '..' not in k and re.fullmatch('[a-z0-9./-]+',k)
+   blob=z.read(k);assert sha(blob)==digest
+   out=t/'content'/k
+   out.parent.mkdir(parents=True,exist_ok=True);out.write_bytes(blob);out.chmod(0o444)
+  for p in (t/'content').rglob('*'):
+   if p.is_dir():p.chmod(0o555)
+  (t/'content').chmod(0o555)
+  data['files']=10
+  stage='scope'
+  head="""add_header Cache-Control "private, no-store, max-age=0" always;
+ add_header X-Robots-Tag "noindex, nofollow, noarchive" always;
+ add_header X-Content-Type-Options nosniff always;
+ add_header Referrer-Policy same-origin always;
+ add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" always;
+ autoindex off; etag off; if_modified_since off; """
+  urls={'/'+k:k for k in manifest}
+  urls[prefix]=prefix[1:]+'index.html'
+  def make(folder):
+   lines=['location = '+u+' { '+head+'limit_except GET { deny all; } root '+str(folder)+'; try_files /'+k+' =404; }' for u,k in sorted(urls.items())]
+   return '\n'.join(lines+['location '+s+' { '+head+'return 404; }' for s in ['= '+prefix[:-1],'^~ '+prefix]])+'\n'
+  block=make(Path('/var/lib/xuanjun-geo-static')/pin)
+  data['rule']=sha(block.encode())
+  mark=b'    root $xj_locale21_root;'
+  assert before.count(mark)==1
+  assert prefix.encode() not in before
+  candidate=before.replace(mark,mark+b'\n'+block.encode())
+  assert candidate.replace(block.encode()+b'\n',b'',1)==before
+  stage='configuration'
+  main=Path('/etc/nginx/nginx.conf').read_text()
+  pattern=r'(?m)^([ \t]*)include\s+/etc/nginx/conf\.d/\*\.conf;[ \t]*$'
+  assert len(re.findall(pattern,main))==1
+  (t/'candidate').write_bytes(candidate)
+  inc='\n'.join('    include '+str(t/'candidate' if f==conf else f)+';' for f in sorted(conf.parent.glob('*.conf')))
+  (t/'full').write_text(re.sub(pattern,lambda _:inc,main))
+  test(t/'full')
+  data['candidate']=sha(candidate)
+  stage='loopback'
+  with socket.socket() as sock:
+   sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
+  route=make(t/'content').replace('autoindex off;','add_header X-Check-Args $args always;autoindex off;')
+  server='location ^~ /customer/workspace/ { return 418; } location ^~ /customer/center/ { return 204; } location / { return 404; }'
+  def run(extra):
+   cfg=t/'local'
+   cfg.write_text('pid '+str(t/'test.pid')+'; error_log stderr; events {} http { access_log off; include /etc/nginx/mime.types; server { listen 127.0.0.1:'+str(port)+'; '+server+extra+' } }')
+   proc=subprocess.Popen([ng,'-c',str(cfg),'-g','daemon off;'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+   try:
+    time.sleep(1)
+    assert proc.poll() is None
+    def get(u,m='GET'):
+     c=http.client.HTTPConnection('127.0.0.1',port,timeout=8)
+     try:
+      c.request(m,u);r=c.getresponse();return r,r.read()
+     finally:c.close()
+    assert get('/customer/center/')[0].status==204 and get('/customer/workspace/admin')[0].status==418
+    if not extra:
+     assert get(prefix)[0].status==418
+     return
+    for u,k in urls.items():
+     r,b=get(u+'?project=isolated')
+     data['last']=[k.split('/')[-1],r.status,sha(b)==manifest[k],r.getheader('X-Check-Args')=='project=isolated']
+     assert r.status==200 and sha(b)==manifest[k] and r.getheader('X-Check-Args')=='project=isolated'
+     assert 'no-store' in r.getheader('Cache-Control','') and 'noindex' in r.getheader('X-Robots-Tag','')
+     assert r.getheader('Content-Type','').split(';')[0] in {'html':['text/html'],'css':['text/css'],'js':['application/javascript','text/javascript']}[k.split('.')[-1]]
+    data['ok']=len(urls)
+    for path in ['src/','foo.html','missing.js','app.js.bak','geo-site-public-search.json']:
+     assert get(prefix+path)[0].status==404
+    assert get(prefix,'POST')[0].status==403 and get(prefix+'src/api.js','PUT')[0].status==403
+    assert get(prefix,'HEAD')[0].status==200
+    data['denied']=7
+   finally:
+    proc.terminate();proc.wait(timeout=30)
+  run(route)
+  stage='rollback'
+  run('')
+  assert conf.read_bytes()==before
+  data['rollback']=True
+ note('verified')
+except BaseException as exc:
+ import traceback
+ data['error']=[type(exc).__name__,traceback.extract_tb(exc.__traceback__)[-1].lineno]
+ note(stage)
+ raise
+PY
