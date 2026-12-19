@@ -120,11 +120,18 @@ async function check(browser, width, scoped) {
   await page.locator('#geo-runtime-guard').waitFor({state:'detached'});
   assert.equal(await page.locator('.livebadge').textContent(),'真实服务');
   const brand=page.locator('#geo-brand-start');
-  await brand.locator('[name="name"]').fill('隔离品牌');
-  if(scoped)assert.equal(await brand.locator('[name="website"]').inputValue(),'https://example.invalid/');
-  else await brand.locator('[name="website"]').fill('https://example.invalid/');
-  await brand.getByRole('button',{name:'保存品牌资料'}).click();
-  await brand.getByText('品牌资料已保存。',{exact:true}).waitFor();
+  if(scoped){
+   assert.equal(await page.locator('#brandurl').inputValue(),'https://example.invalid/');
+   await page.locator('#brandname').fill('隔离品牌');
+   await page.locator('.formactions button').click();
+   await page.waitForURL(url=>url.hash==='#diagnosis');
+   await brand.getByRole('heading',{name:'隔离品牌'}).waitFor();
+  }else{
+   await brand.locator('[name="name"]').fill('隔离品牌');
+   await brand.locator('[name="website"]').fill('https://example.invalid/');
+   await brand.getByRole('button',{name:'保存品牌资料'}).click();
+   await brand.getByText('品牌资料已保存。',{exact:true}).waitFor();
+  }
   assert.equal(await brand.getByRole('button',{name:'开始 AI 诊断'}).isDisabled(),!scoped);
   const settings=page.locator('#geo-sampling-settings');
   if(!scoped){
@@ -181,7 +188,7 @@ async function check(browser, width, scoped) {
    return read();
   }
   if(!scoped)assert.equal((await control('enable-search-fixture')).controlled,'synthetic-search-enabled');
-  await page.goto(origin+'/customer/workspace/geo/?project=project-a');
+  await page.goto(origin+'/customer/workspace/geo/?project=project-a#overview');
   await page.locator('#geo-runtime-guard').waitFor({state:'detached'});
   await settings.locator('summary').click();
   if(!scoped){

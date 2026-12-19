@@ -230,6 +230,9 @@ export function applyGeoRuntimeView(document,runtime){
  setText(document.querySelector('.setupgrid .cardhead .tag'),v.brand?.name?'已保存品牌资料':'尚未设置品牌');
  setText(document.querySelector('#brandstatus'),v.brand?.name?'已保存品牌资料':'从品牌设置开始');
  const bu=document.querySelector('#brandurl');if(bu)bu.value=v.brand?.website??(connected?runtime.snapshot?.suggested_website||'':'');
+ if(bu&&!v.brand&&connected&&runtime.snapshot?.suggested_website){
+  setText(bu.parentElement?.querySelector('small'),'已带入项目登记的官网，核对后保存即可。');
+ }
  if(v.metrics)bindMetrics(document,v.metrics);else maskMetrics(document);
  for(const svg of document.querySelectorAll('.chartplot svg'))if(!v.results)svg.replaceChildren();
  if(v.diagnosis)bindDiagnosis(document,v.diagnosis);else{const l=document.querySelector('#issuelist');if(l)l.textContent='真实诊断数据未接入'}
@@ -285,7 +288,7 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
   input.required=true;
   input.value=value;
   field.append(label+' ',input);
-  form.append(field,document.createElement('br'));
+  form.append(field);
  }
  const save=document.createElement('button');
  save.type='submit';
@@ -335,21 +338,23 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
   form.append(save);
  }
  const settings=sampling?.settings||sampling?.suggested_settings;
- if(settings&&readiness?.status==='READY'){
+ if(settings&&readiness?.status==='READY'&&Array.isArray(readiness.questions)){
   const preview=document.createElement('details');
   preview.className='geo-query-preview';
   const title=document.createElement('summary');
   const lang={'zh-CN':'简体中文',en:'英语'}[settings.language]||settings.language;
   const market=settings.market==='not fixed'?'不限地区':settings.market;
   const profile=sampling.profiles?.find(p=>p.id===settings.profile_id)?.label;
-  title.textContent=['查看本轮问题',profile,lang,market].filter(Boolean).join(' · ');
+  title.textContent='查看本轮问题（'+readiness.questions.length+'）';
+  const scope=document.createElement('p');
+  scope.textContent=[profile,lang,market].filter(Boolean).join(' · ');
   const list=document.createElement('ol');
   for(const prompt of readiness.questions||[]){
    const li=document.createElement('li');
    li.textContent=prompt;
    list.append(li);
   }
-  preview.append(title,list);
+  preview.append(title,scope,list);
   if(list.childElementCount)form.append(preview);
  }
  form.append(note,start,status);
