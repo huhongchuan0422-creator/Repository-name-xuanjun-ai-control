@@ -204,12 +204,25 @@ async function check(browser, width) {
   await review.getByRole('button',{name:'刷新改稿状态'}).click();
   await review.getByText('Draft for review from the supplied source.').waitFor();
   await review.getByText('等待官网送审版本').waitFor();
+  const submit=review.getByRole('button',{name:'确认此稿并送审'});
+  for(const change of ['replace-preview','revoke-preview']){
+   await control('bind-preview');
+   await page.reload();
+   await page.evaluate(()=>window.go('plan'));
+   await submit.waitFor();
+   await control(change);
+   const response=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/geo/command'));
+   await submit.click();
+   assert.equal((await response).status(),409);
+   assert.equal((await control('review-count')).requests,0);
+  }
   assert.equal((await control('bind-preview')).controlled,'bound');
   await page.reload();
   await page.locator('#geo-runtime-guard').waitFor({state:'detached'});
   await page.evaluate(()=>window.go('plan'));
   await review.getByRole('button',{name:'确认此稿并送审'}).click();
   await review.getByText(/^改动单号 change_/).waitFor();
+  assert.equal((await control('review-count')).requests,1);
   assert.equal(await review.getByRole('button',{name:'确认此稿并送审'}).count(),0);
   await page.locator('#geo-review-items').getByRole('button',{name:'查看回答和来源'}).click();
   await runPanel.getByText('已读取本题原回答。',{exact:true}).waitFor();

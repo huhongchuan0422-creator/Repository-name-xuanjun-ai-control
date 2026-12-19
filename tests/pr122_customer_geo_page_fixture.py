@@ -66,10 +66,15 @@ try:
    },transport=synthetic_response)
    fixture.c.geo.search_catalog=catalog
    reply({'controlled':'synthetic-search-enabled'});continue
-  if command.get('control')=='bind-preview':
+  if command.get('control')=='review-count':
+   count=fixture.c.db.execute("SELECT count(*) FROM change_events WHERE project=? AND kind='REQUEST'",('project-a',)).fetchone()[0]
+   reply({'requests':count});continue
+  if command.get('control') in ('bind-preview','replace-preview','revoke-preview'):
    revision+=1
-   fixture.admit(revision=revision,**draft_scope,review_targets={
-     'https://example.invalid/about':{'page':'/project/consumer/','page_sha256':PAGE_SHA}})
+   page='/preview/consumer/' if command['control']=='replace-preview' else '/project/consumer/'
+   targets={} if command['control']=='revoke-preview' else {
+     'https://example.invalid/about':{'page':page,'page_sha256':PAGE_SHA}}
+   fixture.admit(revision=revision,**draft_scope,review_targets=targets)
    reply({'controlled':'bound'});continue
   if command.get('control')=='drain-draft-fixture':
    reply(drain_draft(fixture.c));continue
