@@ -36,9 +36,11 @@ def main():
             shutil.copytree(ORIGINAL/folder,root/folder)
         baseline=digest(root)
         run(root,'original',*LOGIN)
-        changed=DELTA+('tests/test_pr122_customer_geo.py','tests/test_pr122_customer_geo_versions.py')
+        changed=DELTA+('tests/test_pr122_customer_geo.py','tests/test_pr122_customer_geo_versions.py',
+                       'tests/fixtures/geo-xuanjun-questions-v2.json')
         try:
             for name in changed:
+                (root/name).parent.mkdir(parents=True,exist_ok=True)
                 shutil.copy2(SOURCE/name,root/name)
             upgraded=digest(root)
             for name in DELTA:
