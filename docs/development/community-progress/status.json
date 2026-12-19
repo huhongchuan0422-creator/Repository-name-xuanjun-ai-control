@@ -1,7 +1,7 @@
 {
-  "checked_at": "2026-12-19T20:29:31.280879+00:00",
+  "checked_at": "2026-12-19T23:20:25.276035+00:00",
   "branch": "feature/chatgpt-community-wechat-sp-offline-20261017",
-  "head_sha": "9a2c9dba2819af3dd7fbb952abb86cf09b57f7b1",
+  "head_sha": "79cb75f1e86fa0c7a766133895bfac391530f40b",
   "current_module": "最终候选需求交叉追踪与外部接线证据核对（阶段仍为PARTIAL）",
   "phases": {
     "1": {
