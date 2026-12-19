@@ -245,6 +245,7 @@ async function check(browser, width) {
   await page.evaluate(()=>window.go('plan'));
   await review.getByRole('button',{name:'确认此稿并送审'}).click();
   await review.getByText(/^改动单号 change_/).waitFor();
+  await review.getByText(/回答引用了指定事实页/).waitFor();
   assert.equal((await control('review-count')).requests,1);
   assert.equal(await review.getByRole('button',{name:'确认此稿并送审'}).count(),0);
   await page.locator('#geo-review-items').getByRole('button',{name:'查看回答和来源'}).click();
@@ -264,6 +265,7 @@ async function check(browser, width) {
   await page.evaluate(()=>window.go('results'));
   await comparison.getByRole('button',{name:'对比上一轮'}).click();
   await comparison.getByText(/可比 1 \/ 1 题/).waitFor();
+  await comparison.getByText(/前后两轮分别有 1 题和 1 题引用该页/).waitFor();
   await comparison.getByRole('button',{name:'查看两轮原回答'}).click();
   await comparison.getByRole('heading',{name:'后一轮'}).waitFor();
   assert.equal(await comparison.getByRole('link',{name:'Example about'}).count(),2);

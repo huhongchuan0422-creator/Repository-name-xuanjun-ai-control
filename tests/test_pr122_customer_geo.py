@@ -248,11 +248,28 @@ class GeoTests(unittest.TestCase):
   self.assertFalse(snapshot['actions']['REFRESH_DIAGNOSIS'])
   self.assertEqual(snapshot['diagnosis']['status'],'NOT_CONNECTED')
 
+ def test_target_page_requires_actual_answer_annotation(self):
+  from scripts.pr122_customer_geo import citation_key,answer_citations
+  url='https://example.invalid/about'
+  key=citation_key(url)
+  self.assertEqual(key,citation_key(url+'?utm_source=chatgpt.com#intro'))
+  for other in ('/','/about/','/about?product=2','/About',':8000/about'):
+   self.assertNotEqual(key,citation_key('https://example.invalid'+other))
+  for other in ('https://user@example.invalid/about','https://example.invalid:broken/about','javascript:alert(1)'):
+   self.assertIsNone(citation_key(other))
+  receipt={'search_calls':[{'action':{'sources':[{'url':url}]}}],
+           'answers':[{'text':'','annotations':[{'type':'url_citation','url':url}]},
+                      {'text':'answer','annotations':[{'type':'url_citation','url':url+'/other'}]}]}
+  self.assertNotIn(key,answer_citations(receipt))
+  receipt['answers'][1]['annotations'].append({'type':'url_citation','url':url+'#section'})
+  self.assertIn(key,answer_citations(receipt))
+
  def test_search_worker_retains_answer_sources_and_usage_without_double_dispatch(self):
   from scripts.pr122_customer_geo_search import SearchCatalog,drain_one,RESPONSES_ENDPOINT
   qset='synthetic-v1'
   raw=canonical({'schema_version':1,'question_set_id':qset,'brand_website':'https://example.invalid/','questions':[
-    {'id':'synthetic-question','language':'zh-CN','prompt':'Which service fits this need?'}]})
+    {'id':'synthetic-question','language':'zh-CN','prompt':'Which service fits this need?',
+     'public_fact':{'url':'https://example.invalid/other','text':'Another page.','brand_name':'合成品牌'}}]})
   source=self.root/'synthetic-bank.json'
   source.write_bytes(raw);source.chmod(0o600)
   profile={'id':'synthetic-search','label':'Synthetic search preset'}
@@ -301,6 +318,9 @@ class GeoTests(unittest.TestCase):
   self.assertEqual(answer['receipt']['usage']['input_tokens'],20)
   self.assertEqual(answer['receipt']['received_at'],baseline_received_at)
   self.assertEqual(answer['receipt']['source_review'],'OFFICIAL_HOST_REVIEW')
+  snapshot=self.c.geo.snapshot(self.owner,self.scope)
+  self.assertFalse(snapshot['optimization_review'][0]['target_cited'])
+  self.assertEqual(snapshot['metrics']['target_page'],{'numerator':0,'denominator':1})
   with self.assertRaises(Denied):self.c.geo.search_receipt(self.other,query)
   second=self.c.geo.command(self.owner,{**cmd,'idempotency_key':'synthetic-worker-again'})
   self.now+=10
@@ -318,6 +338,7 @@ class GeoTests(unittest.TestCase):
   self.assertEqual(status,200)
   self.assertEqual(comparison['paired_questions'],1)
   self.assertEqual((comparison['before_same_host'],comparison['after_same_host']),(1,0))
+  self.assertEqual((comparison['targeted_questions'],comparison['before_target_page'],comparison['after_target_page']),(1,0,0))
   self.assertIsNone(comparison['public_release'])
   from tests import pr122_customer_change_fixture as versions
   version_id='synthetic-baseline-release'

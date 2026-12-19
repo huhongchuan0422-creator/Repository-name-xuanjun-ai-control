@@ -588,6 +588,8 @@ function hydrateSearchComparison(window,document,getRuntime){
    status.textContent=result.status==='READY'
     ?'可比 '+result.paired_questions+' / '+result.planned_questions+' 题。前一轮有 '+result.before_same_host
      +' 题出现官网同域引用，后一轮有 '+result.after_same_host+' 题。'
+     +(result.targeted_questions?'其中 '+result.targeted_questions+' 题指定了事实页，前后两轮分别有 '
+       +result.before_target_page+' 题和 '+result.after_target_page+' 题引用该页。':'')
      +(result.public_release?'两轮之间已核验发布回执 '+result.public_release.release_id+'。'
        :'这两轮尚未绑定同一笔正式发布回执。')+' 引用正文与发布影响待核。'
     :'两轮没有同时具备有效搜索回执的同题样本。';
@@ -665,7 +667,11 @@ function hydrateOptimizationReview(window,document,runtime,refresh){
   const guidance=document.createElement('p');
   const read=document.createElement('button');
   heading.textContent=item.question;
-  guidance.textContent=item.source_review==='OFFICIAL_HOST_REVIEW'
+  guidance.textContent=item.target_cited===true
+   ?'回答引用了指定事实页。请核对原文是否支持回答。'
+   :item.target_cited===false&&item.source_review==='OFFICIAL_HOST_REVIEW'
+   ?'回答引用了官网其他页面。请检查指定事实页能否直接回答问题，以及相关页面是否链接到它。'
+   :item.source_review==='OFFICIAL_HOST_REVIEW'
    ?'回答提到了官网链接。核对引用段落能否支持回答，再判断是否需要改稿。'
    :'回答缺少官网引用。检查对应的公开页面是否直接回答了这个问题。';
   read.type='button';

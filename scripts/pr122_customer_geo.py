@@ -7,7 +7,7 @@ import json
 import re
 import secrets
 from datetime import datetime, timezone
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 from scripts.pr122_customer_core import Denied, Conflict, Unavailable, canonical, identifier, safe_text
 
 ACTIONS = ('SAVE_BRAND', 'REFRESH_DIAGNOSIS', 'ADVANCE_OPTIMIZATION',
@@ -79,24 +79,40 @@ def comparison_scope(plan):
             execution['location'],execution['questions'],execution.get('search_policy'))
 
 
+def citation_key(url):
+    """Compare public page URLs without assuming aliases or redirects."""
+    if not isinstance(url,str) or '\\' in url or any(ord(c)<=32 for c in url):
+        return None
+    try:
+        parsed = urlsplit(url)
+        if (parsed.scheme not in ('http','https') or not parsed.hostname
+            or parsed.username is not None or parsed.password is not None):
+            return None
+        port = parsed.port if parsed.port is not None else (443 if parsed.scheme=='https' else 80)
+        query = tuple((k,v) for k,v in parse_qsl(parsed.query,keep_blank_values=True)
+                      if k.lower() not in ('utm_source','utm_medium','utm_campaign','utm_term','utm_content'))
+        return parsed.hostname,parsed.scheme,port,parsed.path or '/',query
+    except ValueError:
+        return None
+
+def answer_citations(receipt):
+    for answer in receipt.get('answers',[]):
+        if not (answer.get('text') or '').strip():
+            continue
+        for citation in answer.get('annotations',[]):
+            if citation.get('type')=='url_citation':
+                key = citation_key(citation.get('url'))
+                if key:
+                    yield key
+
 def search_signal(receipt, host):
     answers = receipt.get('answers',[])
     if (receipt.get('provider_state')!='completed' or not receipt.get('model')
         or not any(call.get('status')=='completed' for call in receipt.get('search_calls',[]))
         or not any((part.get('text') or '').strip() for part in answers)):
         return 'SEARCH_EVIDENCE_INCOMPLETE'
-    for answer in answers:
-        for citation in answer.get('annotations',[]):
-            url = citation.get('url')
-            if citation.get('type')!='url_citation' or not isinstance(url,str):
-                continue
-            try:
-                parsed = urlsplit(url)
-            except ValueError:
-                continue
-            if (host and parsed.scheme in ('http','https') and parsed.hostname==host
-                and not parsed.username and not parsed.password):
-                return 'OFFICIAL_HOST_REVIEW'
+    if host and any(key[0]==host for key in answer_citations(receipt)):
+        return 'OFFICIAL_HOST_REVIEW'
     return 'NO_OFFICIAL_HOST_CITATION' if host else 'REGISTERED_HOST_UNAVAILABLE'
 
 def public_release(data, now):
@@ -395,6 +411,7 @@ class Geo:
                         name in (part.get('text') or '').casefold() for part in receipt['answers'])
                 if qid in facts:
                     item['public_fact'] = facts[qid]
+                    item['target_cited'] = citation_key(facts[qid]['url']) in answer_citations(receipt)
                     if entitlement['draft_enabled'] and qid in drafts:
                         draft = drafts[qid]
                         item['draft_state'] = draft['state']
@@ -517,8 +534,11 @@ class Geo:
                     reviews = result['optimization_review']
                     if reviews:
                         unprompted = [item for item in reviews if 'unprompted_mention' in item]
+                        targeted = [item for item in reviews if 'target_cited' in item]
                         result['metrics'] = {
                             'status':'READY',
+                            'target_page':{'numerator':sum(item['target_cited'] for item in targeted),
+                                           'denominator':len(targeted)},
                             'official_link':{
                                 'numerator':sum(item['source_review']=='OFFICIAL_HOST_REVIEW' for item in reviews),
                                 'denominator':len(reviews)},
@@ -668,6 +688,8 @@ class Geo:
                 host = None
             if not host:
                 raise Conflict('GEO_SEARCH_COMPARE_WEBSITE_REQUIRED')
+            targets = {q['id']:citation_key(q['public_fact']['url'])
+                       for q in plans[0]['execution_plan']['questions'] if 'public_fact' in q}
             def read(run_id):
                 result = {}
                 for row in self.c.db.execute(
@@ -680,11 +702,13 @@ class Geo:
                     if signal=='SEARCH_EVIDENCE_INCOMPLETE':
                         continue
                     result[qid] = (item['model'],signal=='OFFICIAL_HOST_REVIEW',
-                                   item.get('requested_at'),item.get('received_at'))
+                                   item.get('requested_at'),item.get('received_at'),
+                                   targets.get(qid) in answer_citations(item))
                 return result
             before,after = [read(run_id) for run_id in ids]
             questions = [q['id'] for q in plans[0]['execution_plan']['questions']]
             paired = [qid for qid in questions if qid in before and qid in after and before[qid][0]==after[qid][0]]
+            targeted = [qid for qid in paired if targets.get(qid)]
             from scripts.pr122_customer_geo_versions import accepted_version
             release = self.bound_public_release(entitlement,{'website':plans[0]['brand_website']},
                                                 accepted_version(self.c,project))
@@ -697,6 +721,9 @@ class Geo:
                          'status':'READY' if paired else 'INSUFFICIENT',
                          'planned_questions':len(questions),'paired_questions':len(paired),
                          'paired_question_ids':paired,
+                         'targeted_questions':len(targeted),
+                         'before_target_page':sum(before[qid][4] for qid in targeted),
+                         'after_target_page':sum(after[qid][4] for qid in targeted),
                          'before_same_host':sum(before[qid][1] for qid in paired),
                          'after_same_host':sum(after[qid][1] for qid in paired),
                          'public_release':release if released_between else None}
