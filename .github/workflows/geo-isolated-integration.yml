@@ -40,6 +40,18 @@ jobs:
           PY
       - name: Center GEO and HTTP regressions
         run: python -B -m unittest -v tests.test_pr122_customer_geo tests.test_pr122_customer_geo_versions tests.test_pr122_customer_http
+      - name: Read original Center login source for isolated upgrade rehearsal
+        uses: actions/checkout@v4
+        with:
+          ref: 3d6433a16906e0583e326838e311e5894c982dfc
+          path: original-login
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            deploy/pr122-customer-center
+            tests
+      - name: Test original login before and after GEO, then restore and verify
+        run: python -B tests/geo_login_upgrade_rehearsal.py
       - name: SaaS Console and GEO live consumer
         if: ${{ !cancelled() }}
         working-directory: clients/saas-console
