@@ -375,6 +375,8 @@ class Geo:
         return source,execution
 
     def queue_draft(self, uid, project, entitlement, form):
+        if not entitlement.get('draft_enabled') or self.search_catalog is None:
+            raise Unavailable('GEO_DRAFT_UNAVAILABLE')
         if type(form) is not dict or set(form)!={'run_id','question_id'}:
             raise ValueError('GEO_DRAFT_FIELDS')
         run_id,qid = identifier(form['run_id']),identifier(form['question_id'])
