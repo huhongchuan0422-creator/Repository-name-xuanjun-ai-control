@@ -115,16 +115,19 @@ async function check(browser, width, scoped) {
   }else await page.locator('#projects button').first().waitFor();
   assert.equal(new URL(page.url()).pathname,'/customer/center/');
   assert.ok(await page.evaluate(()=>sessionStorage.getItem('xj_csrf')));
-  await page.goto(origin+'/geo-v4/live.html?project=project-a');
+  if(scoped)assert.equal((await control('enable-search-fixture')).controlled,'synthetic-search-enabled');
+  await page.goto(origin+(scoped?'/customer/workspace/geo/':'/geo-v4/live.html')+'?project=project-a');
   await page.locator('#geo-runtime-guard').waitFor({state:'detached'});
   assert.equal(await page.locator('.livebadge').textContent(),'真实服务');
   const brand=page.locator('#geo-brand-start');
   await brand.locator('[name="name"]').fill('隔离品牌');
-  await brand.locator('[name="website"]').fill('https://example.invalid/');
+  if(scoped)assert.equal(await brand.locator('[name="website"]').inputValue(),'https://example.invalid/');
+  else await brand.locator('[name="website"]').fill('https://example.invalid/');
   await brand.getByRole('button',{name:'保存品牌资料'}).click();
   await brand.getByText('品牌资料已保存。',{exact:true}).waitFor();
-  assert.equal(await brand.getByRole('button',{name:'开始 AI 诊断'}).isDisabled(),true);
+  assert.equal(await brand.getByRole('button',{name:'开始 AI 诊断'}).isDisabled(),!scoped);
   const settings=page.locator('#geo-sampling-settings');
+  if(!scoped){
   await settings.locator('summary').click();
   await settings.locator('[name="language"]').fill('zh-CN');
   await settings.locator('[name="market"]').fill('not fixed');
@@ -136,6 +139,7 @@ async function check(browser, width, scoped) {
   await settings.locator('summary').click();
   assert.equal(await settings.locator('[name="language"]').inputValue(),'zh-CN');
   assert.equal(await settings.locator('[name="question_set"]').inputValue(),'synthetic-v1');
+  }
   if(width<600)await page.getByRole('button',{name:'打开导航'}).click();
   await page.locator('#nav button[onclick="go(\'diagnosis\')"]').click();
   const panel=page.locator('#geo-manual-evidence');
@@ -176,14 +180,29 @@ async function check(browser, width, scoped) {
    child.stdin.write(JSON.stringify({control:name})+'\n');
    return read();
   }
-  assert.equal((await control('enable-search-fixture')).controlled,'synthetic-search-enabled');
-  await page.goto(origin+'/geo-v4/live.html?project=project-a');
+  if(!scoped)assert.equal((await control('enable-search-fixture')).controlled,'synthetic-search-enabled');
+  await page.goto(origin+'/customer/workspace/geo/?project=project-a');
   await page.locator('#geo-runtime-guard').waitFor({state:'detached'});
   await settings.locator('summary').click();
+  if(!scoped){
   await settings.locator('[name="profile_id"]').selectOption('synthetic-search');
   await settings.getByRole('button',{name:'保存采样设置'}).click();
   await settings.getByText('采样设置已保存。',{exact:true}).waitFor();
+  }
   const start=brand.getByRole('button',{name:'开始 AI 诊断'});
+  const preview=brand.locator('.geo-query-preview');
+  await preview.locator('summary').click();
+  assert.equal(await preview.locator('li').textContent(),'Which official page explains the example service?');
+  await brand.locator('[name="name"]').fill('待保存品牌');
+  assert.ok(await start.isDisabled());
+  await brand.locator('[name="name"]').fill('隔离品牌');
+  assert.ok(await start.isEnabled());
+  await settings.locator('[name="market"]').fill('other');
+  assert.ok(await start.isDisabled());
+  await settings.locator('[name="market"]').fill('not fixed');
+  assert.ok(await start.isEnabled());
+  assert.equal((await control('drain-search-fixture')).state,'IDLE');
+  if(scoped)console.log('Brand-only setup with signed URL, search preview and unsaved edit protection passed at '+width);
   await start.click();
   await brand.getByText(/已有诊断任务等待执行或回执/).waitFor();
   assert.equal(await start.isDisabled(),true);

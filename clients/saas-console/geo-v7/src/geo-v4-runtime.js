@@ -229,7 +229,7 @@ export function applyGeoRuntimeView(document,runtime){
  const bn=document.querySelector('#brandname');if(bn)bn.value=v.brand?.name||'';
  setText(document.querySelector('.setupgrid .cardhead .tag'),v.brand?.name?'已保存品牌资料':'尚未设置品牌');
  setText(document.querySelector('#brandstatus'),v.brand?.name?'已保存品牌资料':'从品牌设置开始');
- const bu=document.querySelector('#brandurl');if(bu)bu.value=v.brand?.website||'';
+ const bu=document.querySelector('#brandurl');if(bu)bu.value=v.brand?.website??(connected?runtime.snapshot?.suggested_website||'':'');
  if(v.metrics)bindMetrics(document,v.metrics);else maskMetrics(document);
  for(const svg of document.querySelectorAll('.chartplot svg'))if(!v.results)svg.replaceChildren();
  if(v.diagnosis)bindDiagnosis(document,v.diagnosis);else{const l=document.querySelector('#issuelist');if(l)l.textContent='真实诊断数据未接入'}
@@ -258,7 +258,11 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
  const reason=r.snapshot?.diagnosis_start?.reason;
  const run=r.snapshot?.diagnosis_run;
  const check=r.snapshot?.site_check;
- const key=JSON.stringify([r.me?.user_id,r.project.tenant,r.project.id,r.project.customer,brand?.revision,reason,run?.run_id,run?.state,check]);
+ const suggested=!brand&&r.snapshot?.suggested_website;
+ const sampling=r.snapshot?.sampling;
+ const readiness=r.snapshot?.diagnosis_start;
+ const key=JSON.stringify([r.me?.user_id,r.project.tenant,r.project.id,r.project.customer,brand?.revision,suggested,
+  readiness,sampling?.revision,sampling?.profiles,sampling?.suggested_settings,sampling?.question_sets,run?.run_id,run?.state,check]);
  if(existing?.dataset.scope===key)return;
  existing?.remove();
  const card=document.createElement('section');
@@ -266,11 +270,11 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
  card.className='card section';
  card.dataset.scope=key;
  const heading=document.createElement('h2');
- heading.textContent='从你的品牌和官网开始';
+ heading.textContent=suggested?'输入品牌名称，核对项目官网':'从你的品牌和官网开始';
  const form=document.createElement('form');
  const valuesFor=[
   ['name','品牌名称','text',150,brand?.name||''],
-  ['website','品牌官网','url',2000,brand?.website||''],
+  ['website','品牌官网','url',2000,brand?.website||suggested||''],
  ];
  for(const [name,label,type,maxLength,value] of valuesFor){
   const field=document.createElement('label');
@@ -330,7 +334,39 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
  }else{
   form.append(save);
  }
- form.append(start,note,status);
+ const settings=sampling?.settings||sampling?.suggested_settings;
+ if(settings&&readiness?.status==='READY'){
+  const preview=document.createElement('details');
+  preview.className='geo-query-preview';
+  const title=document.createElement('summary');
+  const lang={'zh-CN':'简体中文',en:'英语'}[settings.language]||settings.language;
+  const market=settings.market==='not fixed'?'不限地区':settings.market;
+  const profile=sampling.profiles?.find(p=>p.id===settings.profile_id)?.label;
+  title.textContent=['查看本轮问题',profile,lang,market].filter(Boolean).join(' · ');
+  const list=document.createElement('ol');
+  for(const prompt of readiness.questions||[]){
+   const li=document.createElement('li');
+   li.textContent=prompt;
+   list.append(li);
+  }
+  preview.append(title,list);
+  if(list.childElementCount)form.append(preview);
+ }
+ form.append(note,start,status);
+ let launching=false;
+ function syncDraft(){
+  const dirty=!diagnosis&&brand&&valuesFor.some(([name,,,,value])=>form.elements[name].value.trim()!==value);
+  const pending=document.querySelector('#geo-sampling-settings')?.dataset.dirty==='true';
+  const message=dirty?'品牌资料有修改，请先保存。':pending?'AI 采样设置有修改，请先保存。':'';
+  start.disabled=launching||Boolean(message)||save.disabled||!canAction(r,'REFRESH_DIAGNOSIS')||readiness?.status!=='READY';
+  if(message||status.dataset.draft==='true'){
+   status.textContent=message;
+   status.dataset.draft=String(Boolean(message));
+  }
+  return !message;
+ }
+ form.addEventListener('input',syncDraft);
+ card.addEventListener('geo-settings-change',syncDraft);
  card.append(heading,form);
  if(check){
   const result=document.createElement('p');
@@ -358,9 +394,10 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
  anchor.insertAdjacentElement('afterend',card);
  start.addEventListener('click',async()=>{
   const current=getRuntime();
-  if(start.disabled||!canAction(current,'REFRESH_DIAGNOSIS')||current.me?.user_id!==r.me?.user_id
+  if(start.disabled||!syncDraft()||!canAction(current,'REFRESH_DIAGNOSIS')||current.me?.user_id!==r.me?.user_id
    ||current.project.id!==r.project.id||current.project.tenant!==r.project.tenant
    ||current.project.customer!==r.project.customer)return;
+  launching=true;
   start.disabled=true;
   status.textContent='正在提交本轮诊断。';
   try{
@@ -373,7 +410,8 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
   }catch(error){
    status.textContent=error?.uncertain?'提交结果待查，正在查询原操作号。':'未能启动诊断，请核对项目状态。';
    await refresh();
-   start.disabled=!canAction(getRuntime(),'REFRESH_DIAGNOSIS');
+   launching=Boolean(error?.uncertain);
+   if(card.isConnected)syncDraft();
   }
  });
  form.addEventListener('submit',async event=>{
@@ -383,6 +421,7 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
    ||current.project.id!==r.project.id||current.project.tenant!==r.project.tenant
    ||current.project.customer!==r.project.customer)return;
   save.disabled=true;
+  start.disabled=true;
   const values=new window.FormData(form);
   status.textContent='正在保存品牌资料。';
   try{
@@ -400,7 +439,7 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
   }catch(error){
    status.textContent=error?.uncertain?'保存结果待查，请刷新项目状态。'
     :'品牌资料未保存，请核对官网地址和项目权限。';
-  }finally{save.disabled=false}
+  }finally{save.disabled=false;if(card.isConnected)syncDraft()}
  });
 }
 
@@ -481,6 +520,14 @@ function hydrateSampling(window,document,getRuntime,refresh){
  form.append(submit,status);
  panel.append(summary,note,form);
  (document.querySelector('#geo-brand-start')||anchor).insertAdjacentElement('afterend',panel);
+ const initial=new window.URLSearchParams(new window.FormData(form)).toString();
+ function updateDirty(){
+  panel.dataset.dirty=String(initial!==new window.URLSearchParams(new window.FormData(form)).toString());
+  document.querySelector('#geo-brand-start')?.dispatchEvent(new window.Event('geo-settings-change'));
+ }
+ form.addEventListener('input',updateDirty);
+ form.addEventListener('change',updateDirty);
+ updateDirty();
  form.addEventListener('submit',async event=>{
   event.preventDefault();
   const latest=getRuntime();

@@ -59,6 +59,7 @@ try:
    profile={'id':'synthetic-search','label':'隔离搜索方案'}
    draft_scope=dict(version_document_id=fixture.document_id,sampling_profiles=[profile],draft_enabled=True,
                     site_check_url='https://example.invalid/',
+                    sampling_default={'profile_id':profile['id'],'market':'not fixed','language':'zh-CN','question_set':qset},
                     question_set_labels={qset:'隔离品牌核验题库'},
                     sampling_question_sets={qset:hashlib.sha256(bank).hexdigest()})
    fixture.admit(revision=revision,**draft_scope)

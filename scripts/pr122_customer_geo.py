@@ -515,6 +515,8 @@ class Geo:
                 result['usage'] = {'status':'READY', 'plan':ent['plan'], 'quota':ent['quota'], 'remaining':ent['remaining'], 'used':ent['quota']-ent['remaining'], 'valid_until':ent['valid_until'], 'source':ent['source_ref']}
             if ent['enabled']:
                 brand = self.brand(p)
+                if not brand and actions['SAVE_BRAND'] and ent.get('site_check_url'):
+                    result['suggested_website'] = ent['site_check_url']
                 if brand:
                     result['brand'] = brand
                     if ent.get('site_check_url') and ent['site_check_url'].rstrip('/')==brand['website'].rstrip('/'):
@@ -524,10 +526,12 @@ class Geo:
                             result['site_check'] = {'state':check['state']}
                             if check['payload']:
                                 result['site_check'].update(json.loads(self.c.decrypt(check['payload'],'geo-site:'+p['id'])))
-                readiness,latest,_ = self.search_readiness(p,brand,result['sampling'],ent)
+                readiness,latest,plan = self.search_readiness(p,brand,result['sampling'],ent)
                 result['diagnosis_start'] = readiness
                 if readiness['status']=='READY':
                     result['sampling']['execution_status']='READY'
+                    if actions['SAVE_BRAND']:
+                        readiness['questions'] = [q['prompt'] for q in plan['execution_plan']['questions']]
                 if latest:
                     result['diagnosis_run'] = latest
                     result['optimization_review'] = self.optimization_review(p['id'],brand,latest,ent)
