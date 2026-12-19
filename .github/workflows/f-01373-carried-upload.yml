@@ -1,0 +1,117 @@
+name: F 0.13.73 verified Shanghai compiler and upload
+on:
+  push:
+    branches: [codex/f-upload-01373-*]
+concurrency:
+  group: f17-wx-development-0130-single
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  carrier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fd50e161bc188d822494f4efde5a52cee51a45b2
+          persist-credentials: false
+          sparse-checkout: refund-ci
+      - uses: actions/checkout@v4
+        with:
+          ref: 9ecb18233a68ceff70d61c4f016e11892678dbe4
+          persist-credentials: false
+          path: control
+          sparse-checkout: scripts/community_mini_key.cjs
+          sparse-checkout-cone-mode: false
+      - run: cp control/scripts/community_mini_key.cjs refund-ci/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: buyer-source-only
+          path: |
+            refund-ci/community_mini_key.cjs
+            refund-ci/page.js
+            refund-ci/index.wxml
+          retention-days: 1
+  upload-once:
+    if: github.run_attempt == 1
+    needs: carrier
+    runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: buyer-source-only
+          path: ${{ runner.temp }}/f-refund-${{ github.run_id }}
+      - name: Upload verified F buyer release to WeChat development
+        env:
+          WECHAT_MINIPROGRAM_PRIVATE_KEY: ${{ secrets.WECHAT_MINIPROGRAM_PRIVATE_KEY }}
+        working-directory: ${{ runner.temp }}/f-refund-${{ github.run_id }}
+        run: |
+          python3 -IB - <<'PY'
+          import hashlib,tarfile,pathlib
+          path=pathlib.Path('/home/githubrunner/.f17-intake-738aa53e-20261206/development-backups/f-0.13.72-HeFvQ3/F-0.13.72-source.tar.gz')
+          assert hashlib.sha256(path.read_bytes()).hexdigest()=='a5ae09dd43e9d7e5ab31ff0da1c57130c3f7650f23c4c2f29f7b0870818cb669'
+          with tarfile.open(path) as archive:
+              for entry in archive:
+                  relative=pathlib.PurePosixPath(entry.name)
+                  if not entry.isfile() or relative.parts[0]!='project':continue
+                  assert '..' not in relative.parts
+                  output=pathlib.Path(entry.name)
+                  output.parent.mkdir(parents=True,exist_ok=True)
+                  output.write_bytes(archive.extractfile(entry).read())
+          for item in ['pages/orders/index.wxml','pages/checkout/page.js']:
+              dest=pathlib.Path('project')/item
+              assert dest.is_file()
+              dest.write_bytes(pathlib.Path(dest.name).read_bytes())
+          PY
+          set -euo pipefail
+          sdk=( "$HOME"/.f17-intake-738aa53e-20261206/f-01369-development-49581434796-*/sdk/node_modules/miniprogram-ci )
+          test "${#sdk[@]}" = 1
+          cat > "$PWD/upload.cjs" <<'JS'
+          const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+          const os=require('node:os');
+          const processors=os.cpus().slice(0,2);
+          os.cpus=()=>processors;
+          os.availableParallelism=()=>processors.length;
+          const ci=require(process.argv[2]);
+          const projectPath=path.resolve('project');
+          const appid=require(path.join(projectPath,'project.config.json')).appid;
+          const sha=data=>crypto.createHash('sha256').update(data).digest('hex');
+          if(sha(appid)!=='d8f3512a938702c7b77f75749d485cdd3c548dfb0725adecf955b10747f6d0f2')throw Error('App mismatch');
+          const {normalizeUploadKey}=require('./community_mini_key.cjs');
+          const privateKey=normalizeUploadKey(process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY);
+          delete process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY;
+          const project=new ci.Project({appid,type:'miniProgram',projectPath,privateKey,ignores:['**/*.test.cjs','node_modules/**/*']});
+          const files=fs.readdirSync(projectPath,{recursive:true}).filter(f=>fs.statSync(path.join(projectPath,f)).isFile()).sort();
+          const tree=sha(JSON.stringify(Object.fromEntries(files.map(f=>[f,sha(fs.readFileSync(path.join(projectPath,f)))]))));
+          if(files.length!==74 || tree!=='965723738f675fdc64ae619cb508bda2504865efa8c729f2dd1c4f9d39ad7c34')throw Error('Release tree changed');
+          if(require(path.join(process.argv[2],'package.json')).version!=='2.1.31')throw Error('CI version changed');
+          const dest=fs.mkdtempSync(path.join(process.env.HOME,'.f17-intake-738aa53e-20261206','development-backups','f-0.13.73-'));
+          const archive=path.join(dest,'F-0.13.73-source.tar.gz');
+          const {execFileSync}=require('node:child_process');
+          fs.writeFileSync('target-tree.txt',tree);
+          execFileSync('tar',['-czf',archive,'project','target-tree.txt']);
+          execFileSync('tar',['-dzf',archive]);
+          const digest=sha(fs.readFileSync(archive));
+          fs.writeFileSync(archive+'.sha256',digest+'  F-0.13.73-source.tar.gz\n');
+          console.log('F73_BACKUP_VERIFIED',digest,tree);
+          const run=async()=>{
+            const keepAlive=setInterval(()=>{},15000);
+            const receipt=path.resolve('wx-upload-receipt.txt');
+            const execution={project,setting:{es6:true,es7:true,minify:true},threads:1,robot:1,onProgressUpdate:()=>{}};
+            const compiled=await ci.getCompiledResult(execution);
+            if(!compiled||!Object.keys(compiled).some(name=>name.endsWith('app.js')))throw Error('Missing compiled app');
+            console.log('F73_OFFICIAL_COMPILE_PASS');
+            const result=await ci.upload({...execution,version:'0.13.73',desc:'爱心商城自提订单、退货退款申请和售后进度'});
+            if(!result || (result.errCode!=null && Number(result.errCode)!==0))throw Error('Upload rejected');
+            fs.writeFileSync(receipt,tree,{flag:'wx'});
+            clearInterval(keepAlive);
+          };
+          run().then(()=>process.exit(0)).catch(error=>{console.log('F73_UPLOAD_FAILED',error.name,error.code||error.errCode||'unknown');process.exit(1);});
+          JS
+          export UV_THREADPOOL_SIZE=2
+          cpus=$(python3 -c "import os; print(','.join(map(str, sorted(os.sched_getaffinity(0))[:2])))")
+          taskset -c "$cpus" "$HOME/actions-runner/externals/node20/bin/node" "$PWD/upload.cjs" "${sdk[0]}"
+          test "$(cat wx-upload-receipt.txt)" = '965723738f675fdc64ae619cb508bda2504865efa8c729f2dd1c4f9d39ad7c34'
+          echo F73_DEVELOPMENT_UPLOADED_0.13.73_VERIFIED
