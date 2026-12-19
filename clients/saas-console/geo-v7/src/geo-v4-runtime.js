@@ -728,6 +728,14 @@ function hydrateOptimizationReview(window,document,runtime,refresh){
  const fallback=target.nextElementSibling;
  if(fallback)fallback.hidden=items.length>0;
  target.replaceChildren();
+ if(runtime.snapshot?.draft_blocked&&items.some(item=>item.public_fact&&!item.draft_state)){
+  const reason=document.createElement('p');
+  reason.setAttribute('role','status');
+  reason.textContent=runtime.snapshot.draft_blocked==='BUDGET'
+   ?'本轮可用调用次数已用完。仍可查看原回答和官网原文。'
+   :'本轮使用的 AI 方案暂不可用。请核对项目的采样设置。';
+  target.append(reason);
+ }
  for(const item of items){
   const row=document.createElement('article');
   const heading=document.createElement('h3');
@@ -827,12 +835,6 @@ function hydrateOptimizationReview(window,document,runtime,refresh){
     }
    });
    row.append(generate,status);
-  }else if(item.public_fact&&runtime.snapshot.draft_blocked){
-   const reason=document.createElement('p');
-   reason.textContent=runtime.snapshot.draft_blocked==='BUDGET'
-    ?'本轮可用调用次数已用完。仍可查看原回答和官网原文。'
-    :'本轮使用的 AI 方案暂不可用。请核对项目的采样设置。';
-   row.append(reason);
   }
   target.append(row);
  }

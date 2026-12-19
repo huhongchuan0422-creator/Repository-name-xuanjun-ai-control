@@ -327,7 +327,7 @@ class GeoTests(unittest.TestCase):
   source.write_bytes(raw);source.chmod(0o600)
   profile={'id':'synthetic-search','label':'Synthetic search preset'}
   settings={'profile_id':profile['id'],'language':'zh-CN','market':'not fixed','question_set':qset}
-  sampling_authority={'sampling_profiles':[profile],'sampling_default':settings,
+  sampling_authority={'sampling_profiles':[profile],'sampling_default':settings,'draft_enabled':True,
                       'sampling_question_sets':{qset:hashlib.sha256(raw).hexdigest()}}
   self.admit(**sampling_authority)
   calls=[]
@@ -374,12 +374,20 @@ class GeoTests(unittest.TestCase):
   snapshot=self.c.geo.snapshot(self.owner,self.scope)
   self.assertFalse(snapshot['optimization_review'][0]['target_cited'])
   self.assertEqual(snapshot['metrics']['target_page'],{'numerator':0,'denominator':1})
+  self.assertTrue(snapshot['actions']['GENERATE_DRAFT'])
   with self.assertRaises(Denied):self.c.geo.search_receipt(self.other,query)
   second=self.c.geo.command(self.owner,{**cmd,'idempotency_key':'synthetic-worker-again'})
   self.now+=10
   self.assertEqual(drain_one(self.c),{'run_id':second['run_id'],'state':'COMPLETED'})
   exhausted=self.c.geo.snapshot(self.owner,self.scope)
   self.assertFalse(exhausted['actions']['REFRESH_DIAGNOSIS'])
+  self.assertFalse(exhausted['actions']['GENERATE_DRAFT'])
+  self.assertEqual(exhausted['draft_blocked'],'BUDGET')
+  with self.assertRaisesRegex(Unavailable,'GEO_SEARCH_BUDGET_EXHAUSTED'):
+   self.c.geo.command(self.owner,{**self.cmd,'type':'GENERATE_DRAFT','idempotency_key':'no-extra-draft',
+        'form':{'run_id':second['run_id'],'question_id':'synthetic-question'}})
+  self.assertEqual(self.c.db.execute('SELECT COUNT(*) FROM geo_drafts').fetchone()[0],0)
+  self.assertEqual(len(calls),2)
   self.assertEqual(exhausted['diagnosis_start']['reason'],'GEO_SEARCH_BUDGET_EXHAUSTED')
   compare={**self.scope,'before_run_id':run['run_id'],'after_run_id':second['run_id']}
   status,comparison=self.c.geo.compare_search(self.owner,compare)
