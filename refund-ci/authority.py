@@ -55,4 +55,15 @@ except PermissionError:
     pass
 else:
     raise AssertionError('delegate accepted')
+import os
+os.environ['F_MALL_REFUND_REALMS']=json.dumps({'portal':['backoffice','platform'],'mall':['p','tenant']})
+assert run('operator',project='backoffice',tenant='platform')['user_id']=='operator'
+assert run('operator',project='backoffice',tenant='other') is None
+assert run('operator',project='foreign',tenant='platform') is None
+assert run('operator',project='backoffice',tenant='platform',kind='DELEGATE') is None
+assert run('operator') is None
+os.environ['F_MALL_REFUND_REALMS']='{}'
+assert run('operator') is None
+del os.environ['F_MALL_REFUND_REALMS']
+print('SCOPED_PORTAL_TO_MALL_PASS')
 print('PLATFORM_ROLE_SCOPE_PASS')

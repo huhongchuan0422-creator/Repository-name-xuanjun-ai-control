@@ -48,6 +48,22 @@ def _validate_operation(operation, params, scene):
         raise ValueError('INVALID_PLATFORM_MALL_SETTINGS_REQUEST')
 
 
+def _matches_refund_realm(portal, project, tenant):
+    """Trust only the service-configured portal and the exact F destination."""
+    source = (portal.get('project'), portal.get('tenant'))
+    target = (project, tenant)
+    if not all(isinstance(value, str) and value for value in source + target):
+        return False
+    configured = os.environ.get('F_MALL_REFUND_REALMS')
+    if configured is None:
+        return source == target
+    try:
+        pair = json.loads(configured)
+    except ValueError:
+        return False
+    return pair == {'portal': list(source), 'mall': list(target)}
+
+
 def resolve_mall_grant(binding, actor, f_owners, *, portal=None):
     """Use the original system-owned F realm for an explicitly mapped portal root."""
     owner = f_owners.get(actor) if portal is None else 'system_community_platform'
@@ -65,7 +81,7 @@ def resolve_mall_grant(binding, actor, f_owners, *, portal=None):
     if portal is not None:
         if (scene != 'f-love-mall' or portal.get('kind') != 'ROOT'
                 or portal.get('uid') != actor or actor == owner
-                or portal.get('project') != project or portal.get('tenant') != scope['tenant_id']
+                or not _matches_refund_realm(portal, project, scope['tenant_id'])
                 or type(portal.get('revision')) is not int or portal['revision'] < 1):
             return None
     center = identity.center
