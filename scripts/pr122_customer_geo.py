@@ -12,9 +12,14 @@ from scripts.pr122_customer_core import Denied, Conflict, Unavailable, canonical
 
 ACTIONS = ('SAVE_BRAND', 'REFRESH_DIAGNOSIS', 'ADVANCE_OPTIMIZATION',
            'ADD_VERSION_COMMENT', 'APPROVE_VERSION', 'CREATE_NEXT_ROUND', 'IMPORT_OBSERVATION',
-           'SAVE_SAMPLING')
+           'SAVE_SAMPLING','GENERATE_DRAFT')
 DDL = '''
 CREATE TABLE IF NOT EXISTS geo_authority(project TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS geo_drafts(
+    project TEXT NOT NULL, run_id TEXT NOT NULL, question_id TEXT NOT NULL,
+    actor TEXT NOT NULL, state TEXT NOT NULL, payload BLOB,
+    PRIMARY KEY(project,run_id,question_id)
+);
 CREATE TABLE IF NOT EXISTS geo_brand(project TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS geo_sampling(project TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS geo_search_runs(
@@ -110,7 +115,9 @@ def import_authority(center, document, key):
     if type(document['signature']) is not str or not hmac.compare_digest(hmac.new(key, canonical(data), hashlib.sha256).hexdigest(), document['signature']):
         raise Denied('GEO_AUTHORITY_SIGNATURE')
     fields = {'project_id', 'tenant_id', 'customer_id', 'revision', 'enabled', 'plan', 'valid_until', 'quota', 'remaining', 'source_ref'}
-    optional = {'version_document_id','sampling_profiles','sampling_default','sampling_question_sets','public_release'}
+    optional = {'version_document_id','sampling_profiles','sampling_default','sampling_question_sets','public_release','draft_enabled'}
+    if type(data.get('draft_enabled',False)) is not bool:
+        raise ValueError('GEO_DRAFT_PERMISSION')
     if type(data) is not dict or not fields <= set(data) <= fields|optional:
         raise ValueError('GEO_AUTHORITY_FIELDS')
     if 'version_document_id' in data:identifier(data['version_document_id'])
@@ -183,6 +190,7 @@ class Geo:
                 'sampling_profiles':data.get('sampling_profiles', []) if enabled else [],
                 'sampling_default':data.get('sampling_default') if enabled else None,
                 'sampling_question_sets':data.get('sampling_question_sets', {}) if enabled else {},
+                'draft_enabled':enabled and data.get('draft_enabled',False),
                 'public_release':data.get('public_release') if enabled else None}
 
     def sampling(self, project, profiles):
@@ -324,6 +332,8 @@ class Geo:
         current_digest = entitlement['sampling_question_sets'].get(plan['settings']['question_set'])
         facts = {q['id']:q['public_fact'] for q in plan['execution_plan']['questions']
                  if 'public_fact' in q and current_digest==plan['question_set_sha256']}
+        drafts = {row['question_id']:row for row in self.c.db.execute(
+            'SELECT question_id,state,payload FROM geo_drafts WHERE project=? AND run_id=?',(project_id,run_id))}
         items = []
         for row in self.c.db.execute(
                 'SELECT question_id,payload FROM geo_search_receipts WHERE project=? AND run_id=? ORDER BY rowid',
@@ -336,8 +346,46 @@ class Geo:
                 item = {'question_id':qid,'question':receipt['question'],'source_review':signal}
                 if qid in facts:
                     item['public_fact'] = facts[qid]
+                    if entitlement['draft_enabled'] and qid in drafts:
+                        draft = drafts[qid]
+                        item['draft_state'] = draft['state']
+                        if draft['state']=='READY':
+                            aad = 'geo-draft:'+project_id+':'+run_id+':'+qid
+                            item['draft_text'] = json.loads(self.c.decrypt(draft['payload'],aad))['text']
                 items.append(item)
         return items
+
+    def draft_source(self, project, entitlement, run_id, qid):
+        if not entitlement.get('draft_enabled') or not self.search_catalog or not entitlement['remaining']:
+            raise Denied('GEO_DRAFT_UNAVAILABLE')
+        latest = self.latest_search(project['id'])
+        if not latest or latest['run_id']!=run_id:
+            raise Conflict('GEO_DRAFT_RUN_CHANGED')
+        items = self.optimization_review(project['id'],self.brand(project),latest,entitlement)
+        source = next((item for item in items if item['question_id']==qid and 'public_fact' in item),None)
+        if source is None:
+            raise Denied('GEO_DRAFT_FACT_REQUIRED')
+        row = self.c.db.execute('SELECT payload FROM geo_search_runs WHERE project=? AND run_id=?',
+                                (project['id'],run_id)).fetchone()
+        plan = json.loads(self.c.decrypt(row['payload'],'geo-search-run:'+project['id']+':'+run_id))
+        execution = plan['execution_plan']
+        if (execution['profile_id'] not in {p['id'] for p in entitlement['sampling_profiles']}
+                or self.search_catalog.profile(execution['profile_id'])!=execution['profile']):
+            raise Denied('GEO_DRAFT_PROFILE_CHANGED')
+        return source,execution
+
+    def queue_draft(self, uid, project, entitlement, form):
+        if type(form) is not dict or set(form)!={'run_id','question_id'}:
+            raise ValueError('GEO_DRAFT_FIELDS')
+        run_id,qid = identifier(form['run_id']),identifier(form['question_id'])
+        source,execution = self.draft_source(project,entitlement,run_id,qid)
+        if 'draft_state' in source:
+            raise Conflict('GEO_DRAFT_EXISTS')
+        self.search_catalog.reserve(self.c,project,'draft_'+secrets.token_hex(16),
+                                    {**execution,'questions':[source]},entitlement)
+        self.c.db.execute("INSERT INTO geo_drafts VALUES(?,?,?,?,'QUEUED',NULL)",
+                          (project['id'],run_id,qid,uid))
+        return {'method':'DRAFT','run_id':run_id,'question_id':qid}
 
     def snapshot(self, uid, body):
         if type(body) is not dict or set(body) != {'project_id','tenant_id','customer_id'}:
@@ -365,6 +413,9 @@ class Geo:
                 if latest:
                     result['diagnosis_run'] = latest
                     result['optimization_review'] = self.optimization_review(p['id'],brand,latest,ent)
+                    actions['GENERATE_DRAFT'] = bool(actions['SAVE_BRAND'] and ent['draft_enabled']
+                        and self.search_catalog and ent['remaining'] and any('public_fact' in item
+                        and 'draft_state' not in item for item in result['optimization_review']))
                 actions['REFRESH_DIAGNOSIS'] = readiness['status']=='READY' and actions['SAVE_BRAND']
             # Missing real sampling/version/usage providers stay missing, not mock READY.
             for domain in ('diagnosis','task','versions','results','next_round','billing_usage'):
@@ -617,7 +668,10 @@ class Geo:
             if self.c.db.execute("SELECT 1 FROM geo_commands WHERE project=? AND actor=? AND state!='SUCCEEDED'", (p['id'],uid)).fetchone():
                 raise Conflict('GEO_UNKNOWN_QUERY_REQUIRED')
             form = body.get('form')
-            if body['type']=='IMPORT_OBSERVATION':
+            if body['type']=='GENERATE_DRAFT':
+                fields = self.queue_draft(uid,p,entitlement,form)
+                event = 'GEO_DRAFT_QUEUED'
+            elif body['type']=='IMPORT_OBSERVATION':
                 observation_id = self.import_observation(uid,p,form)
                 fields = {'observation_id':observation_id, 'method':'MANUAL'}
                 event = 'GEO_OBSERVATION_IMPORTED'

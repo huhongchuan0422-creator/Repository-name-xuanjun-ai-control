@@ -197,6 +197,12 @@ async function check(browser, width) {
   const review=page.locator('#geo-review-items');
   await review.getByText('Example service public description.',{exact:true}).waitFor();
   assert.equal(await review.getByRole('link',{name:'核对官网原文'}).getAttribute('href'),'https://example.invalid/about');
+  await review.getByRole('button',{name:'生成 AI 改稿'}).click();
+  await review.getByText('改稿已排队').waitFor();
+  assert.equal((await control('drain-draft-fixture')).state,'READY');
+  assert.equal((await control('drain-draft-fixture')).state,'IDLE');
+  await review.getByRole('button',{name:'刷新改稿状态'}).click();
+  await review.getByText('Draft for review from the supplied source.').waitFor();
   await page.locator('#geo-review-items').getByRole('button',{name:'查看回答和来源'}).click();
   await runPanel.getByText('已读取本题原回答。',{exact:true}).waitFor();
   assert.equal(await runPanel.getByRole('link',{name:'Example about'}).getAttribute('href'),'https://example.invalid/about');

@@ -6,7 +6,7 @@ from tests.test_pr122_customer_geo_versions import VersionTests
 from tests.test_pr122_customer_geo import Wire
 from scripts import pr122_customer_http as http,pr122_customer_ops as ops
 from scripts.pr122_customer_core import canonical
-from scripts.pr122_customer_geo_search import SearchCatalog,drain_one
+from scripts.pr122_customer_geo_search import SearchCatalog,drain_one,drain_draft
 
 fixture=VersionTests('test_original_import_factory_http_snapshot_hit_without_new_ledger')
 fixture.setUp()
@@ -15,6 +15,10 @@ revision=1
 catalog=None
 
 def synthetic_response(url,body,headers):
+ if 'instructions' in body:
+  assert json.loads(body['input'])['official_text']=='Example service public description.'
+  return {'id':'synthetic-draft','status':'completed','output':[{'type':'message','role':'assistant',
+          'content':[{'type':'output_text','text':'Draft for review from the supplied source.'}]}]}
  assert body['input']=='Which official page explains the example service?'
  return {'id':'synthetic-browser-search','model':'synthetic-search-model','status':'completed',
          'usage':{'input_tokens':20,'output_tokens':12},'output':[
@@ -51,15 +55,17 @@ try:
    source=fixture.root/'geo-browser-bank.json'
    source.write_bytes(bank);source.chmod(0o600)
    profile={'id':'synthetic-search','label':'隔离搜索方案'}
-   fixture.admit(revision=revision,version_document_id=fixture.document_id,sampling_profiles=[profile],
+   fixture.admit(revision=revision,version_document_id=fixture.document_id,sampling_profiles=[profile],draft_enabled=True,
                 sampling_question_sets={qset:hashlib.sha256(bank).hexdigest()})
    catalog=SearchCatalog({
     'profiles':{profile['id']:{'model':'synthetic-search-model','budget_ref':'synthetic-browser-budget',
-                             'max_questions':1,'max_calls':1,'max_output_tokens':100}},
+                             'max_questions':1,'max_calls':2,'max_output_tokens':100}},
     'question_sets':{qset:str(source)},'markets':{'not fixed':None},'api_key':'synthetic-only',
    },transport=synthetic_response)
    fixture.c.geo.search_catalog=catalog
    reply({'controlled':'synthetic-search-enabled'});continue
+  if command.get('control')=='drain-draft-fixture':
+   reply(drain_draft(fixture.c));continue
   if command.get('control')=='drain-search-fixture':
    reply(drain_one(fixture.c));continue
   options=command['options'];url=command['url']

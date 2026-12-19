@@ -515,7 +515,7 @@ function hydrateSearchComparison(window,document,getRuntime){
  });
 }
 
-function hydrateOptimizationReview(window,document,runtime){
+function hydrateOptimizationReview(window,document,runtime,refresh){
  const target=document.querySelector('#geo-review-items');
  if(!target)return;
  const items=runtime.snapshot?.optimization_review||[];
@@ -558,6 +558,38 @@ function hydrateOptimizationReview(window,document,runtime){
    row.append(fact,source);
   }
   row.append(read);
+  if(item.draft_state==='READY'){
+   const title=document.createElement('h4');
+   title.textContent='AI 改稿 · 待核对';
+   const draft=document.createElement('p');
+   draft.textContent=item.draft_text;
+   row.append(title,draft);
+  }else if(item.public_fact&&(item.draft_state||canAction(runtime,'GENERATE_DRAFT'))){
+   const generate=document.createElement('button');
+   generate.type='button';
+   generate.className='primary';
+   generate.textContent=item.draft_state?'刷新改稿状态':'生成 AI 改稿';
+   const status=document.createElement('p');
+   status.setAttribute('role','status');
+   status.textContent={QUEUED:'改稿已排队',RUNNING:'正在生成改稿',UNKNOWN:'生成结果待核对',
+    STOPPED_AUTHORITY:'项目授权或资料已变化'}[item.draft_state]||'生成草稿将使用一次模型调用。';
+   generate.addEventListener('click',async()=>{
+    if(generate.disabled||!generate.isConnected)return;
+    generate.disabled=true;
+    try{
+     if(!item.draft_state){
+      await runtime.service.command({type:'GENERATE_DRAFT',project_id:runtime.project.id,
+       tenant_id:runtime.project.tenant,form:{run_id:runtime.snapshot.diagnosis_run.run_id,
+       question_id:item.question_id}},{actorId:runtime.me.user_id});
+     }
+     await refresh();
+    }catch(error){
+     status.textContent=error?.uncertain?'结果待查，请刷新页面。':'无法生成改稿，请核对项目权限和额度。';
+     generate.disabled=Boolean(error?.uncertain);
+    }
+   });
+   row.append(generate,status);
+  }
   target.append(row);
  }
 }
@@ -863,7 +895,7 @@ export async function installGeoV4Runtime({window=globalThis.window,document=glo
   try {
    applyGeoRuntimeView(document,current);
    guards?.hydrateButtons();
-   hydrateOptimizationReview(window,document,current);
+   hydrateOptimizationReview(window,document,current,refresh);
   } finally {
    observer?.observe(document.body,observationOptions);
   }
