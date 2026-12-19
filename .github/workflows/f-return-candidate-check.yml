@@ -12,4 +12,4 @@ jobs:
       - run: python3 -m compileall -q refund-ci
       - run: python3 refund-ci/check_return_review.py
       - run: node refund-ci/buyer.cjs refund-ci/page.js
-      - run: node --check refund-ci/portal-mall-refunds.js
+      - run: node refund-ci/admin.cjs

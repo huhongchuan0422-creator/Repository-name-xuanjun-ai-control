@@ -111,6 +111,7 @@ def _mall_refunds(binding, resolve_grant, actor, operation, params):
         page = refunds.directory(grant, params)
         return dict(page, records=[dict({key: record[key] for key in
             ('application_id','reference','amount_minor','reason','status','revision')},
+            opinion=record.get('opinion', '') if record['status'] == 'REJECTED' else '',
             return_required=refunds.platform_return_required(grant, record),
             return_instructions=record.get('return_instructions', ''))
             for record in page['records']])

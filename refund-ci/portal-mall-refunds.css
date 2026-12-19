@@ -1,0 +1,63 @@
+.mall-after-sales {
+  color: var(--ink, #1e293b);
+  background: #f4f7fb;
+  min-width: 0;
+  padding: 16px;
+}
+.mall-after-sales ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 16px;
+  padding: 0;
+  list-style: none;
+}
+.mall-after-sales li {
+  padding: 18px;
+  border: 1px solid #dae5f1;
+  border-radius: 14px;
+  background: white;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.mall-after-sales .mall-return-title {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+}
+.mall-return-title span {
+  padding: 4px 10px;
+  border-radius: 20px;
+  color: #145aa4;
+  background: #ebf4ff;
+  font-size: 14px;
+}
+.mall-after-sales textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 76px;
+  margin: 6px 0;
+  border: 1px solid #c5d5e8;
+  border-radius: 8px;
+  padding: 10px;
+  font: inherit;
+  resize: vertical;
+}
+.mall-after-sales li button {
+  margin: 8px 8px 0 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 0;
+  background: var(--brand-blue, #1268ca);
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+.mall-after-sales li .mall-return-secondary {
+  background: #edf3fa;
+  color: #334963;
+}
+.mall-after-sales li button:disabled {opacity: .6; cursor: wait;}

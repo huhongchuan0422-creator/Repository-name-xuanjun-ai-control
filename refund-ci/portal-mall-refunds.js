@@ -1,8 +1,8 @@
 function createPortalMallRefunds(main, getIdentity) {
   const panel = document.createElement('section');
-  panel.className = 'portal-mall-view';
+  panel.className = 'portal-mall-view mall-after-sales';
   panel.hidden = true;
-  panel.innerHTML = '<h2>爱心商城退款申请</h2><p role="status"></p><ul></ul><button type="button" hidden>下一页</button>';
+  panel.innerHTML = '<h2>爱心商城售后</h2><p role="status" aria-live="polite"></p><ul></ul><button type="button" hidden>下一页</button>';
   main.append(panel);
   const status = panel.querySelector('[role=status]');
   const list = panel.querySelector('ul');
@@ -11,6 +11,7 @@ function createPortalMallRefunds(main, getIdentity) {
   let identity, cursor = '', generation = 0, busy = false;
   async function request(operation, params) {
     if (!identity || identity !== getIdentity()) throw Error('请重新打开退款管理。');
+    const requester = identity;
     const response = await fetch('/community-preview/community/admin', {
       method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
       headers:{'Content-Type':'application/json','X-CSRF-Token':identity.csrf},
@@ -19,15 +20,28 @@ function createPortalMallRefunds(main, getIdentity) {
     });
     if (!response.ok) throw Error(response.status===403?'当前工作区没有爱心商城退款权限。':'暂未确认退款结果，请重新查询。');
     const {result}=await response.json();
+    if(requester !== identity || requester !== getIdentity()) throw Error('请重新打开退款管理。');
     return result;
   }
   function render(record) {
     const row=document.createElement('li'), summary=document.createElement('p');
     const tail=String(record.reference).replace(/[^0-9]/g,'').slice(-6).padStart(6,'0');
-    summary.textContent='订单尾号 '+tail+' · 退款 '+(record.amount_minor/100).toFixed(2)+' 元 · '+(labels[record.status]||'待核实');
+    const kind=document.createElement('strong');
+    kind.textContent=record.return_required?'退货退款':'仅退款';
+    const badge=document.createElement('span');
+    badge.textContent=labels[record.status]||'待核实';
+    summary.className='mall-return-title';
+    summary.append(kind,badge);
+    const details=document.createElement('p');
+    details.textContent='订单尾号 '+tail+' · '+(record.amount_minor/100).toFixed(2)+' 元';
     const reason=document.createElement('p');
-    reason.textContent=record.reason;
-    row.append(summary,reason);
+    reason.textContent='申请原因　'+record.reason;
+    row.append(summary,details,reason);
+    if(record.status==='REJECTED' && record.opinion){
+      const opinion=document.createElement('p');
+      opinion.textContent='拒绝原因　'+record.opinion;
+      row.append(opinion);
+    }
     if(record.return_instructions){
       const instructions=document.createElement('p');
       instructions.textContent='退回指引：'+record.return_instructions;
@@ -81,6 +95,7 @@ function createPortalMallRefunds(main, getIdentity) {
     if(record.status==='SUBMITTED'){
       const reject=document.createElement('button');
       reject.type='button';
+      reject.className='mall-return-secondary';
       reject.textContent='拒绝申请';
       reject.onclick=async()=>{
         if(busy)return;
