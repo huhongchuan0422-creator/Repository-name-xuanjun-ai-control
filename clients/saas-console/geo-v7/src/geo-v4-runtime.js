@@ -390,7 +390,8 @@ function hydrateSampling(window,document,getRuntime,refresh){
   existing?.remove();
   return;
  }
- const key=JSON.stringify([r.me?.user_id,r.project.tenant,r.project.id,current.revision,current.profiles,current.suggested_settings]);
+ const readiness=r.snapshot.diagnosis_start;
+ const key=JSON.stringify([r.me?.user_id,r.project.tenant,r.project.id,current.revision,current.profiles,current.suggested_settings,current.question_sets,readiness]);
  if(existing?.dataset.scope===key)return;
  const wasOpen=existing?.open;
  existing?.remove();
@@ -401,9 +402,16 @@ function hydrateSampling(window,document,getRuntime,refresh){
  const summary=document.createElement('summary');
  summary.textContent='AI 采样设置';
  const note=document.createElement('p');
- note.textContent=current.execution_status==='PROFILE_RETIRED'
-  ?'原搜索方案已撤回。请重新选择；当前不能启动自动诊断。'
-  :'自动搜索尚未接通。可以先保存范围，并继续录入人工观察。';
+ const reasons={
+  GEO_SEARCH_RUN_ACTIVE:'正在处理上一轮。修改设置只影响后续采样。',
+  SEARCH_EXECUTOR_NOT_CONNECTED:'自动搜索尚未接通。可以先保存范围，并继续录入人工观察。',
+  SAMPLING_PROFILE_RETIRED:'原搜索方案已撤回，请选择可用方案。',
+  QUESTION_SET_NOT_REGISTERED:'原题库未登记，请核对项目可用题库。',
+  GEO_SEARCH_BUDGET_EXHAUSTED:'本轮所需的搜索次数超过剩余额度。'
+ };
+ note.textContent=readiness?.status==='READY'
+  ?'当前设置可用，计划搜索 '+readiness.requested_calls+' 次。'
+  :reasons[readiness?.reason]||'保存设置后，系统会核对题库和可用额度。';
  const form=document.createElement('form');
  const settings=current.settings||current.suggested_settings;
  const profile=document.createElement('select');
@@ -421,6 +429,18 @@ function hydrateSampling(window,document,getRuntime,refresh){
   ['language','语言',35,'例如 zh-CN'],['market','市场',100,'例如中国大陆'],
   ['question_set','题库版本',128,'填写已登记的题库版本'],
  ]){
+  if(name==='question_set'&&current.question_sets?.length){
+   const select=document.createElement('select');
+   select.name=name;
+   select.required=true;
+   select.add(new window.Option('选择题库',''));
+   for(const bank of current.question_sets)select.add(new window.Option(bank.label,bank.id));
+   const saved=settings?.question_set;
+   select.value=current.question_sets.some(bank=>bank.id===saved)?saved:'';
+   if(!saved&&current.question_sets.length===1)select.selectedIndex=1;
+   row('采样题库',select);
+   continue;
+  }
   const input=document.createElement('input');
   input.name=name;
   input.required=true;

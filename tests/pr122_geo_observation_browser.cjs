@@ -208,6 +208,10 @@ async function check(browser, width) {
   assert.equal((await control('check-site')).state,'READY');
   await brand.getByRole('button',{name:'刷新官网检查'}).click();
   await brand.getByText(/正文可读 · 规范地址指向本页/).waitFor();
+  await settings.locator('summary').click();
+  assert.equal(await settings.locator('select[name="question_set"] option:checked').textContent(),'隔离品牌核验题库');
+  await settings.getByText(/当前设置可用，计划搜索 1 次/).waitFor();
+  await settings.locator('summary').click();
   await runPanel.locator('summary').click();
   await runPanel.getByRole('button',{name:'查看本题原回答'}).click();
   await runPanel.getByText('已读取本题原回答。',{exact:true}).waitFor();

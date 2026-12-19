@@ -131,7 +131,7 @@ def import_authority(center, document, key):
     if type(document['signature']) is not str or not hmac.compare_digest(hmac.new(key, canonical(data), hashlib.sha256).hexdigest(), document['signature']):
         raise Denied('GEO_AUTHORITY_SIGNATURE')
     fields = {'project_id', 'tenant_id', 'customer_id', 'revision', 'enabled', 'plan', 'valid_until', 'quota', 'remaining', 'source_ref'}
-    optional = {'version_document_id','sampling_profiles','sampling_default','sampling_question_sets','public_release','draft_enabled','review_targets','site_check_url'}
+    optional = {'version_document_id','sampling_profiles','sampling_default','sampling_question_sets','public_release','draft_enabled','review_targets','site_check_url','question_set_labels'}
     if 'site_check_url' in data:
         from scripts.pr122_customer_geo_site import site_target
         site_target(safe_text(data['site_check_url'],2000))
@@ -170,6 +170,12 @@ def import_authority(center, document, key):
     if 'sampling_default' in data:
         sampling_settings(data['sampling_default'],profiles)
     question_sets = data.get('sampling_question_sets', {})
+    labels = data.get('question_set_labels',{})
+    if type(labels) is not dict or type(question_sets) is not dict or not labels.keys()<=question_sets.keys():
+        raise ValueError('GEO_QUESTION_SET_LABELS')
+    for label in labels.values():
+        if not safe_text(label,120).strip():
+            raise ValueError('GEO_QUESTION_SET_LABELS')
     if type(question_sets) is not dict or len(question_sets)>50:
         raise ValueError('GEO_QUESTION_SET_REGISTRY')
     for question_set, sha256 in question_sets.items():
@@ -220,6 +226,7 @@ class Geo:
                 'sampling_profiles':data.get('sampling_profiles', []) if enabled else [],
                 'sampling_default':data.get('sampling_default') if enabled else None,
                 'sampling_question_sets':data.get('sampling_question_sets', {}) if enabled else {},
+                'question_set_labels':data.get('question_set_labels',{}) if enabled else {},
                 'draft_enabled':enabled and data.get('draft_enabled',False),
                 'site_check_url':data.get('site_check_url') if enabled else None,
                 'review_targets':data.get('review_targets') if enabled else None,
@@ -478,6 +485,9 @@ class Geo:
             if ent['enabled']:
                 result['sampling'] = self.sampling(p, ent['sampling_profiles'])
                 result['sampling']['suggested_settings'] = ent['sampling_default']
+                result['sampling']['question_sets'] = [
+                    {'id':key,'label':ent['question_set_labels'].get(key,key)}
+                    for key in ent['sampling_question_sets']]
                 result['usage'] = {'status':'READY', 'plan':ent['plan'], 'quota':ent['quota'], 'remaining':ent['remaining'], 'used':ent['quota']-ent['remaining'], 'valid_until':ent['valid_until'], 'source':ent['source_ref']}
             if ent['enabled']:
                 brand = self.brand(p)
@@ -492,6 +502,8 @@ class Geo:
                                 result['site_check'].update(json.loads(self.c.decrypt(check['payload'],'geo-site:'+p['id'])))
                 readiness,latest,_ = self.search_readiness(p,brand,result['sampling'],ent)
                 result['diagnosis_start'] = readiness
+                if readiness['status']=='READY':
+                    result['sampling']['execution_status']='READY'
                 if latest:
                     result['diagnosis_run'] = latest
                     result['optimization_review'] = self.optimization_review(p['id'],brand,latest,ent)
