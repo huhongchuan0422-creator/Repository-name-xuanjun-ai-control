@@ -117,7 +117,7 @@ async function check(browser, width, scoped) {
   assert.ok(await page.evaluate(()=>sessionStorage.getItem('xj_csrf')));
   if(scoped)assert.equal((await control('enable-search-fixture')).controlled,'synthetic-search-enabled');
   await page.goto(origin+(scoped?'/customer/workspace/geo/':'/geo-v4/live.html')+'?project=project-a');
-  await page.locator('#geo-runtime-guard').waitFor({state:'detached'});
+  await page.locator('.livebadge').filter({hasText:/^真实服务$/}).waitFor({state:'attached'});
   assert.equal(await page.locator('.livebadge').textContent(),'真实服务');
   const brand=page.locator('#geo-brand-start');
   if(scoped){
