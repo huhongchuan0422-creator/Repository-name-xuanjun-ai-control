@@ -88,10 +88,13 @@ def _mall_refunds(binding, resolve_grant, actor, operation, params):
 
     def authorize():
         mapped = resolve_grant(actor)
-        if mapped is None:
+        if (mapped is None or mapped.get('portal_actor') != actor
+                or actor == mapped['user_id'] or mapped.get('role') != 'PLATFORM_OWNER'):
             raise PermissionError('PLATFORM_MALL_REFUND_APPROVER_REQUIRED')
+        # The settings owner identifies the realm. Financial authority belongs
+        # to the authenticated operator and must be registered independently.
         candidates = [grant for grant in actions.operations.grants.values()
-                      if grant['role'] == 'PLATFORM_OWNER' and grant['user_id'] == mapped['user_id']
+                      if grant['role'] in ('PLATFORM_OWNER', 'FINANCE_APPROVER') and grant['user_id'] == actor
                       and grant['project'] == mapped['project'] and grant['scope'] == mapped['scope']]
         if len(candidates) != 1:
             raise PermissionError('PLATFORM_MALL_REFUND_GRANT_REQUIRED')
@@ -100,6 +103,7 @@ def _mall_refunds(binding, resolve_grant, actor, operation, params):
         project, _, _ = community_project(actions.center, grant['user_id'], grant['project'], grant['project_roles'])
         policy = actions.bindings.get(tuple(grant['scope'][name] for name in ('tenant_id','merchant_id','store_id')))
         if (principal.role != grant['role'] or principal.tenant_id != grant['tenant']
+                or grant['scope']['tenant_id'] != grant['tenant']
                 or actions.runtime.bindings.get(principal) != grant['scope']
                 or project['tenant'] != grant['tenant'] or policy is None or 'REFUND' not in policy['enabled_operations']):
             raise PermissionError('PLATFORM_MALL_REFUND_GRANT_REQUIRED')

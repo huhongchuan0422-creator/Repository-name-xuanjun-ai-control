@@ -153,7 +153,7 @@ class RefundRequests:
             if record['user_id'] == g['user_id']:
                 raise PermissionError('SELF_REFUND_REVIEW_DENIED')
             if operation.startswith('mall_return_'):
-                if g['role'] != 'PLATFORM_OWNER' or not self.platform_return_required(g, record):
+                if g['role'] not in ('PLATFORM_OWNER', 'FINANCE_APPROVER') or not self.platform_return_required(g, record):
                     raise PermissionError('PLATFORM_RETURN_REQUIRED')
                 # The original receipt request may be retried after a lost response.
                 # Execution deduplicates by application ID independently of this transition.

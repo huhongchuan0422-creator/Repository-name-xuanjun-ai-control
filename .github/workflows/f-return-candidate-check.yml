@@ -16,3 +16,4 @@ jobs:
       - run: python3 refund-ci/retry.py
       - run: python3 -m pip install cryptography
       - run: python3 refund-ci/callback.py
+      - run: python3 refund-ci/authority.py
