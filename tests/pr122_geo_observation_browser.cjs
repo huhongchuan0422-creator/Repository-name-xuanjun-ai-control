@@ -82,7 +82,9 @@ async function check(browser, width) {
   const page=await context.newPage();
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  await page.goto(origin+'/customer/center/');
+  await page.goto(origin+'/customer/workspace/geo/');
+  await page.getByRole('link',{name:'登录统一账号'}).click();
+  await page.waitForURL(url=>url.pathname==='/customer/center/'&&url.hash==='#xj-geo');
   const login=page.locator('#login');
   await login.locator('[name="email"]').fill('owner@example.com');
   await login.locator('[name="password"]').fill('correct-password-123');
@@ -94,7 +96,15 @@ async function check(browser, width) {
    throw Error('Isolated Center login rejected: '+initial.status()+' '+(report.error||'unknown'));
   }
   assert.ok((await context.cookies(origin)).some(cookie=>cookie.httpOnly),'Center login must set an HttpOnly cookie');
+  await page.waitForFunction(()=>location.pathname==='/customer/workspace/geo/'||document.querySelector('#projects button'));
+  if(new URL(page.url()).pathname==='/customer/center/'){
+   await page.locator('#projects button').first().click();
+  }
+  await page.waitForURL(url=>url.pathname==='/customer/workspace/geo/'&&url.searchParams.get('project')==='project-a');
+  await page.locator('#geo-runtime-guard').waitFor({state:'detached'});
+  await page.goto(origin+'/customer/center/#https://untrusted.invalid/');
   await page.locator('#projects button').first().waitFor();
+  assert.equal(new URL(page.url()).pathname,'/customer/center/');
   assert.ok(await page.evaluate(()=>sessionStorage.getItem('xj_csrf')));
   await page.goto(origin+'/geo-v4/live.html?project=project-a');
   await page.locator('#geo-runtime-guard').waitFor({state:'detached'});

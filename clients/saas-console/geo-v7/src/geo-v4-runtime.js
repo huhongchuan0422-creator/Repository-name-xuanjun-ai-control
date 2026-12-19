@@ -989,6 +989,12 @@ export async function installGeoV4Runtime({window=globalThis.window,document=glo
   observer?.disconnect();
   try {
    applyGeoRuntimeView(document,current);
+   const account=document.querySelector('.geo-account');
+   if(account){
+    const login=['SIGNED_OUT','ACCOUNT_ACCESS_DENIED','PROJECT_SELECTION_REQUIRED'].includes(current.mode);
+    account.href=login?'/customer/center/#xj-geo':'/customer/center/';
+    account.textContent=current.mode==='PROJECT_SELECTION_REQUIRED'?'选择项目':login?'登录统一账号':'统一账号';
+   }
    guards?.hydrateButtons();
    hydrateOptimizationReview(window,document,current,refresh);
   } finally {
