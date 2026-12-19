@@ -50,6 +50,7 @@ jobs:
             scripts
             deploy/pr122-customer-center
             tests
+            tools
       - name: Test original login before and after GEO, then restore and verify
         run: python -B tests/geo_login_upgrade_rehearsal.py
       - name: SaaS Console and GEO live consumer

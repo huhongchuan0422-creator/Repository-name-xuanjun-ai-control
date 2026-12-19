@@ -32,7 +32,7 @@ def run(root, stage, *names):
 def main():
     with tempfile.TemporaryDirectory() as directory:
         root=Path(directory)
-        for folder in ('scripts','tests','deploy/pr122-customer-center'):
+        for folder in ('scripts','tests','tools','deploy/pr122-customer-center'):
             shutil.copytree(ORIGINAL/folder,root/folder)
         baseline=digest(root)
         run(root,'original',*LOGIN)
