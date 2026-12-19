@@ -219,7 +219,8 @@ class GeoTests(unittest.TestCase):
    self.c.geo.command(self.owner,command)
   calls=[];reservations=[]
   self.c.geo.search_catalog=SimpleNamespace(
-   freeze=lambda **context: calls.append(context) or {'test_only':True},
+   freeze=lambda **context: calls.append(context) or {
+    'questions':[{'id':'synthetic-question','prompt':'Synthetic test prompt'}]},
    check_budget=lambda *_:1,reserve=lambda *args:reservations.append(args[2]))
   self.assertTrue(self.c.geo.snapshot(self.owner,self.scope)['actions']['REFRESH_DIAGNOSIS'])
   stale={**command,'form':{**command['form'],'brand_revision':0}}
