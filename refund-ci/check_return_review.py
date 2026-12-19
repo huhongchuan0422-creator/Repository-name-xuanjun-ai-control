@@ -38,3 +38,18 @@ assert review.review(grant, 'mall_return_receive', params)['status'] == 'EXECUTI
 assert len(writes) == 2
 rejected(ValueError, 'mall_return_receive', expected_revision=1)
 print('RETURN_REVIEW_BEHAVIOR_OK')
+record.update(status='SUBMITTED',revision=1)
+record.pop('return_received_at',None)
+record.pop('return_received_by',None)
+record.pop('return_receipt_from_revision',None)
+decision=dict(application_id='application', expected_revision=1,decision='REJECTED',opinion='Please provide a reason')
+rejected_record=review.review(grant,'refund_decide',decision)
+assert rejected_record['status']=='REJECTED'
+assert rejected_record['opinion']==decision['opinion']
+try:
+    review.review(grant,'refund_decide',decision)
+except ValueError:
+    pass
+else:
+    raise AssertionError('duplicate rejection')
+print('RETURN_REJECTION_OK')

@@ -974,6 +974,16 @@ return {
       this.setData({refundAmount:details.amount_yuan});
     }
   },
+  reapplyMallRefund() {
+    const details = this.data.orderDetails;
+    if (this.scene !== PLATFORM_MALL_SCENE || this.data.pending || this.data.refundRecoveryPending ||
+        !details || details.reference !== this.data.reference ||
+        this.data.refundCurrent?.reference !== details.reference ||
+        this.data.refundCurrent.status !== 'REJECTED') return;
+    this._refundInputGeneration = (this._refundInputGeneration || 0) + 1;
+    this.setData({refundCurrent:null, refundApplication:'', refundAmount:details.amount_yuan,
+      refundReason:'', status:''});
+  },
   inputRefund(e) {
     if(this.data.pending&&!this.cancelConsumerRead('refund'))return;
     const field=e.currentTarget.dataset.field;

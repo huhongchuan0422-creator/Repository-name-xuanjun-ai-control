@@ -12,13 +12,14 @@ def integrate(source):
     refund_fields = """ 'mall_refunds':{'after_id'},
  'mall_refund_approve':{'application_id','expected_revision'},
  'mall_refund_query':{'application_id'},
+ 'mall_refund_reject':{'application_id','expected_revision','opinion'},
  'mall_return_approve':{'application_id','expected_revision','return_instructions'},
  'mall_return_receive':{'application_id','expected_revision'},
 """
     if any(name in source for name in ('mall_refunds', 'mall_refund_approve', 'mall_refund_query')):
         raise ValueError('Refund operations already exist in the platform dispatcher')
     payee_branch = " if operation in ('mall_payee_options','mall_payee_read','mall_payee_save'):"
-    refund_branch = " if operation in ('mall_payee_options','mall_payee_read','mall_payee_save','mall_refunds','mall_refund_approve','mall_refund_query','mall_return_approve','mall_return_receive'):"
+    refund_branch = " if operation in ('mall_payee_options','mall_payee_read','mall_payee_save','mall_refunds','mall_refund_approve','mall_refund_query','mall_return_approve','mall_return_receive','mall_refund_reject'):"
     if 'mall_payee_options' in source:
         if source.count(payee_branch) != 1 or source.index(payee_branch) < source.index(root_guard):
             raise ValueError('Installed mall settings dispatch anchor changed')

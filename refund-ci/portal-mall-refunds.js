@@ -78,6 +78,34 @@ function createPortalMallRefunds(main, getIdentity) {
       };
       row.append(button);
     }
+    if(record.status==='SUBMITTED'){
+      const reject=document.createElement('button');
+      reject.type='button';
+      reject.textContent='拒绝申请';
+      reject.onclick=async()=>{
+        if(busy)return;
+        const reason=window.prompt('请填写拒绝原因，买家将在订单中看到。');
+        if(reason===null)return;
+        const opinion=reason.trim();
+        if(!opinion || opinion.length>300){
+          status.textContent='请填写 1 至 300 字的拒绝原因。';
+          return;
+        }
+        const ticket=generation;
+        busy=true;
+        try{
+          await request('mall_refund_reject',{
+            application_id:record.application_id,expected_revision:record.revision,opinion
+          });
+          if(ticket===generation)await load();
+        }catch(error){
+          if(ticket===generation)status.textContent=error.message;
+        }finally{
+          busy=false;
+        }
+      };
+      row.append(reject);
+    }
     list.append(row);
   }
   async function load(append=false) {

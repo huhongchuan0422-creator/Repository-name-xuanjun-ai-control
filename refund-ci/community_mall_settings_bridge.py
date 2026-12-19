@@ -11,6 +11,7 @@ OPERATIONS = {
     'mall_refunds': {'after_id'},
     'mall_refund_approve': {'application_id','expected_revision'},
     'mall_refund_query': {'application_id'},
+    'mall_refund_reject': {'application_id', 'expected_revision', 'opinion'},
     'mall_return_approve': {'application_id', 'expected_revision', 'return_instructions'},
     'mall_return_receive': {'application_id', 'expected_revision'},
     'mall_payee_options': set(),
@@ -115,6 +116,14 @@ def _mall_refunds(binding, resolve_grant, actor, operation, params):
             for record in page['records']])
     application = params['application_id']
     record = refunds.review(grant, 'refund_application_read', {'application_id':application})
+    if operation == 'mall_refund_reject':
+        opinion = params['opinion']
+        if not isinstance(opinion, str) or not 1 <= len(opinion.strip()) <= 300:
+            raise ValueError('INVALID_REFUND_REJECTION_REASON')
+        result = refunds.review(grant, 'refund_decide', dict(
+            application_id=application, expected_revision=params['expected_revision'],
+            decision='REJECTED', opinion=opinion.strip()))
+        return {key: result[key] for key in ('application_id', 'status', 'revision')}
     actions._order_policy(grant, policy, record['reference'], 'REFUND')
     if operation == 'mall_return_approve':
         result = refunds.review(grant, operation, params)
@@ -184,7 +193,7 @@ def serve_mall_settings(connection, *, portal_uid, resolve_grant, binding, scene
             raise PermissionError('PLATFORM_MALL_SETTINGS_ACTOR_DENIED')
         result = (_mall_refunds(binding, resolve_grant, actor, operation, params)
                   if operation in ('mall_refunds','mall_refund_approve','mall_refund_query',
-                                   'mall_return_approve','mall_return_receive')
+                                   'mall_return_approve','mall_return_receive','mall_refund_reject')
                   else binding.settings(grant, operation, params))
         response = {'result': result}
     except PermissionError:
