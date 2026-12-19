@@ -267,6 +267,10 @@ async function check(browser, width) {
   await comparison.getByRole('button',{name:'查看两轮原回答'}).click();
   await comparison.getByRole('heading',{name:'后一轮'}).waitFor();
   assert.equal(await comparison.getByRole('link',{name:'Example about'}).count(),2);
+  await page.evaluate(()=>window.go('overview'));
+  await page.locator('.metric').filter({hasText:'官网同域链接出现率'}).getByText('100.0%',{exact:true}).waitFor();
+  await page.locator('.metric').filter({hasText:'无提示品牌提及率'}).getByText('0.0%',{exact:true}).waitFor();
+  await page.locator('.metric').filter({hasText:'本轮计划 1 题'}).getByText('1',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   console.log('V7 brand save, diagnosis, plan, evidence and baseline check passed at viewport '+width);
  } finally {

@@ -386,6 +386,10 @@ class Geo:
             signal = search_signal(receipt,host)
             if signal in ('OFFICIAL_HOST_REVIEW','NO_OFFICIAL_HOST_CITATION'):
                 item = {'question_id':qid,'question':receipt['question'],'source_review':signal}
+                name = brand['name'].strip().casefold()
+                if name and name not in receipt['question'].casefold():
+                    item['unprompted_mention'] = any(
+                        name in (part.get('text') or '').casefold() for part in receipt['answers'])
                 if qid in facts:
                     item['public_fact'] = facts[qid]
                     if entitlement['draft_enabled'] and qid in drafts:
@@ -507,6 +511,19 @@ class Geo:
                 if latest:
                     result['diagnosis_run'] = latest
                     result['optimization_review'] = self.optimization_review(p['id'],brand,latest,ent)
+                    reviews = result['optimization_review']
+                    if reviews:
+                        unprompted = [item for item in reviews if 'unprompted_mention' in item]
+                        result['metrics'] = {
+                            'status':'READY',
+                            'official_link':{
+                                'numerator':sum(item['source_review']=='OFFICIAL_HOST_REVIEW' for item in reviews),
+                                'denominator':len(reviews)},
+                            'unprompted_mention':{
+                                'numerator':sum(item['unprompted_mention'] for item in unprompted),
+                                'denominator':len(unprompted)},
+                            'valid_answers':{'value':len(reviews)},
+                            'planned_questions':latest['planned_questions']}
                     actions['SUBMIT_DRAFT'] = role=='OWNER' and any(
                         item.get('review_target_available') and 'case_id' not in item
                         for item in result['optimization_review'])

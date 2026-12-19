@@ -116,12 +116,14 @@ function metricDisplay(metric,isRate){
 function maskMetrics(doc,msg='数据不足'){for(const c of doc.querySelectorAll('.metric')){setText(c.querySelector('strong'),'—');setText(c.querySelector('.change'),msg);setText(c.querySelector('.base'),'等待真实服务数据')}}
 function bindMetrics(doc,metrics){
  const rates={
+  '官网同域链接出现率':metrics?.official_link,
+  '无提示品牌提及率':metrics?.unprompted_mention,
   '官网被引用比例':metrics?.citation,
   '品牌被提及比例':metrics?.mention,
   '初始官网引用比例':metrics?.citation_baseline,
   '初始品牌提及比例':metrics?.mention_baseline
  };
- const counts={'实际网站访问':metrics?.visits,'实际客户询盘':metrics?.inquiries};
+ const counts={'实际网站访问':metrics?.visits,'实际客户询盘':metrics?.inquiries,'有效回答':metrics?.valid_answers};
  for(const card of doc.querySelectorAll('.metric')){
   const label=card.querySelector('.metriclabel')?.textContent?.trim();
   const isRate=Object.hasOwn(rates,label);
@@ -129,7 +131,12 @@ function bindMetrics(doc,metrics){
   const {value,status,basis}=metricDisplay(metric,isRate);
   setText(card.querySelector('strong'),value);
   setText(card.querySelector('.change'),status);
-  setText(card.querySelector('.base'),basis);
+  let description=basis;
+  if(label==='有效回答'&&metric)description='本轮计划 '+metrics.planned_questions+' 题';
+  if(label==='官网同域链接出现率'&&metric)description=basis+'，正文待核对';
+  if(label==='无提示品牌提及率'&&metric)description=metric.denominator
+   ?metric.numerator+' / '+metric.denominator+' 条原题未含品牌名的回答':'本轮无可用的无品牌提示题';
+  setText(card.querySelector('.base'),description);
  }
 }
 function maskRegions(doc,selectors,msg){for(const sel of selectors)for(const el of doc.querySelectorAll(sel)){el.setAttribute?.('data-geo-masked','true');el.textContent=msg}}
