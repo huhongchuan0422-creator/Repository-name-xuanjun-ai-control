@@ -65,6 +65,15 @@ async function check(browser, width) {
     const body=await readFile(path.join(root,'deploy','pr122-customer-center','ui',name));
     return route.fulfill({contentType,body});
    }
+   const prefix='/customer/workspace/geo/';
+   if(url.pathname.startsWith(prefix)){
+    const asset=url.pathname.slice(prefix.length)||'index.html';
+    const allowed=['index.html','app.js','detail-pages.js','styles.css','ecosystem.css','readability.css'];
+    if(!allowed.includes(asset)&&!(asset.startsWith('src/')&&files.has(asset)))return route.abort();
+    const body=await readFile(path.join(root,'clients','saas-console','geo-v7',asset));
+    const contentType=asset.endsWith('.js')?'application/javascript':asset.endsWith('.css')?'text/css':'text/html';
+    return route.fulfill({contentType,body});
+   }
    const relative=url.pathname.slice(1), contentType=files.get(relative);
    if(!contentType)return route.fulfill({status:404,body:''});
    const body=await readFile(path.join(root,'clients','saas-console',relative));
@@ -172,6 +181,19 @@ async function check(browser, width) {
   assert.equal(await runPanel.getByRole('link',{name:'Example about'}).getAttribute('href'),'https://example.invalid/about');
   assert.deepEqual(errors,[]);
   console.log('GEO automatic queue, synthetic worker, and source readback passed at viewport '+width);
+  await page.goto(origin+'/customer/workspace/geo/?project=project-a#setup');
+  await page.locator('.setupgrid .tag').filter({hasText:'已保存品牌资料'}).waitFor();
+  assert.equal(await page.locator('.setupgrid input').count(),2);
+  assert.equal(await page.locator('#brandurl').inputValue(),'https://example.invalid/');
+  assert.equal(await page.locator('#brandname').inputValue(),'隔离品牌');
+  await page.locator('.formactions button').click();
+  await page.waitForURL('**#diagnosis');
+  await page.locator('#geo-brand-start').getByRole('heading',{name:'隔离品牌'}).waitFor();
+  await runPanel.locator('summary').click();
+  await runPanel.getByRole('button',{name:'查看本题原回答'}).click();
+  await runPanel.getByText('已读取本题原回答。',{exact:true}).waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('V7 same-tab Center brand save, diagnosis and evidence passed at viewport '+width);
  } finally {
   await context.close();
   child.stdin.end();
