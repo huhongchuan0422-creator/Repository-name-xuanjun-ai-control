@@ -12,9 +12,13 @@ from scripts.pr122_customer_core import Denied, Conflict, Unavailable, canonical
 
 ACTIONS = ('SAVE_BRAND', 'REFRESH_DIAGNOSIS', 'ADVANCE_OPTIMIZATION',
            'ADD_VERSION_COMMENT', 'APPROVE_VERSION', 'CREATE_NEXT_ROUND', 'IMPORT_OBSERVATION',
-           'SAVE_SAMPLING','GENERATE_DRAFT')
+           'SAVE_SAMPLING','GENERATE_DRAFT','SUBMIT_DRAFT')
 DDL = '''
 CREATE TABLE IF NOT EXISTS geo_authority(project TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS geo_draft_cases(
+    project TEXT NOT NULL, run_id TEXT NOT NULL, question_id TEXT NOT NULL,
+    case_id TEXT NOT NULL, PRIMARY KEY(project,run_id,question_id)
+);
 CREATE TABLE IF NOT EXISTS geo_drafts(
     project TEXT NOT NULL, run_id TEXT NOT NULL, question_id TEXT NOT NULL,
     actor TEXT NOT NULL, state TEXT NOT NULL, payload BLOB,
@@ -334,6 +338,9 @@ class Geo:
                  if 'public_fact' in q and current_digest==plan['question_set_sha256']}
         drafts = {row['question_id']:row for row in self.c.db.execute(
             'SELECT question_id,state,payload FROM geo_drafts WHERE project=? AND run_id=?',(project_id,run_id))}
+        targets = {q['id']:q['review_target'] for q in plan['execution_plan']['questions'] if 'review_target' in q}
+        cases = {row['question_id']:row['case_id'] for row in self.c.db.execute(
+            'SELECT question_id,case_id FROM geo_draft_cases WHERE project=? AND run_id=?',(project_id,run_id))}
         items = []
         for row in self.c.db.execute(
                 'SELECT question_id,payload FROM geo_search_receipts WHERE project=? AND run_id=? ORDER BY rowid',
@@ -352,11 +359,15 @@ class Geo:
                         if draft['state']=='READY':
                             aad = 'geo-draft:'+project_id+':'+run_id+':'+qid
                             item['draft_text'] = json.loads(self.c.decrypt(draft['payload'],aad))['text']
+                            item['draft_sha256'] = hashlib.sha256(item['draft_text'].encode()).hexdigest()
+                            item['review_target_available'] = qid in targets
+                            if qid in cases:
+                                item['case_id'] = cases[qid]
                 items.append(item)
         return items
 
-    def draft_source(self, project, entitlement, run_id, qid):
-        if not entitlement.get('draft_enabled') or not self.search_catalog or not entitlement['remaining']:
+    def draft_source(self, project, entitlement, run_id, qid, *, for_review=False):
+        if not entitlement.get('draft_enabled'):
             raise Denied('GEO_DRAFT_UNAVAILABLE')
         latest = self.latest_search(project['id'])
         if not latest or latest['run_id']!=run_id:
@@ -369,10 +380,31 @@ class Geo:
                                 (project['id'],run_id)).fetchone()
         plan = json.loads(self.c.decrypt(row['payload'],'geo-search-run:'+project['id']+':'+run_id))
         execution = plan['execution_plan']
+        if for_review:
+            return source,execution
+        if not self.search_catalog or not entitlement['remaining']:
+            raise Denied('GEO_DRAFT_UNAVAILABLE')
         if (execution['profile_id'] not in {p['id'] for p in entitlement['sampling_profiles']}
                 or self.search_catalog.profile(execution['profile_id'])!=execution['profile']):
             raise Denied('GEO_DRAFT_PROFILE_CHANGED')
         return source,execution
+
+    def submit_draft(self, uid, project, entitlement, form):
+        from scripts.pr122_customer_changes import Changes
+        self.c.project(uid,project['id'],{'OWNER'})
+        if not entitlement.get('draft_enabled'):
+            raise Unavailable('GEO_DRAFT_UNAVAILABLE')
+        if type(form) is not dict or set(form)!={'run_id','question_id','draft_sha256'}:
+            raise ValueError('GEO_DRAFT_REVIEW_FIELDS')
+        run_id,qid = identifier(form['run_id']),identifier(form['question_id'])
+        item,execution = self.draft_source(project,entitlement,run_id,qid,for_review=True)
+        if (item.get('draft_state')!='READY' or item['draft_sha256']!=form['draft_sha256']
+                or not item['review_target_available'] or 'case_id' in item):
+            raise Conflict('GEO_DRAFT_REVIEW_CHANGED')
+        target = next(q['review_target'] for q in execution['questions'] if q['id']==qid)
+        case = Changes(self.c).submit(uid,project['id'],target['page'],target['page_sha256'],item['draft_text'])
+        self.c.db.execute('INSERT INTO geo_draft_cases VALUES(?,?,?,?)',(project['id'],run_id,qid,case['id']))
+        return {'method':'DRAFT_REVIEW','case_id':case['id'],'review_state':case['state']}
 
     def queue_draft(self, uid, project, entitlement, form):
         if not entitlement.get('draft_enabled') or self.search_catalog is None:
@@ -415,6 +447,9 @@ class Geo:
                 if latest:
                     result['diagnosis_run'] = latest
                     result['optimization_review'] = self.optimization_review(p['id'],brand,latest,ent)
+                    actions['SUBMIT_DRAFT'] = role=='OWNER' and any(
+                        item.get('review_target_available') and 'case_id' not in item
+                        for item in result['optimization_review'])
                     actions['GENERATE_DRAFT'] = bool(actions['SAVE_BRAND'] and ent['draft_enabled']
                         and self.search_catalog and ent['remaining'] and any('public_fact' in item
                         and 'draft_state' not in item for item in result['optimization_review']))
@@ -670,7 +705,10 @@ class Geo:
             if self.c.db.execute("SELECT 1 FROM geo_commands WHERE project=? AND actor=? AND state!='SUCCEEDED'", (p['id'],uid)).fetchone():
                 raise Conflict('GEO_UNKNOWN_QUERY_REQUIRED')
             form = body.get('form')
-            if body['type']=='GENERATE_DRAFT':
+            if body['type']=='SUBMIT_DRAFT':
+                fields = self.submit_draft(uid,p,entitlement,form)
+                event = 'GEO_DRAFT_SUBMITTED'
+            elif body['type']=='GENERATE_DRAFT':
                 fields = self.queue_draft(uid,p,entitlement,form)
                 event = 'GEO_DRAFT_QUEUED'
             elif body['type']=='IMPORT_OBSERVATION':

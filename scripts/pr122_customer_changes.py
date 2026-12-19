@@ -3,6 +3,7 @@ import json
 import re
 import secrets
 import html
+from contextlib import nullcontext
 from scripts.pr122_customer_core import canonical, digest, safe_text, identifier, Denied, Conflict
 from scripts.pr122_customer_change_authority import preview, document, load
 
@@ -30,7 +31,8 @@ class Changes:
         return result
 
     def _append(self, uid, project, case, revision, kind, payload,guard=None):
-        with self.c.tx():
+        # GEO submits an existing draft and records the case in one transaction.
+        with (nullcontext() if self.c.db.in_transaction else self.c.tx()):
             self.c.project(uid,project)
             if guard:guard()
             latest=self.c.db.execute('SELECT MAX(seq) FROM change_events WHERE project=? AND case_id=?',(project,case)).fetchone()[0] or 0

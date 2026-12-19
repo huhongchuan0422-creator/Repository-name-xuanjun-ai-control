@@ -564,6 +564,33 @@ function hydrateOptimizationReview(window,document,runtime,refresh){
    const draft=document.createElement('p');
    draft.textContent=item.draft_text;
    row.append(title,draft);
+   const reviewStatus=document.createElement('p');
+   reviewStatus.setAttribute('role','status');
+   if(item.case_id){
+    title.textContent='AI 改稿 · 已送审';
+    reviewStatus.textContent='改动单号 '+item.case_id;
+   }else if(item.review_target_available&&canAction(runtime,'SUBMIT_DRAFT')){
+    const submit=document.createElement('button');
+    submit.type='button';
+    submit.className='primary';
+    submit.textContent='确认此稿并送审';
+    submit.addEventListener('click',async()=>{
+     if(submit.disabled||!submit.isConnected)return;
+     submit.disabled=true;
+     try{
+      await runtime.service.command({type:'SUBMIT_DRAFT',project_id:runtime.project.id,
+       tenant_id:runtime.project.tenant,form:{run_id:runtime.snapshot.diagnosis_run.run_id,
+        question_id:item.question_id,draft_sha256:item.draft_sha256}},{actorId:runtime.me.user_id});
+      await refresh();
+     }catch(error){
+      reviewStatus.textContent=error?.uncertain?'送审结果待核对，请刷新页面。':'请刷新并核对送审版本和项目权限。';
+     }
+    });
+    row.append(submit);
+   }else{
+    reviewStatus.textContent=item.review_target_available?'等待项目负责人送审':'等待官网送审版本';
+   }
+   row.append(reviewStatus);
   }else if(item.public_fact&&(item.draft_state||canAction(runtime,'GENERATE_DRAFT'))){
    const generate=document.createElement('button');
    generate.type='button';

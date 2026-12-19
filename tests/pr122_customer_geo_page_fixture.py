@@ -3,6 +3,7 @@ No socket, live DB, credentials, source material, provider or production command
 """
 import hashlib,json,sys
 from tests.test_pr122_customer_geo_versions import VersionTests
+from tests.pr122_customer_change_fixture import PAGE_SHA
 from tests.test_pr122_customer_geo import Wire
 from scripts import pr122_customer_http as http,pr122_customer_ops as ops
 from scripts.pr122_customer_core import canonical
@@ -51,6 +52,7 @@ try:
    qset='synthetic-v1'
    bank=canonical({'schema_version':1,'question_set_id':qset,'brand_website':'https://example.invalid/','questions':[
     {'id':'synthetic-search-question','language':'zh-CN','prompt':'Which official page explains the example service?',
+     'review_target':{'page':'/project/consumer/','page_sha256':PAGE_SHA},
      'public_fact':{'brand_name':'隔离品牌','url':'https://example.invalid/about','text':'Example service public description.'}}]})
    source=fixture.root/'geo-browser-bank.json'
    source.write_bytes(bank);source.chmod(0o600)

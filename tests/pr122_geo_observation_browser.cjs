@@ -203,6 +203,9 @@ async function check(browser, width) {
   assert.equal((await control('drain-draft-fixture')).state,'IDLE');
   await review.getByRole('button',{name:'刷新改稿状态'}).click();
   await review.getByText('Draft for review from the supplied source.').waitFor();
+  await review.getByRole('button',{name:'确认此稿并送审'}).click();
+  await review.getByText(/^改动单号 change_/).waitFor();
+  assert.equal(await review.getByRole('button',{name:'确认此稿并送审'}).count(),0);
   await page.locator('#geo-review-items').getByRole('button',{name:'查看回答和来源'}).click();
   await runPanel.getByText('已读取本题原回答。',{exact:true}).waitFor();
   assert.equal(await runPanel.getByRole('link',{name:'Example about'}).getAttribute('href'),'https://example.invalid/about');

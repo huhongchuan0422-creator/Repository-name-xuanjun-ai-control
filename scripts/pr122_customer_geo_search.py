@@ -101,6 +101,14 @@ class SearchCatalog:
                             or '\\' in fact['url'] or len(fact['url'])>2000):
                         raise Denied('GEO_PUBLIC_FACT_URL')
                     question['public_fact'] = fact
+                    if 'review_target' in row:
+                        target = row['review_target']
+                        if (type(target) is not dict or set(target)!={'page','page_sha256'}
+                                or not isinstance(target['page'],str) or not isinstance(target['page_sha256'],str)
+                                or not re.fullmatch(r'/[A-Za-z0-9/_\-.]{1,300}',target['page'])
+                                or '..' in target['page'] or not re.fullmatch('[a-f0-9]{64}',target['page_sha256'])):
+                            raise Denied('GEO_REVIEW_TARGET')
+                        question['review_target'] = target
                 questions.append(question)
         if not questions or len(questions)>profile['max_questions']:
             raise Unavailable('GEO_SEARCH_QUESTION_BUDGET')
