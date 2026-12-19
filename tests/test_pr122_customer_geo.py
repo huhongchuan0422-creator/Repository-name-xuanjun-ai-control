@@ -316,6 +316,34 @@ class GeoTests(unittest.TestCase):
   with self.assertRaisesRegex(Unavailable,'GEO_SEARCH_BUDGET_EXHAUSTED'):
    self.c.geo.command(self.owner,{**cmd,'idempotency_key':'synthetic-worker-third'})
 
+ def test_brand_starter_freezes_only_this_projects_brand(self):
+  from pathlib import Path
+  from scripts.pr122_customer_geo_search import SearchCatalog
+  bank=Path(__file__).resolve().parents[1]/'deploy/pr122-customer-center/geo-brand-starter.json'
+  target=self.root/'starter.json'
+  target.write_bytes(bank.read_bytes())
+  target.chmod(0o600)
+  catalog=SearchCatalog({
+   'profiles':{'starter':{'model':'synthetic-model','budget_ref':'starter-budget',
+      'max_questions':2,'max_output_tokens':100,'max_calls':4}},
+   'question_sets':{'geo-brand-starter':str(target)},'markets':{'global':None},'api_key':'synthetic-only'})
+  def freeze(name,language):
+   return catalog.freeze(project_id='project-a',tenant_id='tenant-a',profile_id='starter',
+      question_set='geo-brand-starter',question_set_sha256=hashlib.sha256(target.read_bytes()).hexdigest(),
+      language=language,market='global',brand_website='https://example.invalid/',brand_name=name)['questions']
+  first=freeze('玄钧AI新','zh-CN')
+  second=freeze('Other Company','en')
+  self.assertEqual(len(first),2)
+  self.assertEqual(len(second),2)
+  self.assertTrue(all('玄钧AI新' in row['prompt'] for row in first))
+  self.assertTrue(all('Other Company' in row['prompt'] and '玄钧' not in row['prompt'] for row in second))
+  self.assertNotIn('example.invalid',str(first+second))
+  changed=json.loads(bank.read_bytes())
+  changed['questions'][0]['cohort']='discovery'
+  target.write_bytes(canonical(changed))
+  with self.assertRaisesRegex(Denied,'GEO_SEARCH_BRAND_TEMPLATE_SCOPE'):
+   freeze('Other Company','zh-CN')
+
  def test_scheduled_worker_preserves_receipts_after_interruption(self):
   from scripts.pr122_customer_geo_search import SearchCatalog,reconcile_without_receipt,run_scheduled
   qset='interruption-v1'

@@ -49,7 +49,7 @@ class SearchCatalog:
         return p
 
     def freeze(self, *, project_id, tenant_id, profile_id, question_set, question_set_sha256,
-               language, market, brand_website):
+               language, market, brand_website, brand_name=None):
         profile = self.profile(profile_id)
         path = self.config['question_sets'].get(question_set)
         if not isinstance(path,str) or market not in self.config['markets']:
@@ -80,6 +80,12 @@ class SearchCatalog:
                 prompt = row['prompt']
                 if type(prompt) is not str or not prompt.strip() or len(prompt)>2000:
                     raise Denied('GEO_SEARCH_QUESTION_TEXT')
+                if '{{brand}}' in prompt:
+                    if row.get('cohort')!='brand' or not isinstance(brand_name,str) or not brand_name.strip():
+                        raise Denied('GEO_SEARCH_BRAND_TEMPLATE_SCOPE')
+                    prompt = prompt.replace('{{brand}}',brand_name.strip())
+                    if len(prompt)>2000:
+                        raise Denied('GEO_SEARCH_QUESTION_TEXT')
                 questions.append({'id':qid,'prompt':prompt})
         if not questions or len(questions)>profile['max_questions']:
             raise Unavailable('GEO_SEARCH_QUESTION_BUDGET')

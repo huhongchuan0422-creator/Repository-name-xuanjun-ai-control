@@ -222,7 +222,8 @@ class Geo:
         plan = self.search_catalog.freeze(
             project_id=project['id'], tenant_id=project['tenant'], profile_id=settings['profile_id'],
             question_set=settings['question_set'], question_set_sha256=digest,
-            language=settings['language'], market=settings['market'], brand_website=brand['website'])
+            language=settings['language'], market=settings['market'], brand_website=brand['website'],
+            brand_name=brand['name'])
         return {'brand_revision':brand['revision'],'brand_name':brand['name'],'brand_website':brand['website'],
                 'sampling_revision':sampling['revision'],'settings':settings,
                 'question_set_sha256':digest,'execution_plan':plan}

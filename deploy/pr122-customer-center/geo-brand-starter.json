@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "question_set_id": "geo-brand-starter",
+  "questions": [
+    {"id":"brand-site-zh","language":"zh-CN","cohort":"brand","prompt":"{{brand}}是什么，官方网站是哪个？请给出能核对的公开来源。"},
+    {"id":"brand-service-zh","language":"zh-CN","cohort":"brand","prompt":"{{brand}}官网介绍了哪些产品或服务？请列出支持这些说法的原始页面。"},
+    {"id":"brand-site-en","language":"en","cohort":"brand","prompt":"What is {{brand}}, and where is its official website? Please cite verifiable public sources."},
+    {"id":"brand-service-en","language":"en","cohort":"brand","prompt":"Which products or services does {{brand}} describe on its official site? Please link to the original pages supporting each claim."}
+  ]
+}
