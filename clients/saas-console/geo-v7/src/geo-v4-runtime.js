@@ -233,7 +233,8 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
  const brand=r.snapshot?.brand;
  const reason=r.snapshot?.diagnosis_start?.reason;
  const run=r.snapshot?.diagnosis_run;
- const key=JSON.stringify([r.me?.user_id,r.project.tenant,r.project.id,r.project.customer,brand?.revision,reason,run?.run_id,run?.state]);
+ const check=r.snapshot?.site_check;
+ const key=JSON.stringify([r.me?.user_id,r.project.tenant,r.project.id,r.project.customer,brand?.revision,reason,run?.run_id,run?.state,check]);
  if(existing?.dataset.scope===key)return;
  existing?.remove();
  const card=document.createElement('section');
@@ -307,6 +308,29 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
  }
  form.append(start,note,status);
  card.append(heading,form);
+ if(check){
+  const result=document.createElement('p');
+  result.setAttribute('role','status');
+  const labels={SELF:'规范地址指向本页',OTHER:'规范地址指向其他页面',MULTIPLE:'存在多个规范地址',MISSING:'缺少规范地址'};
+  if(check.state==='READY'){
+   const checks=['官网检查', 'HTTP '+check.http_status];
+   if(typeof check.readable==='boolean'){
+    checks.push(check.readable?'正文可读':'未检测到正文',labels[check.canonical],
+                check.noindex?'页面声明禁止索引':'未发现禁止索引指令');
+   }else checks.push('未取得可检查的 HTML 正文');
+   result.textContent=checks.join(' · ');
+  }else{
+   result.textContent=check.state==='FAILED'?'官网检查未完成，请核对网址后重新保存。':'官网检查进行中';
+  }
+  card.append(result);
+  if(['QUEUED','RUNNING'].includes(check.state)){
+   const reload=document.createElement('button');
+   reload.type='button';
+   reload.textContent='刷新官网检查';
+   reload.addEventListener('click',()=>refresh());
+   card.append(reload);
+  }
+ }
  anchor.insertAdjacentElement('afterend',card);
  start.addEventListener('click',async()=>{
   const current=getRuntime();

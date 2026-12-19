@@ -15,6 +15,10 @@ ACTIONS = ('SAVE_BRAND', 'REFRESH_DIAGNOSIS', 'ADVANCE_OPTIMIZATION',
            'SAVE_SAMPLING','GENERATE_DRAFT','SUBMIT_DRAFT')
 DDL = '''
 CREATE TABLE IF NOT EXISTS geo_authority(project TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS geo_site_checks(
+    project TEXT PRIMARY KEY, revision INTEGER NOT NULL, actor TEXT NOT NULL,
+    state TEXT NOT NULL, payload BLOB
+);
 CREATE TABLE IF NOT EXISTS geo_draft_cases(
     project TEXT NOT NULL, run_id TEXT NOT NULL, question_id TEXT NOT NULL,
     case_id TEXT NOT NULL, PRIMARY KEY(project,run_id,question_id)
@@ -127,7 +131,10 @@ def import_authority(center, document, key):
     if type(document['signature']) is not str or not hmac.compare_digest(hmac.new(key, canonical(data), hashlib.sha256).hexdigest(), document['signature']):
         raise Denied('GEO_AUTHORITY_SIGNATURE')
     fields = {'project_id', 'tenant_id', 'customer_id', 'revision', 'enabled', 'plan', 'valid_until', 'quota', 'remaining', 'source_ref'}
-    optional = {'version_document_id','sampling_profiles','sampling_default','sampling_question_sets','public_release','draft_enabled','review_targets'}
+    optional = {'version_document_id','sampling_profiles','sampling_default','sampling_question_sets','public_release','draft_enabled','review_targets','site_check_url'}
+    if 'site_check_url' in data:
+        from scripts.pr122_customer_geo_site import site_target
+        site_target(safe_text(data['site_check_url'],2000))
     targets = data.get('review_targets',{})
     if type(targets) is not dict or len(targets)>100:
         raise ValueError('GEO_REVIEW_TARGETS')
@@ -214,6 +221,7 @@ class Geo:
                 'sampling_default':data.get('sampling_default') if enabled else None,
                 'sampling_question_sets':data.get('sampling_question_sets', {}) if enabled else {},
                 'draft_enabled':enabled and data.get('draft_enabled',False),
+                'site_check_url':data.get('site_check_url') if enabled else None,
                 'review_targets':data.get('review_targets') if enabled else None,
                 'public_release':data.get('public_release') if enabled else None}
 
@@ -475,6 +483,13 @@ class Geo:
                 brand = self.brand(p)
                 if brand:
                     result['brand'] = brand
+                    if ent.get('site_check_url') and ent['site_check_url'].rstrip('/')==brand['website'].rstrip('/'):
+                        check = self.c.db.execute('SELECT state,payload FROM geo_site_checks WHERE project=? AND revision=?',
+                                                  (p['id'],brand['revision'])).fetchone()
+                        if check:
+                            result['site_check'] = {'state':check['state']}
+                            if check['payload']:
+                                result['site_check'].update(json.loads(self.c.decrypt(check['payload'],'geo-site:'+p['id'])))
                 readiness,latest,_ = self.search_readiness(p,brand,result['sampling'],ent)
                 result['diagnosis_start'] = readiness
                 if latest:
@@ -784,6 +799,9 @@ class Geo:
                 old_brand = self.c.db.execute('SELECT revision FROM geo_brand WHERE project=?', (p['id'],)).fetchone()
                 revision = old_brand[0]+1 if old_brand else 1
                 self.c.db.execute('INSERT OR REPLACE INTO geo_brand VALUES(?,?,?)', (p['id'],revision,self.c.encrypt(canonical(form), 'geo-brand:'+p['id'])))
+                self.c.db.execute('DELETE FROM geo_site_checks WHERE project=?',(p['id'],))
+                if entitlement.get('site_check_url') and entitlement['site_check_url'].rstrip('/')==form['website'].rstrip('/'):
+                    self.c.db.execute("INSERT INTO geo_site_checks VALUES(?,?,?,'QUEUED',NULL)",(p['id'],revision,uid))
                 fields = {'revision':revision}
                 event = 'GEO_BRAND_SAVED'
             else:

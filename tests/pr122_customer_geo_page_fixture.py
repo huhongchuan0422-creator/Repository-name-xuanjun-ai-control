@@ -57,6 +57,7 @@ try:
    source.write_bytes(bank);source.chmod(0o600)
    profile={'id':'synthetic-search','label':'隔离搜索方案'}
    draft_scope=dict(version_document_id=fixture.document_id,sampling_profiles=[profile],draft_enabled=True,
+                    site_check_url='https://example.invalid/',
                     sampling_question_sets={qset:hashlib.sha256(bank).hexdigest()})
    fixture.admit(revision=revision,**draft_scope)
    catalog=SearchCatalog({
@@ -66,6 +67,12 @@ try:
    },transport=synthetic_response)
    fixture.c.geo.search_catalog=catalog
    reply({'controlled':'synthetic-search-enabled'});continue
+  if command.get('control')=='check-site':
+   from scripts.pr122_customer_geo_site import check_next_site,inspect_page
+   def site(url):
+    assert url=='https://example.invalid/'
+    return {'http_status':200,**inspect_page(url,b'<link rel="canonical" href="/"><body>Example</body>')}
+   reply(check_next_site(fixture.c,site));continue
   if command.get('control')=='review-count':
    count=fixture.c.db.execute("SELECT count(*) FROM change_events WHERE project=? AND kind='REQUEST'",('project-a',)).fetchone()[0]
    reply({'requests':count});continue

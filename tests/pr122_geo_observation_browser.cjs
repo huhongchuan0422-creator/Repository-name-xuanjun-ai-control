@@ -205,6 +205,9 @@ async function check(browser, width) {
   await page.locator('.formactions button').click();
   await page.waitForURL(url=>url.hash==='#diagnosis'&&url.pathname==='/customer/workspace/geo/');
   await page.locator('#geo-brand-start').getByRole('heading',{name:'隔离品牌'}).waitFor();
+  assert.equal((await control('check-site')).state,'READY');
+  await brand.getByRole('button',{name:'刷新官网检查'}).click();
+  await brand.getByText(/正文可读 · 规范地址指向本页/).waitFor();
   await runPanel.locator('summary').click();
   await runPanel.getByRole('button',{name:'查看本题原回答'}).click();
   await runPanel.getByText('已读取本题原回答。',{exact:true}).waitFor();

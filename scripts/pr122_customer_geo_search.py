@@ -176,8 +176,6 @@ def run_scheduled(center):
     """Hold the worker lock through provider I/O and preserve interrupted attempts."""
     import fcntl
 
-    if center.geo.search_catalog is None:
-        return {'state':'NOT_CONNECTED'}
     lock_path = center.root/'geo-search-worker.lock'
     with os.fdopen(os.open(lock_path,os.O_CREAT|os.O_WRONLY|os.O_NOFOLLOW,0o600),'wb') as lock:
         try:
@@ -191,6 +189,11 @@ def run_scheduled(center):
             center.db.execute("UPDATE geo_drafts SET state='UNKNOWN' WHERE state='RUNNING'")
             for run in interrupted:
                 center.audit(run['project'],run['actor'],'GEO_SEARCH_RUN_INTERRUPTED',run['run_id'])
+            center.db.execute("UPDATE geo_site_checks SET state='FAILED' WHERE state='RUNNING'")
+        from scripts.pr122_customer_geo_site import check_next_site
+        site = check_next_site(center)
+        if site['state']!='IDLE':
+            return site
         result = drain_one(center)
         return drain_draft(center) if result['state']=='IDLE' else result
 
