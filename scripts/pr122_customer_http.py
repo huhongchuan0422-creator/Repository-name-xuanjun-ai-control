@@ -40,7 +40,7 @@ class CustomerUnixServer(socketserver.UnixStreamServer):
 
 class App:
     def __init__(self,factory,providers,origin,assets,*,source_identity=reject_untrusted,deployment_profile=FULL,identity_boundary=None,ecosystem=None,twin=None):
-        if origin!='https://wenwenwenyiyiyi.work':raise ValueError('PINNED_ORIGIN_REQUIRED')
+        if origin!='https://xuanjunai.xin':raise ValueError('PINNED_ORIGIN_REQUIRED')
         self.deployment_profile=profile({'deployment_profile':deployment_profile})
         self.factory=factory;self.providers=providers;self.origin=origin;self.assets=Path(assets);self.source_identity=source_identity
         self.identity_boundary=identity_boundary
@@ -69,7 +69,7 @@ class App:
                 try:
                     self.connection.settimeout(30)
                     u=urlsplit(self.path)
-                    if u.query or u.fragment or '%' in u.path or '//' in u.path or '..' in u.path or self.headers.get('Host')!='wenwenwenyiyiyi.work':raise Denied('INVALID_REQUEST_TARGET')
+                    if u.query or u.fragment or '%' in u.path or '//' in u.path or '..' in u.path or self.headers.get('Host')!='xuanjunai.xin':raise Denied('INVALID_REQUEST_TARGET')
                     path=u.path
                     if self.command not in ('GET','HEAD','POST'):return self.reply(405,{'error':'METHOD_NOT_ALLOWED'})
                     if self.command in ('GET','HEAD') and path in (PREFIX,PREFIX+'app.css',PREFIX+'app.js',PREFIX+'feedback.js',PREFIX+'feedback.css'):
@@ -273,7 +273,7 @@ def serve(factory,providers,assets,*,deployment_profile=FULL,identity_boundary=N
     # Private service-owned directory plus pinned Nginx group prevents another
     # local application impersonating a crashed loopback backend.
     if path.exists() or path.is_symlink():raise RuntimeError('SOCKET_EXISTS_INSPECT_FIRST')
-    server=CustomerUnixServer(str(path),App(factory,providers,'https://wenwenwenyiyiyi.work',assets,source_identity=TrustedNginxSource(__import__('pwd').getpwnam('nginx').pw_uid),deployment_profile=deployment_profile,identity_boundary=identity_boundary,ecosystem=ecosystem,twin=twin).handler())
+    server=CustomerUnixServer(str(path),App(factory,providers,'https://xuanjunai.xin',assets,source_identity=TrustedNginxSource(__import__('pwd').getpwnam('nginx').pw_uid),deployment_profile=deployment_profile,identity_boundary=identity_boundary,ecosystem=ecosystem,twin=twin).handler())
     os.chown(path,-1,grp.getgrnam('nginx').gr_gid);os.chmod(path,0o660)
     try:server.serve_forever()
     finally:server.server_close();path.unlink(missing_ok=True)

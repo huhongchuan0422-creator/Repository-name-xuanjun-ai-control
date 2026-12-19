@@ -8,7 +8,7 @@ const path = require('node:path');
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const root = path.resolve(__dirname, '..');
-const origin = 'https://geo-fixture.example.invalid';
+const origin = 'https://xuanjunai.xin';
 const files = new Map([
  ['geo-v4/live.html','text/html'], ['geo-v4/app.js','application/javascript'],
  ['geo-v4/styles.css','text/css'], ['geo-v4/ecosystem.css','text/css'],
@@ -27,7 +27,7 @@ async function check(browser, width) {
   assert.equal(line.done, false, 'GEO HTTP fixture exited');
   return JSON.parse(line.value);
  };
- const context = await browser.newContext({viewport:{width,height:900}});
+ const context = await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
  let requests = Promise.resolve();
  try {
   const hello = await read();
@@ -39,7 +39,7 @@ async function check(browser, width) {
     const task=requests.then(async () => {
      const headers={};
      const browserHeaders=await req.allHeaders();
-     for(const name of ['content-type','x-csrf-token','cookie']){
+     for(const name of ['content-type','x-csrf-token','cookie','origin']){
       const value=browserHeaders[name];
       if(value)headers[name]=value;
      }

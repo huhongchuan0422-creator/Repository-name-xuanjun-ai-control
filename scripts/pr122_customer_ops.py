@@ -267,7 +267,7 @@ def main():
                 from scripts.community_mail_delivery import drain_outbox
                 result={'mail':drain_outbox(c)}
             else:
-                result={'mail':drain_mail(c,p,'https://wenwenwenyiyiyi.work')}
+                result={'mail':drain_mail(c,p,'https://xuanjunai.xin')}
             if selected==FULL:
                 result['message']=drain_message(c,p)
         elif args.action=='geo-worker':

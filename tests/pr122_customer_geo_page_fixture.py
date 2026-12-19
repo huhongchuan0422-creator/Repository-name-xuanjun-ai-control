@@ -83,14 +83,15 @@ try:
   options=command['options'];url=command['url']
   if not url.startswith('/customer/center/api/') or '?' in url:raise ValueError('TEST_ROUTE_REQUIRED')
   body=(options.get('body') or '').encode();method=options.get('method','GET')
-  headers={'Host':'wenwenwenyiyiyi.work','Content-Length':str(len(body))}
+  headers={'Host':'xuanjunai.xin','Content-Length':str(len(body))}
   headers.update(options.get('headers',{}))
-  if method=='POST':headers['Origin']='https://wenwenwenyiyiyi.work' # simulated same-origin browser
+  if method=='POST' and not command.get('browser_session'):
+   headers['Origin']='https://xuanjunai.xin'
   if options.get('credentials')=='same-origin' and not command.get('browser_session'):
    headers['Cookie']=http.COOKIE+'='+fixture.users['owner']['token']
   request=(method+' '+url+' HTTP/1.1'+chr(13)+chr(10)+(chr(13)+chr(10)).join(k+': '+v for k,v in headers.items())+chr(13)+chr(10)+chr(13)+chr(10)).encode()+body
   wire=Wire(request)
-  http.App(factory,ops.Providers({}),'https://wenwenwenyiyiyi.work','.',
+  http.App(factory,ops.Providers({}),'https://xuanjunai.xin','.',
            source_identity=lambda *_:'isolated-geo-browser').handler()(wire,('synthetic',0),object())
   head,raw=wire.output.getvalue().split(bytes([13,10,13,10]),1)
   response={'status':int(head.split(b' ')[1]),'body':json.loads(raw)}
