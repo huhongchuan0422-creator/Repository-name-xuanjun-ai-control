@@ -203,6 +203,11 @@ async function check(browser, width) {
   assert.equal((await control('drain-draft-fixture')).state,'IDLE');
   await review.getByRole('button',{name:'刷新改稿状态'}).click();
   await review.getByText('Draft for review from the supplied source.').waitFor();
+  await review.getByText('等待官网送审版本').waitFor();
+  assert.equal((await control('bind-preview')).controlled,'bound');
+  await page.reload();
+  await page.locator('#geo-runtime-guard').waitFor({state:'detached'});
+  await page.evaluate(()=>window.go('plan'));
   await review.getByRole('button',{name:'确认此稿并送审'}).click();
   await review.getByText(/^改动单号 change_/).waitFor();
   assert.equal(await review.getByRole('button',{name:'确认此稿并送审'}).count(),0);

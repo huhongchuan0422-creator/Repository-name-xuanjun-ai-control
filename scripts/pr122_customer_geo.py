@@ -119,7 +119,18 @@ def import_authority(center, document, key):
     if type(document['signature']) is not str or not hmac.compare_digest(hmac.new(key, canonical(data), hashlib.sha256).hexdigest(), document['signature']):
         raise Denied('GEO_AUTHORITY_SIGNATURE')
     fields = {'project_id', 'tenant_id', 'customer_id', 'revision', 'enabled', 'plan', 'valid_until', 'quota', 'remaining', 'source_ref'}
-    optional = {'version_document_id','sampling_profiles','sampling_default','sampling_question_sets','public_release','draft_enabled'}
+    optional = {'version_document_id','sampling_profiles','sampling_default','sampling_question_sets','public_release','draft_enabled','review_targets'}
+    targets = data.get('review_targets',{})
+    if type(targets) is not dict or len(targets)>100:
+        raise ValueError('GEO_REVIEW_TARGETS')
+    for public_url,target in targets.items():
+        parsed = urlsplit(safe_text(public_url,2000))
+        if (parsed.scheme!='https' or not parsed.hostname or parsed.username is not None
+                or parsed.query or parsed.fragment or type(target) is not dict
+                or set(target)!={'page','page_sha256'} or not isinstance(target['page'],str)
+                or not re.fullmatch(r'/[A-Za-z0-9/_\-.]{1,300}',target['page']) or '..' in target['page']
+                or not isinstance(target['page_sha256'],str) or not re.fullmatch('[a-f0-9]{64}',target['page_sha256'])):
+            raise ValueError('GEO_REVIEW_TARGET')
     if type(data.get('draft_enabled',False)) is not bool:
         raise ValueError('GEO_DRAFT_PERMISSION')
     if type(data) is not dict or not fields <= set(data) <= fields|optional:
@@ -195,6 +206,7 @@ class Geo:
                 'sampling_default':data.get('sampling_default') if enabled else None,
                 'sampling_question_sets':data.get('sampling_question_sets', {}) if enabled else {},
                 'draft_enabled':enabled and data.get('draft_enabled',False),
+                'review_targets':data.get('review_targets') if enabled else None,
                 'public_release':data.get('public_release') if enabled else None}
 
     def sampling(self, project, profiles):
@@ -338,7 +350,7 @@ class Geo:
                  if 'public_fact' in q and current_digest==plan['question_set_sha256']}
         drafts = {row['question_id']:row for row in self.c.db.execute(
             'SELECT question_id,state,payload FROM geo_drafts WHERE project=? AND run_id=?',(project_id,run_id))}
-        targets = {q['id']:q['review_target'] for q in plan['execution_plan']['questions'] if 'review_target' in q}
+        targets = self.review_targets(entitlement,plan['execution_plan'])
         cases = {row['question_id']:row['case_id'] for row in self.c.db.execute(
             'SELECT question_id,case_id FROM geo_draft_cases WHERE project=? AND run_id=?',(project_id,run_id))}
         items = []
@@ -361,10 +373,21 @@ class Geo:
                             item['draft_text'] = json.loads(self.c.decrypt(draft['payload'],aad))['text']
                             item['draft_sha256'] = hashlib.sha256(item['draft_text'].encode()).hexdigest()
                             item['review_target_available'] = qid in targets
+                            if qid in targets:
+                                item['review_target_sha256'] = hashlib.sha256(canonical(targets[qid])).hexdigest()
                             if qid in cases:
                                 item['case_id'] = cases[qid]
                 items.append(item)
         return items
+
+    @staticmethod
+    def review_targets(entitlement, execution):
+        # An explicit empty mapping revokes even legacy question-level targets.
+        mapping = entitlement.get('review_targets')
+        if mapping is None:
+            return {q['id']:q['review_target'] for q in execution['questions'] if 'review_target' in q}
+        return {q['id']:mapping[q['public_fact']['url']] for q in execution['questions']
+                if 'public_fact' in q and q['public_fact']['url'] in mapping}
 
     def draft_source(self, project, entitlement, run_id, qid, *, for_review=False):
         if not entitlement.get('draft_enabled'):
@@ -394,14 +417,16 @@ class Geo:
         self.c.project(uid,project['id'],{'OWNER'})
         if not entitlement.get('draft_enabled'):
             raise Unavailable('GEO_DRAFT_UNAVAILABLE')
-        if type(form) is not dict or set(form)!={'run_id','question_id','draft_sha256'}:
+        if type(form) is not dict or set(form)!={'run_id','question_id','draft_sha256','review_target_sha256'}:
             raise ValueError('GEO_DRAFT_REVIEW_FIELDS')
         run_id,qid = identifier(form['run_id']),identifier(form['question_id'])
         item,execution = self.draft_source(project,entitlement,run_id,qid,for_review=True)
         if (item.get('draft_state')!='READY' or item['draft_sha256']!=form['draft_sha256']
                 or not item['review_target_available'] or 'case_id' in item):
             raise Conflict('GEO_DRAFT_REVIEW_CHANGED')
-        target = next(q['review_target'] for q in execution['questions'] if q['id']==qid)
+        if form['review_target_sha256']!=item['review_target_sha256']:
+            raise Conflict('GEO_DRAFT_REVIEW_CHANGED')
+        target = self.review_targets(entitlement,execution)[qid]
         case = Changes(self.c).submit(uid,project['id'],target['page'],target['page_sha256'],item['draft_text'])
         self.c.db.execute('INSERT INTO geo_draft_cases VALUES(?,?,?,?)',(project['id'],run_id,qid,case['id']))
         return {'method':'DRAFT_REVIEW','case_id':case['id'],'review_state':case['state']}

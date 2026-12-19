@@ -580,7 +580,8 @@ function hydrateOptimizationReview(window,document,runtime,refresh){
      try{
       await runtime.service.command({type:'SUBMIT_DRAFT',project_id:runtime.project.id,
        tenant_id:runtime.project.tenant,form:{run_id:runtime.snapshot.diagnosis_run.run_id,
-        question_id:item.question_id,draft_sha256:item.draft_sha256}},{actorId:runtime.me.user_id});
+        question_id:item.question_id,draft_sha256:item.draft_sha256,
+        review_target_sha256:item.review_target_sha256}},{actorId:runtime.me.user_id});
       await refresh();
      }catch(error){
       reviewStatus.textContent=error?.uncertain?'送审结果待核对，请刷新页面。':'请刷新并核对送审版本和项目权限。';

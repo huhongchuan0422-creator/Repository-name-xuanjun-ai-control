@@ -52,13 +52,13 @@ try:
    qset='synthetic-v1'
    bank=canonical({'schema_version':1,'question_set_id':qset,'brand_website':'https://example.invalid/','questions':[
     {'id':'synthetic-search-question','language':'zh-CN','prompt':'Which official page explains the example service?',
-     'review_target':{'page':'/project/consumer/','page_sha256':PAGE_SHA},
      'public_fact':{'brand_name':'隔离品牌','url':'https://example.invalid/about','text':'Example service public description.'}}]})
    source=fixture.root/'geo-browser-bank.json'
    source.write_bytes(bank);source.chmod(0o600)
    profile={'id':'synthetic-search','label':'隔离搜索方案'}
-   fixture.admit(revision=revision,version_document_id=fixture.document_id,sampling_profiles=[profile],draft_enabled=True,
-                sampling_question_sets={qset:hashlib.sha256(bank).hexdigest()})
+   draft_scope=dict(version_document_id=fixture.document_id,sampling_profiles=[profile],draft_enabled=True,
+                    sampling_question_sets={qset:hashlib.sha256(bank).hexdigest()})
+   fixture.admit(revision=revision,**draft_scope)
    catalog=SearchCatalog({
     'profiles':{profile['id']:{'model':'synthetic-search-model','budget_ref':'synthetic-browser-budget',
                              'max_questions':1,'max_calls':2,'max_output_tokens':100}},
@@ -66,6 +66,11 @@ try:
    },transport=synthetic_response)
    fixture.c.geo.search_catalog=catalog
    reply({'controlled':'synthetic-search-enabled'});continue
+  if command.get('control')=='bind-preview':
+   revision+=1
+   fixture.admit(revision=revision,**draft_scope,review_targets={
+     'https://example.invalid/about':{'page':'/project/consumer/','page_sha256':PAGE_SHA}})
+   reply({'controlled':'bound'});continue
   if command.get('control')=='drain-draft-fixture':
    reply(drain_draft(fixture.c));continue
   if command.get('control')=='drain-search-fixture':
