@@ -101,12 +101,21 @@ def read_site(url):
 def check_next_site(center, reader=read_site):
     from scripts.pr122_customer_core import Denied, canonical
     with center.tx():
-        row = center.db.execute("SELECT * FROM geo_site_checks WHERE state='QUEUED' ORDER BY rowid LIMIT 1").fetchone()
+        scope=getattr(center.geo,'trial',None)
+        if scope is not None:
+            if not scope['enabled']:return {'state':'IDLE'}
+            row=center.db.execute("SELECT * FROM geo_site_checks WHERE state='QUEUED' AND project=? AND actor=?",
+                                  (scope['project_id'],scope['owner_id'])).fetchone()
+        else:
+            row = center.db.execute("SELECT * FROM geo_site_checks WHERE state='QUEUED' ORDER BY rowid LIMIT 1").fetchone()
         if not row:
             return {'state':'IDLE'}
         project_id = row['project']
         try:
-            project,_,_ = center.project(row['actor'],project_id,('OWNER','EDITOR'))
+            if scope is not None:
+                project,_=center.geo.subject(row['actor'],scope,True)
+            else:
+                project,_,_ = center.project(row['actor'],project_id,('OWNER','EDITOR'))
             brand = center.geo.brand(project)
             url = center.geo.entitlement(project).get('site_check_url')
             if not url or not brand or brand['revision']!=row['revision'] or url.rstrip('/')!=brand['website'].rstrip('/'):

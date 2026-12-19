@@ -222,8 +222,26 @@ class Geo:
     def __init__(self, center, search_catalog=None):
         self.c = center
         self.search_catalog = search_catalog
+        self.trial = None
+
+    def bind_trial(self, record):
+        # This is an internal self-operated workspace, never a CRM order or contract.
+        # A new owner cannot inherit another owner's observations or command receipts.
+        suffix=hashlib.sha256(('xuanjunai.xin/geo/'+record['owner_id']).encode()).hexdigest()[:24]
+        self.trial={**record,'project_id':'geo-site-'+suffix,
+                    'tenant_id':'xuanjunai-internal','customer_id':'xuanjunai-site'}
 
     def subject(self, uid, body, write=False):
+        if self.trial is not None:
+            scope=self.trial
+            if (not scope['enabled'] or uid!=scope['owner_id'] or body.get('project_id')!=scope['project_id']
+                    or body.get('tenant_id')!=scope['tenant_id']
+                    or body.get('customer_id',scope['customer_id'])!=scope['customer_id']
+                    or not self.c.db.execute('SELECT 1 FROM accounts WHERE id=? AND verified=1',(uid,)).fetchone()
+                    or self.c.db.execute('SELECT 1 FROM projects WHERE id=?',(scope['project_id'],)).fetchone()):
+                raise Denied('GEO_TRIAL_SUBJECT')
+            return {'id':scope['project_id'],'tenant':scope['tenant_id'],
+                    'customer':scope['customer_id'],'owner':uid},'OWNER'
         p, role, _ = self.c.project(uid, body['project_id'], ('OWNER', 'EDITOR') if write else ('OWNER', 'EDITOR', 'VIEWER'))
         if p['tenant'] != body['tenant_id'] or ('customer_id' in body and body['customer_id'] != p['customer']):
             raise Denied('GEO_SUBJECT_MISMATCH')
@@ -232,6 +250,16 @@ class Geo:
     def entitlement(self, p):
         row = self.c.db.execute('SELECT payload FROM geo_authority WHERE project=?', (p['id'],)).fetchone()
         missing = {'enabled':False, 'plan':None, 'valid_until':None, 'quota':None, 'remaining':None, 'source_ref':None}
+        if self.trial is not None:
+            # Trial enrollment does not issue, replace or revive commercial grants.
+            scope=self.trial
+            if (not scope['enabled'] or row or (p['id'],p['tenant'],p['customer'],p['owner'])!=(
+                    scope['project_id'],scope['tenant_id'],scope['customer_id'],scope['owner_id'])):
+                return missing
+            return {**missing,'enabled':True,'plan':'官网首案试用','quota':0,'remaining':0,
+                    'sampling_profiles':[],'sampling_default':None,'sampling_question_sets':{},
+                    'question_set_labels':{},'draft_enabled':False,'site_check_url':'https://xuanjunai.xin/',
+                    'review_targets':{},'public_release':None}
         if not row:
             return missing
         data = json.loads(self.c.decrypt(row[0], 'geo-authority:'+p['id']))
@@ -502,7 +530,7 @@ class Geo:
             actions = {k:False for k in ACTIONS}
             actions['SAVE_BRAND'] = ent['enabled'] and role in ('OWNER','EDITOR')
             actions['IMPORT_OBSERVATION'] = actions['SAVE_BRAND']
-            actions['SAVE_SAMPLING'] = actions['SAVE_BRAND']
+            actions['SAVE_SAMPLING'] = actions['SAVE_BRAND'] and self.trial is None
             result = {'tenant_id':p['tenant'], 'project_id':p['id'], 'customer_id':p['customer'], 'connection':'CONNECTED',
                       'entitlement':{k:ent[k] for k in ('enabled','plan','valid_until','quota','remaining','source_ref')}, 'actions':actions,
                       'approval_required':False, 'approval_state':'UNKNOWN'}
@@ -527,6 +555,9 @@ class Geo:
                             if check['payload']:
                                 result['site_check'].update(json.loads(self.c.decrypt(check['payload'],'geo-site:'+p['id'])))
                 readiness,latest,plan = self.search_readiness(p,brand,result['sampling'],ent)
+                if self.trial is not None:
+                    readiness={'status':'BLOCKED','reason':'TRIAL_SITE_AND_MANUAL_ONLY'}
+                    latest=None
                 result['diagnosis_start'] = readiness
                 if readiness['status']=='READY':
                     result['sampling']['execution_status']='READY'
@@ -570,7 +601,8 @@ class Geo:
                 result[domain] = {'status':'NOT_CONNECTED'}
             if ent['enabled']:
                 from scripts.pr122_customer_geo_versions import accepted_version
-                result['versions'] = accepted_version(self.c,p)
+                if self.trial is None:
+                    result['versions'] = accepted_version(self.c,p)
                 release = self.bound_public_release(ent,result.get('brand'),result['versions'])
                 if release:
                     result['versions']['publication_status'] = 'PUBLISHED'
@@ -827,6 +859,8 @@ class Geo:
         identifier(body['idempotency_key'])
         if body['type'] not in ACTIONS:
             raise ValueError('GEO_COMMAND_TYPE')
+        if self.trial is not None and body['type'] not in ('SAVE_BRAND','IMPORT_OBSERVATION'):
+            raise Denied('GEO_TRIAL_ACTION')
         with self.c.tx():
             p, role = self.subject(uid, body, True)
             entitlement = self.entitlement(p)
@@ -864,6 +898,9 @@ class Geo:
             elif body['type']=='SAVE_BRAND':
                 if type(form) is not dict or set(form) != {'name','website'}:
                     raise ValueError('GEO_BRAND_FIELDS')
+                if self.trial is not None and (form['name']!='玄钧AI新' or form['website'] not in (
+                        'https://xuanjunai.xin','https://xuanjunai.xin/')):
+                    raise Denied('GEO_TRIAL_BRAND')
                 safe_text(form['name'],150)
                 if form['website'] != '':safe_text(form['website'],2000)
                 if not form['name'].strip() or (form['website'] and not form['website'].startswith('https://')):

@@ -38,6 +38,7 @@ class GeoTests(unittest.TestCase):
   config={'keys':{'v1':base64.b64encode(self.key).decode()},'active_key':'v1','providers':{}}
   if profile!='FULL':
    config.update(deployment_profile=profile,providers={'smtp':{'host':'synthetic.invalid'}})
+  if profile==ops.GEO_TRIAL:config['geo_trial']=self.trial
   with patch.object(ops,'ROOT',self.root),patch.object(ops,'Center',side_effect=lambda *a,**kw:Center(*a,clock=lambda:self.now,**kw)):
    return ops.factory(config)
  def wire(self,operation,body,csrf=True,token=True,origin=True,method='POST',profile='FULL'):
@@ -107,6 +108,58 @@ class GeoTests(unittest.TestCase):
                  {'initialization_mode':'FIRST_LOGIN_ONLY_V1'},{'identity_authorization':{}},
                  {'providers':{'smtp':{'host':'other.invalid'}}}):
    with self.assertRaises(Denied):ops.validate_runtime_contexts(config,{**config,**change})
+ def test_trial_one_owner_one_site_no_paid_calls(self):
+  from scripts.pr122_customer_geo_site import check_next_site
+  self.trial={'owner_id':self.owner,'enabled':True}
+  def call(op,body=None,**kw):return self.wire(op,body or {},profile=ops.GEO_TRIAL,**kw)
+  config={'deployment_profile':ops.GEO_TRIAL,'providers':{'smtp':{'host':'synthetic.invalid'}},
+          'geo_trial':self.trial,'keys':{},'active_key':'v1'}
+  self.assertTrue(ops.validate_runtime_contexts(config,config))
+  for change in ({'geo_trial':None},{'geo_trial':{**self.trial,'enabled':False}},
+                 {'providers':{**config['providers'],'geo_search':{}}}):
+   with self.assertRaises(Denied):ops.validate_runtime_contexts(config,{**config,**change})
+  before=list(map(tuple,self.c.db.execute('SELECT * FROM projects')))
+  project,=call('me',method='GET')[1]['projects']
+  self.assertTrue(project['id'].startswith('geo-site-'))
+  scope={'project_id':project['id'],'tenant_id':project['tenant'],'customer_id':project['customer']}
+  for field in scope:
+   self.assertEqual(call('geo/snapshot',{**scope,field:'other'})[0],403)
+  self.assertEqual(call('geo/snapshot',self.scope)[0],403)
+  snap=call('geo/snapshot',scope)[1]
+  self.assertEqual({k for k,v in snap['actions'].items() if v},{'SAVE_BRAND','IMPORT_OBSERVATION'})
+  self.assertEqual(snap['diagnosis_start']['reason'],'TRIAL_SITE_AND_MANUAL_ONLY')
+  self.assertEqual(call('geo/command',self.cmd)[0],403)
+  cmd={**self.cmd,'project_id':project['id'],'tenant_id':project['tenant'],
+       'form':{'name':'玄钧AI新','website':'https://xuanjunai.xin/'}}
+  self.assertEqual(call('geo/command',{**cmd,'form':self.cmd['form']})[0],403)
+  self.assertEqual(call('geo/command',cmd,csrf=False)[0],403)
+  self.assertEqual(call('geo/command',cmd)[0],200)
+  self.assertEqual(call('geo/snapshot',scope)[1]['brand']['name'],'玄钧AI新')
+  self.assertEqual(call('geo/search-compare')[0],403)
+  for action in ('REFRESH_DIAGNOSIS','GENERATE_DRAFT','SUBMIT_DRAFT','SAVE_SAMPLING'):
+   self.assertEqual(call('geo/command',{**cmd,'type':action})[0],403)
+  self.c.db.execute("INSERT INTO geo_site_checks VALUES('unrelated',1,'not-this-user','QUEUED',NULL)")
+  current=self.factory(ops.GEO_TRIAL)
+  try:
+   self.assertIsNone(current.geo.search_catalog)
+   seen=[]
+   self.assertEqual(check_next_site(current,lambda url:seen.append(url) or {'http_status':200})['state'],'READY')
+   self.assertEqual(seen,['https://xuanjunai.xin/'])
+   self.assertEqual(check_next_site(current)['state'],'IDLE')
+   with self.assertRaises(Denied):current.geo.subject(self.other,scope)
+   current.geo.bind_trial({'owner_id':self.other,'enabled':True})
+   with self.assertRaises(Denied):current.geo.subject(self.other,scope)
+  finally:current.db.close()
+  self.assertEqual(self.c.db.execute("SELECT state FROM geo_site_checks WHERE project='unrelated'").fetchone()[0],'QUEUED')
+  for field,value in (('owner_id',self.other),('enabled',False)):
+   with patch.dict(self.trial,{field:value}):
+    self.assertNotIn('projects',call('me',method='GET')[1])
+    self.assertEqual(call('geo/snapshot',scope)[0],403)
+    self.assertEqual(call('geo/command',cmd)[0],403)
+  for table in ('geo_authority','geo_search_reservations'):
+   self.assertEqual(self.c.db.execute('SELECT count(*) FROM '+table).fetchone()[0],0)
+  self.assertEqual(before,list(map(tuple,self.c.db.execute('SELECT * FROM projects'))))
+  self.assertTrue(call('geo/snapshot',scope)[1]['entitlement']['enabled'])
  def test_signed_grant_scope_replay_and_expiry(self):
   bad=self.grant();bad['signature']='0'*64
   with self.assertRaises(Denied):geo.import_authority(self.c,bad,self.auth)

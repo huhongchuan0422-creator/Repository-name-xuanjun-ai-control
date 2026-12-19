@@ -8,6 +8,7 @@ import re
 FULL='FULL'
 LOGIN_ONLY='OFFICIAL_LOGIN_ONLY_V1'
 LOGIN_GEO='ACCOUNT_GEO_V1'
+GEO_TRIAL='ACCOUNT_GEO_TRIAL_V1'
 INITIAL_LOGIN='FIRST_LOGIN_ONLY_V1'
 INITIAL_TARGET='iZvt5t8tlrm8oiZ'
 IDENTITY_SUBJECT='CANONICAL_IDENTITY_INVENTORY'
@@ -27,23 +28,36 @@ def profile(config):
 
 def runtime_profile(config):
     # Existing installers must never interpret a new scope as a FULL plan.
-    if type(config) is dict and config.get('deployment_profile')==LOGIN_GEO:
-        return LOGIN_GEO
+    if type(config) is dict and config.get('deployment_profile') in (LOGIN_GEO,GEO_TRIAL):
+        return config['deployment_profile']
     return profile(config)
 
 def validate_runtime_pair(config,runtime):
-    if runtime_profile(config)!=LOGIN_GEO:
+    selected=runtime_profile(config)
+    if selected not in (LOGIN_GEO,GEO_TRIAL):
+        need('geo_trial' not in config and 'geo_trial' not in runtime,'GEO_TRIAL_PROFILE')
         return validate_pair(config,runtime)
-    need(runtime_profile(runtime)==LOGIN_GEO,'DEPLOYMENT_PROFILE_BINDING')
+    need(runtime_profile(runtime)==selected,'DEPLOYMENT_PROFILE_BINDING')
     for obj in (config,runtime):
         need('initialization_mode' not in obj,'INITIALIZATION_MODE')
         providers=obj.get('providers')
         need(type(providers) is dict and bool(providers.get('smtp'))
              and set(providers)<={'smtp','geo_search'},'ACCOUNT_GEO_PROVIDER_SCOPE')
+        if selected==GEO_TRIAL:
+            from scripts.pr122_customer_core import valid_id
+            scope=obj.get('geo_trial')
+            need(set(providers)=={'smtp'},'GEO_TRIAL_NO_MODEL')
+            need(type(scope) is dict and set(scope)=={'owner_id','enabled'}
+                 and type(scope['enabled']) is bool and type(scope['owner_id']) is str
+                 and valid_id(scope['owner_id']) and re.fullmatch('u_[0-9a-f]{24}',scope['owner_id']),
+                 'GEO_TRIAL_SUBJECT')
+        else:
+            need('geo_trial' not in obj,'GEO_TRIAL_PROFILE')
         need(not set(obj).intersection({'identity_authorization','message_evidence_context',
              'privacy_policy_context','privacy_processing_context'}),'ACCOUNT_GEO_CONTEXT_SCOPE')
     need(config['providers']==runtime['providers'],'ACCOUNT_GEO_PROVIDER_BINDING')
-    return LOGIN_GEO
+    need(config.get('geo_trial')==runtime.get('geo_trial'),'GEO_TRIAL_BINDING')
+    return selected
 
 def validate_pair(config,runtime):
     value=profile(config)

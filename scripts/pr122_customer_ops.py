@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 from scripts.pr122_customer_core import Center,Denied,canonical,digest,private_path,secure_write
 from scripts.pr122_customer_providers import Providers,ClamScanner,SecretRefMetadata,load_config,drain_mail,drain_message
-from scripts.pr122_customer_profile import FULL,LOGIN_ONLY,LOGIN_GEO,runtime_profile,validate_runtime_pair
+from scripts.pr122_customer_profile import FULL,LOGIN_ONLY,LOGIN_GEO,GEO_TRIAL,runtime_profile,validate_runtime_pair
 
 HOST='iZvt5t8tlrm8oiZ'
 ROOT=Path('/var/lib/xuanjun-customer-center')
@@ -29,7 +29,7 @@ def validate_runtime_contexts(config, runtime):
     fields={'message_evidence_context':set(CONTEXT_FIELDS), 'privacy_policy_context':set(POLICY_FIELDS),
             'privacy_processing_context':{'requester_id','project_id','tenant_id','customer_id','request_id','revision','status','status_ref','actor_ref','occurred_at','outcome_ref'}}
     required={'keys','active_key','providers'}
-    if type(runtime) is not dict or not required <= set(runtime) or set(runtime)-required-set(RUNTIME_CONTEXT_DEPTH)-{'deployment_profile','identity_authorization','mail_provider_config'}:
+    if type(runtime) is not dict or not required <= set(runtime) or set(runtime)-required-set(RUNTIME_CONTEXT_DEPTH)-{'deployment_profile','identity_authorization','mail_provider_config','geo_trial'}:
         raise Denied('RUNTIME_CREDENTIAL_MINIMUM')
     selected=validate_runtime_pair(config,runtime)
     from scripts.pr122_customer_identity import boundary_from_config
@@ -81,11 +81,13 @@ def factory(config,*,mail_configuration=None):
     try:
         from scripts.pr122_customer_identity import install as install_identity
         install_identity(center)
-        if selected in (FULL,LOGIN_GEO):
+        if selected in (FULL,LOGIN_GEO,GEO_TRIAL):
             from scripts.pr122_customer_geo import install as install_geo
             from scripts.pr122_customer_geo_search import SearchCatalog
             search_config=config.get('providers',{}).get('geo_search')
             install_geo(center, SearchCatalog(search_config) if search_config is not None else None)
+            if selected==GEO_TRIAL:
+                center.geo.bind_trial(config['geo_trial'])
         if mail_configuration is not None:
             from scripts.community_mail_delivery import install as install_mail
             bindings,transports=mail_configuration
@@ -201,7 +203,7 @@ def main():
         if selected==LOGIN_GEO and args.action not in ('integrity','backup','restore-isolated',
                 'import-authority','import-geo-authority','reconcile-geo-search'):
             raise Denied('ACCOUNT_GEO_OPERATOR_SCOPE')
-        if selected==LOGIN_ONLY and args.action not in ('integrity','backup','restore-isolated'):
+        if selected in (LOGIN_ONLY,GEO_TRIAL) and args.action not in ('integrity','backup','restore-isolated'):
             raise Denied('LOGIN_ONLY_OPERATOR_SCOPE')
     if args.action=='publisher':
         from scripts.pr122_customer_publication_worker import main_worker
@@ -275,7 +277,11 @@ def main():
                 result['message']=drain_message(c,p)
         elif args.action=='geo-worker':
             from scripts.pr122_customer_geo_search import run_scheduled
-            result={'geo_search':run_scheduled(c) if selected in (FULL,LOGIN_GEO) else {'state':'NOT_CONNECTED'}}
+            if selected==GEO_TRIAL:
+                from scripts.pr122_customer_geo_site import check_next_site
+                result={'geo_site':check_next_site(c)}
+            else:
+                result={'geo_search':run_scheduled(c) if selected in (FULL,LOGIN_GEO) else {'state':'NOT_CONNECTED'}}
         elif args.action=='import-authority':
             result=c.import_authority(json.loads(private_path(args.input).read_bytes()),base64.b64decode(config['authority_verify_key'],validate=True))
         elif args.action=='reconcile-geo-search':

@@ -16,7 +16,7 @@ from scripts.pr122_customer_providers import Providers,enqueue,ai_reply
 from scripts.pr122_customer_changes import Changes
 from scripts.pr122_customer_publication_worker import enqueue as enqueue_preview_report,status as publication_status
 from scripts.pr122_customer_edit_jobs import enqueue as enqueue_small_edit
-from scripts.pr122_customer_profile import FULL,LOGIN_ONLY,LOGIN_GEO,runtime_profile
+from scripts.pr122_customer_profile import FULL,LOGIN_ONLY,LOGIN_GEO,GEO_TRIAL,runtime_profile
 
 PREFIX='/customer/center/'
 CSP="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
@@ -76,15 +76,16 @@ class App:
                         name={'': 'index.html','app.css':'app.css','app.js':'app.js','feedback.js':'feedback.js','feedback.css':'feedback.css'}[path[len(PREFIX):]]
                         raw=(app.assets/name).read_bytes();ctype={'index.html':'text/html; charset=utf-8','app.css':'text/css; charset=utf-8','app.js':'application/javascript; charset=utf-8','feedback.js':'application/javascript; charset=utf-8','feedback.css':'text/css; charset=utf-8'}[name]
                         return self.reply(200,raw,ctype)
-                    if app.deployment_profile in (LOGIN_ONLY,LOGIN_GEO):
+                    if app.deployment_profile in (LOGIN_ONLY,LOGIN_GEO,GEO_TRIAL):
                         # This is an allowlist before body reads, factory/DB access,
                         # business reads, preview rendering and provider callbacks.
                         auth_paths={PREFIX+'api/'+name for name in ('register','verify','login','request_reset','reset','logout','change_password')}
                         allowed=(self.command=='POST' and path in auth_paths) or (
                             self.command in ('GET','HEAD') and path==PREFIX+'api/me')
-                        if app.deployment_profile==LOGIN_GEO:
-                            geo_paths={PREFIX+'api/geo/'+name for name in (
-                                'snapshot','command','command-status','observation','search-receipt','search-compare')}
+                        if app.deployment_profile in (LOGIN_GEO,GEO_TRIAL):
+                            names=('snapshot','command','command-status','observation')
+                            if app.deployment_profile==LOGIN_GEO:names+=('search-receipt','search-compare')
+                            geo_paths={PREFIX+'api/geo/'+name for name in names}
                             if not allowed and not (self.command=='POST' and path in geo_paths):
                                 raise Denied('ACCOUNT_GEO_AUTH_SCOPE')
                         elif not allowed:raise Denied('LOGIN_ONLY_AUTH_SCOPE')
@@ -167,6 +168,8 @@ class App:
                         result=center.change_password(self.token(),self.headers.get('X-CSRF-Token',''),**body)
                         return self.reply(200,result,cookie=COOKIE+'=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0')
                     if operation.startswith('geo/'):
+                        if app.deployment_profile==GEO_TRIAL and not center.geo.trial:
+                            raise Denied('GEO_TRIAL_SUBJECT')
                         status,value=center.geo.handle(uid,self.command,operation,body);return self.reply(status,value)
                     if operation.startswith('ecosystem/'):
                         if app.ecosystem is None:return self.reply(404,{'error':'NOT_FOUND'})
@@ -178,6 +181,16 @@ class App:
                         if self.command!='POST':return self.reply(405,{'error':'POST_REQUIRED'})
                         if app.identity_boundary is None:raise Denied('IDENTITY_CALLER_TRUST')
                         return self.reply(200,app.identity_boundary.issue(center,self.token(),self.headers.get('X-CSRF-Token',''),body))
+                    if app.deployment_profile==GEO_TRIAL:
+                        try:
+                            scope=center.geo.trial
+                            if not scope:raise Denied('GEO_TRIAL_SUBJECT')
+                            p,role=center.geo.subject(uid,scope)
+                        except Denied:
+                            return self.reply(200,{'user_id':uid,'account_status':'VERIFIED'})
+                        return self.reply(200,{'user_id':uid,'geo_only':True,'projects':[{
+                            'id':p['id'],'title':'玄钧AI新 · GEO','role':role,
+                            'tenant':p['tenant'],'customer':p['customer']}]})
                     if app.deployment_profile==LOGIN_GEO:
                         projects=[p for p in center.projects(uid) if p['role'] in ('OWNER','EDITOR','VIEWER')]
                         return self.reply(200,{'user_id':uid,'geo_only':True,'projects':projects})

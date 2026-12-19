@@ -79,6 +79,9 @@ export function geoRuntimeNotice(r){
   case 'CONNECTED': {
    const snapshot=r.snapshot||{};
    const run=snapshot.diagnosis_run;
+   if(snapshot.diagnosis_start?.reason==='TRIAL_SITE_AND_MANUAL_ONLY'){
+    return '官网首案试用支持网页检查和人工观察，未启用付费模型。';
+   }
    if(run?.state==='UNKNOWN')return '上一轮有请求结果待核对，请查看逐题回执。';
    if(run?.state==='STOPPED_AUTHORITY')return '项目权限已变化，本轮采样已停止。';
    if(run?.state==='QUEUED'||run?.state==='RUNNING'){
@@ -251,7 +254,9 @@ export function applyGeoRuntimeView(document,runtime){
  maskUnboundDemo(document,v);
  if(connected&&v.actions.SAVE_BRAND){
   const configured=runtime.snapshot?.sampling?.settings||runtime.snapshot?.sampling?.suggested_settings;
-  setText(document.querySelector('.setupgrid .sourcebox'),configured?.profile_id
+  setText(document.querySelector('.setupgrid .sourcebox'),runtime.snapshot?.diagnosis_start?.reason==='TRIAL_SITE_AND_MANUAL_ONLY'
+   ?'仅限玄钧AI新官网。保存后检查网页，支持人工录入回答和来源，不会调用付费模型。'
+   :configured?.profile_id
    ?'保存后可先查看本轮问题和预计搜索次数。点击“开始 AI 诊断”才会提交搜索。'
    :'保存后可查看项目可用的 AI 方案，也可以手动记录回答和来源。');
   if(!v.diagnosis)setText(document.querySelector('#issuelist'),v.notice);
@@ -315,6 +320,7 @@ function hydrateBrandStart(window,document,getRuntime,refresh){
  const note=document.createElement('p');
  note.textContent={
   BRAND_WEBSITE_REQUIRED:'先保存品牌名和官网，就可以确认下一步。',
+  TRIAL_SITE_AND_MANUAL_ONLY:'官网首案试用支持网页检查和人工观察，未启用付费模型。',
   SAMPLING_SCOPE_REQUIRED:'品牌资料已保存。下一步确认题库、语言和市场。',
   SAMPLING_PROFILE_RETIRED:'原搜索方案已撤回。请在采样设置里选择当前可用方案。',
   SEARCH_PROFILE_REQUIRED:'当前项目未选择搜索方案；可保存采样范围或录入人工观察。',
