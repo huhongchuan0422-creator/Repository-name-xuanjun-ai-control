@@ -1,47 +1,58 @@
-import sys
-from collections import namedtuple
+import sys, json, socket, os, threading
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
-from community_mall_settings_bridge import _mall_refunds
+import community_mall_settings_bridge as bridge
+from integrate_mall_admin import integrate
 
-Principal = namedtuple('Principal','role tenant_id')
-scope = dict(tenant_id='tenant', merchant_id='mall',store_id='mall')
-principal = Principal('PLATFORM_OWNER','tenant')
-grant = dict(role=principal.role,user_id='operator',project='p',scope=scope,tenant='tenant',
-             principal=principal,project_roles=('OWNER',))
-mapped = dict(role='PLATFORM_OWNER',user_id='system_community_platform',portal_actor='operator',project='p',scope=scope)
-policy = dict(enabled_operations=['REFUND'])
-grants = {'registered':grant}
-actions = NS(operations=NS(grants=grants),center=object(),runtime=NS(bindings={principal:scope}),
-             bindings={('tenant','mall','mall'):policy})
-binding = NS(application=NS(provider_actions=actions,commerce=object()))
-reviewer = Mock()
-reviewer.directory.return_value=dict(records=[],has_more=False)
-lookup = Mock(return_value=({'tenant':'tenant'},'OWNER',None))
-sys.modules['scripts.community_admin_route_gate']=NS(community_project=lookup)
-sys.modules['scripts.community_refund_requests']=NS(RefundRequests=lambda commerce:reviewer)
-def run():
-    return _mall_refunds(binding,lambda actor:mapped,'operator','mall_refunds',{'after_id':''})
-def denied():
-    before=reviewer.directory.call_count
+realm=dict(owner='system_community_platform',tenant='tenant',payload=b'',authority_ref='auth')
+document=dict(kind='COMMUNITY_PLATFORM_REALM',source='OWNER_APPROVED_FIRST_INSTALL',authority_ref='auth',requirements=[])
+db=Mock()
+db.execute.return_value.fetchone.return_value=realm
+scope=dict(tenant_id='tenant',merchant_id='platform-love-mall',store_id='platform-love-mall')
+center=NS(db=db,decrypt=lambda *args:json.dumps(document))
+identity=NS(center=center,scenes={'f-love-mall':dict(project='p',principal='customer')},runtime=NS(bindings={'customer':scope}))
+actions=NS(bindings={})
+app=NS(provider_actions=actions,identity=identity,commerce=NS(is_platform_mall=lambda p,s:s==scope))
+binding=NS(application=app,settings_scene='f-love-mall')
+review=Mock()
+review.directory.return_value=dict(records=[],has_more=False)
+sys.modules['scripts.community_refund_requests']=NS(RefundRequests=lambda commerce:review)
+def run(actor,**changes):
+    role=dict(kind='ROOT',uid=actor,project='p',tenant='tenant',revision=1)
+    role.update(changes)
+    return bridge.resolve_mall_grant(binding,actor,{},portal=role)
+for actor in ('first','new-admin'):
+    grant=run(actor)
+    assert grant['user_id']==actor
+    assert bridge._mall_refunds(binding,run,actor,'mall_refunds',{'after_id':''})['records']==[]
     try:
-        run()
+        bridge._mall_refunds(binding,run,actor,'mall_refund_approve',{'application_id':'test','expected_revision':1})
     except PermissionError:
-        assert reviewer.directory.call_count==before
-        return
-    raise AssertionError('Unexpected access')
-assert run()['records']==[]
-assert lookup.call_args.args[1]=='operator'
-for field,bad in [('user_id','system_community_platform'),('user_id','other'),('tenant','other'),
-                  ('project','other'),('role','MERCHANT_ADMIN'),('scope',dict(scope,store_id='other'))]:
-    grants['registered']=dict(grant,**{field:bad})
-    denied()
-grants.clear()
-denied()
-grants['registered']=grant
-policy['enabled_operations']=[]
-denied()
-policy['enabled_operations']=['REFUND']
-lookup.side_effect=PermissionError('revoked')
-denied()
-print('SCOPED_REFUND_AUTH_PASS')
+        pass
+    else:
+        raise AssertionError('refund without payment policy')
+assert not review.execute.called
+for invalid in [dict(kind='DELEGATE'),dict(uid='other'),dict(project='other'),dict(tenant='other'),dict(revision=0)]:
+    assert run('first',**invalid) is None
+db.execute.return_value.fetchone.return_value=None
+assert run('first') is None
+db.execute.return_value.fetchone.return_value=realm
+source="""FIELDS={
+ 'mall_payee_options':set(),
+}
+def dispatch(authority,uid,operation,params):
+ if authority['kind']!='ROOT':raise Denied('ROOT_ADMIN_MANAGEMENT_REQUIRED')
+ if operation in ('mall_payee_options','mall_payee_read','mall_payee_save'):
+  return 'original'
+"""
+candidate=integrate(source)
+namespace={'Denied':PermissionError}
+exec(candidate,namespace)
+assert namespace['dispatch']({'kind':'ROOT'},'user','mall_payee_options',{})=='original'
+try:
+    namespace['dispatch']({'kind':'DELEGATE'},'user','mall_refunds',{})
+except PermissionError:
+    pass
+else:
+    raise AssertionError('delegate accepted')
+print('PLATFORM_ROLE_SCOPE_PASS')
