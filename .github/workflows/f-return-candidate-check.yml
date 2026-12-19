@@ -14,3 +14,5 @@ jobs:
       - run: node refund-ci/buyer.cjs refund-ci/page.js
       - run: node refund-ci/admin.cjs
       - run: python3 refund-ci/retry.py
+      - run: python3 -m pip install cryptography
+      - run: python3 refund-ci/callback.py
