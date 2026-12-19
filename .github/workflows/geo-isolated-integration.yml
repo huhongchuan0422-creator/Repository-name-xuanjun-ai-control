@@ -23,6 +23,21 @@ jobs:
           node-version: '24'
       - name: Install original integration dependencies
         run: python -m pip install cryptography==46.0.3 cffi==2.0.0 pycparser==2.23
+      - name: Check public first-case pages from the runner
+        if: contains(github.event.head_commit.message, '[geo-public-readback]')
+        run: |
+          python -B - <<'PY'
+          import json
+          import http.client
+          from scripts.pr122_customer_geo_site import read_site
+          for path in ('/', '/zh-cn/about/brand-platform', '/en/about/brand-platform',
+                       '/zh-cn/projects/geo-growth/', '/en/projects/geo-growth/'):
+              try:
+                  result = read_site('https://xuanjunai.xin' + path)
+              except (OSError, ValueError, http.client.HTTPException) as error:
+                  result = {'error': type(error).__name__}
+              print('GEO_PUBLIC_RESULT', path, json.dumps(result, sort_keys=True))
+          PY
       - name: Center GEO and HTTP regressions
         run: python -B -m unittest -v tests.test_pr122_customer_geo tests.test_pr122_customer_geo_versions tests.test_pr122_customer_http
       - name: SaaS Console and GEO live consumer
