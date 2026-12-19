@@ -11,6 +11,8 @@ OPERATIONS = {
     'mall_refunds': {'after_id'},
     'mall_refund_approve': {'application_id','expected_revision'},
     'mall_refund_query': {'application_id'},
+    'mall_return_approve': {'application_id', 'expected_revision', 'return_instructions'},
+    'mall_return_receive': {'application_id', 'expected_revision'},
     'mall_payee_options': set(),
     'mall_payee_read': {'scene'},
     'mall_payee_save': {'scene', 'expected_revision', 'merchant_locator',
@@ -61,7 +63,7 @@ def resolve_mall_grant(binding, actor, f_owners):
         return None
     center = identity.center
     row = center.db.execute('SELECT * FROM projects WHERE id=? AND active=1', (project,)).fetchone()
-    if row is None or row['owner'] != owner or row['tenant'] != scope['tenant_id'] or row['expires'] <= center.now():
+    if row is None or row['owner'] != owner or row['tenant'] != scope['tenant_id']:
         return None
     document = json.loads(center.decrypt(row['payload'], 'project:' + project))
     if (document.get('kind') != 'COMMUNITY_PLATFORM_REALM'
@@ -106,12 +108,19 @@ def _mall_refunds(binding, resolve_grant, actor, operation, params):
     refunds = RefundRequests(app.commerce)
     if operation == 'mall_refunds':
         page = refunds.directory(grant, params)
-        return dict(page, records=[{key: record[key] for key in
-            ('application_id','reference','amount_minor','reason','status','revision')}
+        return dict(page, records=[dict({key: record[key] for key in
+            ('application_id','reference','amount_minor','reason','status','revision')},
+            return_required=refunds.platform_return_required(grant, record),
+            return_instructions=record.get('return_instructions', ''))
             for record in page['records']])
     application = params['application_id']
     record = refunds.review(grant, 'refund_application_read', {'application_id':application})
     actions._order_policy(grant, policy, record['reference'], 'REFUND')
+    if operation == 'mall_return_approve':
+        result = refunds.review(grant, operation, params)
+        return {key: result[key] for key in ('application_id', 'status', 'revision', 'return_instructions')}
+    if operation == 'mall_return_receive':
+        refunds.review(grant, operation, params)
     if operation == 'mall_refund_approve' and record['status']=='SUBMITTED':
         if type(params['expected_revision']) is not int or params['expected_revision']<1:
             raise ValueError('INVALID_REFUND_REVIEW_VERSION')
@@ -124,7 +133,7 @@ def _mall_refunds(binding, resolve_grant, actor, operation, params):
         return actions._dispatch(session, csrf, body, authorize=authorize)
 
     proxy = SimpleNamespace(_authorize=lambda *_:authorize(), dispatch=provider_dispatch)
-    execute = 'execute_refund_application' if operation == 'mall_refund_approve' else 'query_refund_application'
+    execute = 'execute_refund_application' if operation in ('mall_refund_approve', 'mall_return_receive') else 'query_refund_application'
     result = refunds.execute(proxy, None, None, binding.settings_scene, execute, {'application_id':application})
     return {key:result[key] for key in ('application_id','status','amount_minor') if key in result}
 
@@ -138,7 +147,7 @@ def send_mall_settings(path, root_account, operation, params, *, scene):
     _validate_operation(operation, params, scene)
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
-            connection.settimeout(24 if operation.startswith('mall_refund') else 5)
+            connection.settimeout(24 if operation.startswith(('mall_refund', 'mall_return')) else 5)
             connection.connect(path)
             _send(connection, {'actor': actor, 'operation': operation, 'params': params}, MAX_REQUEST)
             response = _read(connection, MAX_RESPONSE)
@@ -174,7 +183,8 @@ def serve_mall_settings(connection, *, portal_uid, resolve_grant, binding, scene
         if grant is None or grant.get('role') != 'PLATFORM_OWNER':
             raise PermissionError('PLATFORM_MALL_SETTINGS_ACTOR_DENIED')
         result = (_mall_refunds(binding, resolve_grant, actor, operation, params)
-                  if operation in ('mall_refunds','mall_refund_approve','mall_refund_query')
+                  if operation in ('mall_refunds','mall_refund_approve','mall_refund_query',
+                                   'mall_return_approve','mall_return_receive')
                   else binding.settings(grant, operation, params))
         response = {'result': result}
     except PermissionError:

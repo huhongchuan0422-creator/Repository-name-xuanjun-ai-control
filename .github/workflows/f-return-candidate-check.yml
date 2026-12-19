@@ -1,0 +1,13 @@
+name: F return candidate check
+on:
+  push:
+    branches: [codex/f-return-candidate-*]
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m compileall -q refund-ci
+      - run: node --check refund-ci/page.js && node --check refund-ci/portal-mall-refunds.js

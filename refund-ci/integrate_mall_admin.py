@@ -9,14 +9,25 @@ def integrate(source):
     root_guard = " if authority['kind']!='ROOT':raise Denied('ROOT_ADMIN_MANAGEMENT_REQUIRED')\n"
     if source.count(fields) != 1 or source.count(root_guard) != 1:
         raise ValueError('Original platform admin dispatch anchors changed')
-    source = source.replace(fields, fields + """ 'mall_refunds':{'after_id'},
+    refund_fields = """ 'mall_refunds':{'after_id'},
  'mall_refund_approve':{'application_id','expected_revision'},
  'mall_refund_query':{'application_id'},
- 'mall_payee_options':set(),
+ 'mall_return_approve':{'application_id','expected_revision','return_instructions'},
+ 'mall_return_receive':{'application_id','expected_revision'},
+"""
+    if any(name in source for name in ('mall_refunds', 'mall_refund_approve', 'mall_refund_query')):
+        raise ValueError('Refund operations already exist in the platform dispatcher')
+    payee_branch = " if operation in ('mall_payee_options','mall_payee_read','mall_payee_save'):"
+    refund_branch = " if operation in ('mall_payee_options','mall_payee_read','mall_payee_save','mall_refunds','mall_refund_approve','mall_refund_query','mall_return_approve','mall_return_receive'):"
+    if 'mall_payee_options' in source:
+        if source.count(payee_branch) != 1 or source.index(payee_branch) < source.index(root_guard):
+            raise ValueError('Installed mall settings dispatch anchor changed')
+        return source.replace(fields, fields + refund_fields, 1).replace(payee_branch, refund_branch, 1)
+    source = source.replace(fields, fields + refund_fields + """ 'mall_payee_options':set(),
  'mall_payee_read':{'scene'},
  'mall_payee_save':{'scene','expected_revision','merchant_locator','sub_mchid','payee_name'},
 """, 1)
-    return source.replace(root_guard, root_guard + """ if operation in ('mall_payee_options','mall_payee_read','mall_payee_save','mall_refunds','mall_refund_approve','mall_refund_query'):
+    return source.replace(root_guard, root_guard + refund_branch + """
   import os
   from scripts.community_mall_settings_bridge import send_mall_settings
   path=os.environ.get('COMMUNITY_MALL_SETTINGS_SOCKET','')

@@ -7,7 +7,7 @@ function createPortalMallRefunds(main, getIdentity) {
   const status = panel.querySelector('[role=status]');
   const list = panel.querySelector('ul');
   const next = panel.querySelector('button');
-  const labels = {SUBMITTED:'待审核', APPROVED:'待退款', EXECUTION_RESERVED:'退款处理中', COMPLETED:'已退款', REJECTED:'未通过', CLOSED:'退款已关闭'};
+  const labels = {SUBMITTED:'待审核', AWAITING_RETURN:'待退回商品', APPROVED:'待退款', EXECUTION_RESERVED:'退款处理中', COMPLETED:'已退款', REJECTED:'未通过', CLOSED:'退款已关闭'};
   let identity, cursor = '', generation = 0, busy = false;
   async function request(operation, params) {
     if (!identity || identity !== getIdentity()) throw Error('请重新打开退款管理。');
@@ -28,18 +28,50 @@ function createPortalMallRefunds(main, getIdentity) {
     const reason=document.createElement('p');
     reason.textContent=record.reason;
     row.append(summary,reason);
-    const canApprove=record.status==='SUBMITTED'||record.status==='APPROVED';
-    if(canApprove||record.status==='EXECUTION_RESERVED'){
+    if(record.return_instructions){
+      const instructions=document.createElement('p');
+      instructions.textContent='退回指引：'+record.return_instructions;
+      row.append(instructions);
+    }
+    const reviewingReturn=record.status==='SUBMITTED'&&record.return_required===true;
+    const actions={
+      SUBMITTED:reviewingReturn?['mall_return_approve','同意退货']:['mall_refund_approve','同意退款'],
+      AWAITING_RETURN:['mall_return_receive','确认收到退货并退款'],
+      APPROVED:['mall_refund_approve','发起退款'],
+      EXECUTION_RESERVED:['mall_refund_query','刷新退款进度']
+    };
+    const action=actions[record.status];
+    let instructionsInput;
+    if(reviewingReturn){
+      const label=document.createElement('label');
+      label.textContent='退回指引';
+      instructionsInput=document.createElement('textarea');
+      instructionsInput.required=true;
+      instructionsInput.maxLength=300;
+      instructionsInput.placeholder='填写退回地点和办理方式';
+      label.append(instructionsInput);
+      row.append(label);
+    }
+    if(action){
+      const [operation,title]=action;
       const button=document.createElement('button');
       button.type='button';
-      button.textContent=canApprove?'同意退款':'刷新退款进度';
+      button.textContent=title;
       button.onclick=async()=>{
         if(busy)return;
+        const params={application_id:record.application_id};
+        if(operation!=='mall_refund_query')params.expected_revision=record.revision;
+        if(instructionsInput){
+          params.return_instructions=instructionsInput.value.trim();
+          if(!params.return_instructions){
+            status.textContent='请填写退回指引。';
+            instructionsInput.focus();
+            return;
+          }
+        }
         busy=true;button.disabled=true;const ticket=generation;
         try{
-          const params={application_id:record.application_id};
-          if(canApprove)params.expected_revision=record.revision;
-          await request(canApprove?'mall_refund_approve':'mall_refund_query',params);
+          await request(operation,params);
           if(ticket===generation)await load();
         }catch(error){if(ticket===generation)status.textContent=error.message;}
         finally{busy=false;if(ticket===generation)button.disabled=false;}
