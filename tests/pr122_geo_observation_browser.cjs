@@ -82,9 +82,9 @@ async function check(browser, width) {
   const page=await context.newPage();
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  await page.goto(origin+'/customer/workspace/geo/');
+  await page.goto(origin+'/customer/workspace/geo/?project=project-a');
   await page.getByRole('link',{name:'登录统一账号'}).click();
-  await page.waitForURL(url=>url.pathname==='/customer/center/'&&url.hash==='#xj-geo');
+  await page.waitForURL(url=>url.pathname==='/customer/center/'&&url.hash==='#xj-geo?project=project-a');
   const login=page.locator('#login');
   await login.locator('[name="email"]').fill('owner@example.com');
   await login.locator('[name="password"]').fill('correct-password-123');
@@ -102,6 +102,12 @@ async function check(browser, width) {
   }
   await page.waitForURL(url=>url.pathname==='/customer/workspace/geo/'&&url.searchParams.get('project')==='project-a');
   await page.locator('#geo-runtime-guard').waitFor({state:'detached'});
+  await page.goto(origin+'/customer/center/#xj-geo?project=project-b');
+  await page.getByText('当前账号无权访问指定项目。',{exact:true}).waitFor();
+  assert.equal(new URL(page.url()).pathname,'/customer/center/');
+  await page.goto(origin+'/customer/workspace/geo/?project=project-a&project=project-b');
+  await page.locator('.demobar').getByText('当前账号无权访问该项目',{exact:true}).or(
+   page.locator('.demobar').filter({hasText:'当前账号无权访问该项目'})).first().waitFor();
   await page.goto(origin+'/customer/center/#https://untrusted.invalid/');
   await page.locator('#projects button').first().waitFor();
   assert.equal(new URL(page.url()).pathname,'/customer/center/');

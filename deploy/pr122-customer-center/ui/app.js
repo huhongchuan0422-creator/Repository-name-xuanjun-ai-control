@@ -18,14 +18,18 @@ function clearSession(){$('account').hidden=true;$('change-password').reset();lo
 async function start(){
  clearProject();const generation=viewGeneration;$('workspace').hidden=true;$('account').hidden=true;
  try{const d=await api('me');
- if(location.hash==='#xj-geo'&&Array.isArray(d.projects)&&csrf&&d.projects.length){
+ const geoRoute=/^#xj-geo(?:\?project=([-\w]{1,128}))?$/.exec(location.hash);
+ if(geoRoute&&Array.isArray(d.projects)&&csrf){
   const openGeo=p=>location.replace('/customer/workspace/geo/?project='+encodeURIComponent(p.id));
-  if(d.projects.length===1){openGeo(d.projects[0]);return;}
+  const requested=geoRoute[1];
+  const authorized=requested?d.projects.find(p=>p.id===requested):null;
+  if(authorized){openGeo(authorized);return;}
+  if(!requested&&d.projects.length===1){openGeo(d.projects[0]);return;}
   $('auth').hidden=true;
   $('workspace').hidden=false;
   $('logout').hidden=false;
   $('projects').replaceChildren();
-  notice('选择要进入 GEO 工作台的项目。');
+  notice(requested?'当前账号无权访问指定项目。':d.projects.length?'选择要进入 GEO 工作台的项目。':'当前账号尚无已授权项目。');
   for(const p of d.projects){
    const button=node('button',p.title);
    button.addEventListener('click',()=>openGeo(p));
@@ -33,7 +37,7 @@ async function start(){
   }
   return;
  }
- $('account').hidden=false;if(d.account_status==='VERIFIED'&&!Object.hasOwn(d,'projects')){loginOnly=true;$('auth').hidden=true;$('workspace').hidden=true;$('logout').hidden=false;notice(location.hash==='#xj-geo'?'账号已登录。GEO 服务尚未接入。':'账号已就绪。当前仅开放注册、登录与账号恢复。');return;}loginOnly=false;$('auth').hidden=true;$('workspace').hidden=false;$('logout').hidden=false;for(const p of d.projects){const b=node('button',p.title);b.addEventListener('click',()=>openProject(p,true));$('projects').append(b);}if(!d.projects.length)$('projects').append(node('p','尚无已授权项目。请联系项目负责人核实合同关系，或登录接受专属邀请。'));$('channel-status').replaceChildren(...['web_ai','telegram','feishu'].map(k=>{const v=d.channels[k];const name={web_ai:'网页AI客服',telegram:'Telegram客服',feishu:'飞书客服'}[k];return node('p',name+'：'+(v.state==='PENDING_CONNECTION'?'待接通':'已配置，待验收'));}));
+ $('account').hidden=false;if(d.account_status==='VERIFIED'&&!Object.hasOwn(d,'projects')){loginOnly=true;$('auth').hidden=true;$('workspace').hidden=true;$('logout').hidden=false;notice(geoRoute?'账号已登录。GEO 服务尚未接入。':'账号已就绪。当前仅开放注册、登录与账号恢复。');return;}loginOnly=false;$('auth').hidden=true;$('workspace').hidden=false;$('logout').hidden=false;for(const p of d.projects){const b=node('button',p.title);b.addEventListener('click',()=>openProject(p,true));$('projects').append(b);}if(!d.projects.length)$('projects').append(node('p','尚无已授权项目。请联系项目负责人核实合同关系，或登录接受专属邀请。'));$('channel-status').replaceChildren(...['web_ai','telegram','feishu'].map(k=>{const v=d.channels[k];const name={web_ai:'网页AI客服',telegram:'Telegram客服',feishu:'飞书客服'}[k];return node('p',name+'：'+(v.state==='PENDING_CONNECTION'?'待接通':'已配置，待验收'));}));
  const nav=readProjectNavigation();if(nav.project){const target=d.projects.find(p=>p.id===nav.project);if(target){const openedGeneration=await openProject(target,false);const current=readProjectNavigation();if(openedGeneration!==viewGeneration||project!==target.id||current.project!==target.id)return;if(current.view==='changes')requestAnimationFrame(()=>$('changes').scrollIntoView({block:'start'}));}else if(location.hash)history.replaceState(null,'',location.pathname+location.search);}
  }catch(error){
   if(error.stale||generation!==viewGeneration)return;

@@ -10,7 +10,9 @@ const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
 
 export function resolveGeoProject(me,search=''){
  const projects=Array.isArray(me?.projects)?me.projects:[];
- const hint=cleanProjectId(new URLSearchParams(search).get('project'));
+ const hints=new URLSearchParams(search).getAll('project');
+ const hint=cleanProjectId(hints[0]);
+ if(hints.length&&(!hint||hints.length!==1))return{status:'PROJECT_FORBIDDEN',project:null};
  if(hint){const p=projects.find(x=>x?.id===hint);return p?{status:'READY',project:p}:{status:'PROJECT_FORBIDDEN',project:null}}
  if(projects.length===1)return{status:'READY',project:projects[0]};
  if(projects.length===0)return{status:'NO_PROJECT',project:null};
@@ -992,7 +994,10 @@ export async function installGeoV4Runtime({window=globalThis.window,document=glo
    const account=document.querySelector('.geo-account');
    if(account){
     const login=['SIGNED_OUT','ACCOUNT_ACCESS_DENIED','PROJECT_SELECTION_REQUIRED'].includes(current.mode);
-    account.href=login?'/customer/center/#xj-geo':'/customer/center/';
+    const hints=new URLSearchParams(window.location.search).getAll('project');
+    const hint=hints.length===1?cleanProjectId(hints[0]):null;
+    const destination=hint?'#xj-geo?project='+encodeURIComponent(hint):'#xj-geo';
+    account.href=login&&(!hints.length||hint)?'/customer/center/'+destination:'/customer/center/';
     account.textContent=current.mode==='PROJECT_SELECTION_REQUIRED'?'选择项目':login?'登录统一账号':'统一账号';
    }
    guards?.hydrateButtons();
