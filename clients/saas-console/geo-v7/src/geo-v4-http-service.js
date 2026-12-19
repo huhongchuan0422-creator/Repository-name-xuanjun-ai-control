@@ -46,7 +46,10 @@ export function makeGeoHttpService({
   },
   async compareSearch(body){
    const result=await request('search-compare',body,false);
-   if(result.before_run_id!==body.before_run_id||result.after_run_id!==body.after_run_id){
+   const matches=body.before_run_id===null
+    ?(result.status==='NO_BASELINE'?result.before_run_id===null:/^geo_[a-f0-9]{32}$/.test(result.before_run_id)&&result.before_run_id!==body.after_run_id)
+    :result.before_run_id===body.before_run_id;
+   if(!matches||result.after_run_id!==body.after_run_id){
     throw new ApiFailure('GEO_SEARCH_COMPARE_RECEIPT_MISMATCH');
    }
    return result;

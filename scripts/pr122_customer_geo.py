@@ -67,6 +67,14 @@ def sampling_settings(data, profiles):
     identifier(data['question_set'])
     return data
 
+def comparison_scope(plan):
+    execution = plan['execution_plan']
+    brand_identity = ('name',plan['brand_name']) if 'brand_name' in plan else ('revision',plan['brand_revision'])
+    return (brand_identity,plan['brand_website'],plan['settings'],plan['question_set_sha256'],
+            execution['profile']['model'],execution['profile']['max_output_tokens'],
+            execution['location'],execution['questions'])
+
+
 def search_signal(receipt, host):
     answers = receipt.get('answers',[])
     if (receipt.get('provider_state')!='completed' or not receipt.get('model')
@@ -560,16 +568,40 @@ class Geo:
         except ValueError:
             return None
 
+    def previous_matching_run(self, project_id, after_id):
+        rows = self.c.db.execute(
+            """SELECT run_id,state,payload FROM geo_search_runs WHERE project=? AND rowid<=(
+                SELECT rowid FROM geo_search_runs WHERE project=? AND run_id=?
+            ) AND state IN ('COMPLETED','PARTIAL') ORDER BY rowid DESC""",
+            (project_id,project_id,after_id))
+        expected = None
+        for row in rows:
+            if expected is None and row['run_id']!=after_id:
+                break
+            aad = 'geo-search-run:'+project_id+':'+row['run_id']
+            scope = comparison_scope(json.loads(self.c.decrypt(row['payload'],aad)))
+            if expected is None:
+                expected = scope
+            elif scope==expected:
+                return row['run_id']
+        return None
+
     def compare_search(self, uid, body):
         fields = {'project_id','tenant_id','customer_id','before_run_id','after_run_id'}
         if type(body) is not dict or set(body) != fields:
             raise ValueError('GEO_SEARCH_COMPARE_FIELDS')
-        ids = [identifier(body[name]) for name in ('before_run_id','after_run_id')]
+        after_id = identifier(body['after_run_id'])
+        before_id = identifier(body['before_run_id']) if body['before_run_id'] is not None else None
         with self.c.tx():
             project, _ = self.subject(uid,body)
             entitlement = self.entitlement(project)
             if not entitlement['enabled']:
                 raise Denied('GEO_ENTITLEMENT_REQUIRED')
+            if before_id is None:
+                before_id = self.previous_matching_run(project['id'],after_id)
+                if before_id is None:
+                    return 200, {'status':'NO_BASELINE','before_run_id':None,'after_run_id':after_id}
+            ids = [before_id,after_id]
             rows = [self.c.db.execute(
                 'SELECT rowid,state,payload FROM geo_search_runs WHERE project=? AND run_id=?',
                 (project['id'],run_id)).fetchone() for run_id in ids]
@@ -581,13 +613,7 @@ class Geo:
                 raise Conflict('GEO_SEARCH_COMPARE_INCOMPLETE')
             plans = [json.loads(self.c.decrypt(row['payload'],'geo-search-run:'+project['id']+':'+run_id))
                      for row,run_id in zip(rows,ids)]
-            def scope(plan):
-                execution = plan['execution_plan']
-                brand_identity = ('name',plan['brand_name']) if 'brand_name' in plan else ('revision',plan['brand_revision'])
-                return (brand_identity,plan['brand_website'],plan['settings'],plan['question_set_sha256'],
-                        execution['profile']['model'],execution['profile']['max_output_tokens'],
-                        execution['location'],execution['questions'])
-            if scope(plans[0])!=scope(plans[1]):
+            if comparison_scope(plans[0])!=comparison_scope(plans[1]):
                 raise Conflict('GEO_SEARCH_COMPARE_SCOPE_CHANGED')
             try:
                 host = urlsplit(plans[0]['brand_website']).hostname

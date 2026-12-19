@@ -228,7 +228,12 @@ async function check(browser, width) {
   await runPanel.getByText('已读取本题原回答。',{exact:true}).waitFor();
   assert.equal(await runPanel.getByRole('link',{name:'Example about'}).getAttribute('href'),'https://example.invalid/about');
   assert.deepEqual(errors,[]);
-  console.log('V7 same-tab Center brand save, diagnosis, plan and evidence passed at viewport '+width);
+  await page.evaluate(()=>window.go('results'));
+  const comparison=page.locator('#geo-search-comparison');
+  await comparison.getByRole('button',{name:'对比上一轮'}).click();
+  await comparison.getByText(/尚无可对比的两轮记录/).waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('V7 brand save, diagnosis, plan, evidence and baseline check passed at viewport '+width);
  } finally {
   await context.close();
   child.stdin.end();

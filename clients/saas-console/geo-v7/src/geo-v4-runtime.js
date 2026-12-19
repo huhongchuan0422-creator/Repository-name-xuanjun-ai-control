@@ -474,20 +474,26 @@ function hydrateSearchComparison(window,document,getRuntime){
  const title=document.createElement('h2');
  title.textContent='两轮同题答复对照';
  const form=document.createElement('form');
+ const advanced=document.createElement('details');
+ const options=document.createElement('summary');
+ options.textContent='指定历史运行号';
+ advanced.append(options);
  for(const [name,label,value] of [['before_run_id','前一轮运行号',''],['after_run_id','后一轮运行号',run.run_id]]){
   const field=document.createElement('label'),input=document.createElement('input');
   input.name=name;
-  input.required=true;
+  input.required=name==='after_run_id';
+  if(name==='before_run_id')input.placeholder='自动匹配上一轮';
   input.pattern='geo_[a-f0-9]{32}';
   input.value=value;
   field.append(label+' ',input);
-  form.append(field,document.createElement('br'));
+  advanced.append(field,document.createElement('br'));
  }
  const submit=document.createElement('button'),status=document.createElement('p');
  submit.type='submit';
- submit.textContent='核对两轮';
+ submit.textContent='对比上一轮';
+ submit.className='primary';
  status.setAttribute('role','status');
- form.append(submit,status);
+ form.append(advanced,submit,status);
  card.append(title,form);
  anchor.insertAdjacentElement('afterend',card);
  form.addEventListener('submit',async event=>{
@@ -498,10 +504,14 @@ function hydrateSearchComparison(window,document,getRuntime){
   status.textContent='正在比较同一范围的问题。';
   try{
    const result=await r.service.compareSearch({project_id:r.project.id,tenant_id:r.project.tenant,
-    customer_id:r.project.customer||null,before_run_id:fields.get('before_run_id'),after_run_id:fields.get('after_run_id')});
+    customer_id:r.project.customer||null,before_run_id:fields.get('before_run_id')||null,after_run_id:fields.get('after_run_id')});
    const current=getRuntime();
    if(!card.isConnected||current?.me?.user_id!==r.me?.user_id||current?.project?.id!==r.project.id
     ||current.project.tenant!==r.project.tenant||current.project.customer!==r.project.customer)return;
+   if(result.status==='NO_BASELINE'){
+    status.textContent='尚无可对比的两轮记录。请完成同一品牌、题库和搜索设置的两次采样。';
+    return;
+   }
    status.textContent=result.status==='READY'
     ?'可比 '+result.paired_questions+' / '+result.planned_questions+' 题。前一轮有 '+result.before_same_host
      +' 题出现官网同域引用，后一轮有 '+result.after_same_host+' 题。'

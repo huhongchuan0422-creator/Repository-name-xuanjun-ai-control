@@ -295,6 +295,11 @@ class GeoTests(unittest.TestCase):
   self.assertEqual(exhausted['diagnosis_start']['reason'],'GEO_SEARCH_BUDGET_EXHAUSTED')
   compare={**self.scope,'before_run_id':run['run_id'],'after_run_id':second['run_id']}
   status,comparison=self.c.geo.compare_search(self.owner,compare)
+  automatic={**compare,'before_run_id':None}
+  self.assertEqual(self.c.geo.compare_search(self.owner,automatic),(status,comparison))
+  first_only={**automatic,'after_run_id':run['run_id']}
+  self.assertEqual(self.c.geo.compare_search(self.owner,first_only)[1]['status'],'NO_BASELINE')
+  with self.assertRaises(Denied):self.c.geo.compare_search(self.other,automatic)
   self.assertEqual(status,200)
   self.assertEqual(comparison['paired_questions'],1)
   self.assertEqual((comparison['before_same_host'],comparison['after_same_host']),(1,0))
