@@ -63,6 +63,11 @@ class RefundRequests:
             order = state(i.runtime.demo.db, identity, p['reference'])
             if order['state'] != 'SUCCESS' or provider_evidence(i.runtime.demo.db, identity, p['reference']) is None:
                 raise PermissionError('VERIFIED_PAID_ORDER_REQUIRED')
+            if scene == 'f-love-mall' and self.commerce.is_platform_mall(project, identity):
+                if p['amount_minor'] != order['amount_minor']:
+                    raise ValueError('MALL_FULL_REFUND_AMOUNT_REQUIRED')
+                if not isinstance(p['reason'], str) or not p['reason'].strip():
+                    raise ValueError('INVALID_REFUND_APPLICATION')
             if (type(p['amount_minor']) is not int or not 1 <= p['amount_minor'] <= order['amount_minor']
                     or type(p['reason']) is not str or not 1 <= len(p['reason']) <= 80
                     or any(ord(ch) < 32 for ch in p['reason'])):

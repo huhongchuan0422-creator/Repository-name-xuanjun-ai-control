@@ -993,6 +993,18 @@ return {
   },
   async refundAction(submit) {
     if(this._pageUnloaded||!this.session||submit&&!this.data.commerceEnabled)return;
+    if (submit && this.scene === PLATFORM_MALL_SCENE) {
+      const details = this.data.orderDetails;
+      if (!details || details.reference !== this.data.reference ||
+          this.data.mallRefundReference !== details.reference || this.data.refundCurrent ||
+          this.data.refundRecoveryPending || !this.data.refundRecoveryLoaded) return;
+      const reason = this.data.refundReason.trim();
+      if (!reason) {
+        this.setData({status:'请填写申请原因'});
+        return;
+      }
+      this.setData({refundReason:reason, refundAmount:details.amount_yuan});
+    }
     this.prepareConsumerRead();if(this.data.pending)return;
     if(submit&&!this.data.refundApplication)this.setData({refundApplication:'ra_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,14)});
     const request=this.beginConsumerRequest('refund',submit);
@@ -1005,7 +1017,8 @@ return {
         request.user&&r.user_id!==request.user||typeof r.status!=='string'||!r.status||typeof r.opinion!=='string'||
         !Number.isSafeInteger(r.revision)||r.revision<1)throw Error('原退款申请绑定或版本未确认');
       if(this.scene===PLATFORM_MALL_SCENE&&this.data.mallRefundReference===r.reference&&submit){
-        this.setData({refundCurrent:{status:r.status,amount_yuan:yuanAmount(minorAmount(request.amount)),opinion:r.opinion,
+        this.setData({refundCurrent:{reference:r.reference,application_id:r.application_id,revision:r.revision,
+          status:r.status,amount_yuan:yuanAmount(minorAmount(request.amount)),opinion:r.opinion,
           return_instructions:typeof r.return_instructions==='string'?r.return_instructions:''},status:''});
       }else this.setData({status:'退款申请：'+r.status+(submit?'；编号 '+r.application_id:' '+r.opinion)});
     }catch(error){if(this.consumerRequestCurrent(request))this.setData({status:error.message+(submit?'；保留原申请编号查询':'')});}
