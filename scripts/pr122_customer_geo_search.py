@@ -9,6 +9,7 @@ from scripts.pr122_customer_core import Conflict, Denied, Unavailable, canonical
 from scripts.pr122_customer_providers import post_json
 
 RESPONSES_ENDPOINT = 'https://api.openai.com/v1/responses'
+SEARCH_POLICY = {'tool_choice':'required','max_tool_calls':1}
 
 
 class SearchCatalog:
@@ -113,7 +114,8 @@ class SearchCatalog:
         if not questions or len(questions)>profile['max_questions']:
             raise Unavailable('GEO_SEARCH_QUESTION_BUDGET')
         return {'project_id':project_id,'tenant_id':tenant_id,'profile_id':profile_id,
-                'profile':dict(profile),'location':location,'questions':questions}
+                'profile':dict(profile),'location':location,'questions':questions,
+                'search_policy':dict(SEARCH_POLICY)}
 
     def check_budget(self, center, project, plan, entitlement):
         profile = plan['profile']
@@ -151,12 +153,17 @@ class SearchCatalog:
 
     def search(self, plan, question):
         profile = self.profile(plan['profile_id'])
+        # Previously queued plans used the provider's automatic tool selection.
+        policy = plan.get('search_policy',{})
+        if policy and policy!=SEARCH_POLICY:
+            raise Denied('GEO_SEARCH_POLICY_CHANGED')
         if canonical(profile)!=canonical(plan['profile']):
             raise Denied('GEO_SEARCH_RUNTIME_PROFILE_CHANGED')
         tool = {'type':'web_search'}
         if plan['location'] is not None:
             tool['user_location'] = {'type':'approximate',**plan['location']}
         request = {'model':profile['model'],'input':question['prompt'],'tools':[tool],
+                   **policy,
                    'include':['web_search_call.action.sources'],'max_output_tokens':profile['max_output_tokens'],
                    'store':False}
         response = self.transport(RESPONSES_ENDPOINT,request,{'Authorization':'Bearer '+self.config['api_key']})

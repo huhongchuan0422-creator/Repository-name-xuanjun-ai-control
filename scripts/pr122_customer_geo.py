@@ -76,7 +76,7 @@ def comparison_scope(plan):
     brand_identity = ('name',plan['brand_name']) if 'brand_name' in plan else ('revision',plan['brand_revision'])
     return (brand_identity,plan['brand_website'],plan['settings'],plan['question_set_sha256'],
             execution['profile']['model'],execution['profile']['max_output_tokens'],
-            execution['location'],execution['questions'])
+            execution['location'],execution['questions'],execution.get('search_policy'))
 
 
 def search_signal(receipt, host):

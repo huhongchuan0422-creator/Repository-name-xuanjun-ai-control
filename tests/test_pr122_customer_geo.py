@@ -251,6 +251,9 @@ class GeoTests(unittest.TestCase):
   calls=[]
   def transport(url,body,headers):
    self.assertEqual(url,RESPONSES_ENDPOINT)
+   self.assertEqual(body['tool_choice'],'required')
+   self.assertEqual(body['max_tool_calls'],1)
+   self.assertEqual([tool['type'] for tool in body['tools']],['web_search'])
    self.assertEqual(body['input'],'Which service fits this need?')
    calls.append(body)
    return {'id':'synthetic-response','model':'synthetic-model','status':'completed',
@@ -372,6 +375,16 @@ class GeoTests(unittest.TestCase):
   self.assertEqual(len(inputs),100)
   self.assertEqual(self.c.geo.snapshot(self.owner,self.scope)['diagnosis_start']['reason'],
                    'GEO_SEARCH_BUDGET_EXHAUSTED')
+
+ def test_unsourced_answer_is_excluded_and_search_policies_do_not_mix(self):
+  receipt={'model':'example','provider_state':'completed','answers':[{'text':'A complete answer'}],
+           'search_calls':[]}
+  self.assertEqual(geo.search_signal(receipt,'example.invalid'),'SEARCH_EVIDENCE_INCOMPLETE')
+  execution={'profile':{'model':'example','max_output_tokens':80},'location':None,'questions':[]}
+  plan={'brand_name':'Sample','brand_website':'https://example.invalid','settings':{},
+        'question_set_sha256':'0'*64,'execution_plan':execution}
+  current={**plan,'execution_plan':{**execution,'search_policy':{'tool_choice':'required','max_tool_calls':1}}}
+  self.assertNotEqual(geo.comparison_scope(plan),geo.comparison_scope(current))
 
  def test_brand_starter_freezes_only_this_projects_brand(self):
   from pathlib import Path
