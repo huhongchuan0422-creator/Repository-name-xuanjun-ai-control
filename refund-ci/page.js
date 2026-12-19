@@ -31,7 +31,22 @@ const LOCAL_CATEGORIES=[
 const ORDER_STATE_LABELS={CREATED:'待付款',PENDING:'待付款',SUCCESS:'待发货',PAID:'待发货',FULFILLING:'待发货',SHIPPED:'已发货',COMPLETED:'已完成',CANCELLED:'已取消',FAILED:'付款失败',REFUNDED:'已退款',REFUNDING:'退款中',AFTER_SALE:'售后中'};
 const {orderNumber}=require('../../order-number');
 const orderStateLabel=state=>ORDER_STATE_LABELS[state]||'处理中';
-const displayOrder=(record,filter='all')=>{const state=record.order.state;return {...record,numberSuffix:orderNumber(record.reference),visible:filter==='all',order:{...record.order,state_label:orderStateLabel(state),amount_yuan:yuanAmount(record.order.amount_minor)}};};
+function pickupStatus(record, scene) {
+  if (scene !== PLATFORM_MALL_SCENE) return '';
+  const state = record.order.state;
+  if (!['SUCCESS', 'PAID', 'FULFILLING', 'COMPLETED'].includes(state)) return '';
+  if (record.fulfillment_state === 'COMPLETED' || state === 'COMPLETED') return '已自提';
+  return '待自提';
+}
+function displayOrder(record, filter, scene) {
+  const label = pickupStatus(record, scene) || orderStateLabel(record.order.state);
+  return {
+    ...record,
+    numberSuffix:orderNumber(record.reference),
+    visible:filter === 'all',
+    order:{...record.order, state_label:label, amount_yuan:yuanAmount(record.order.amount_minor)}
+  };
+}
 module.exports = function checkoutPage(entryView) {
 return {
   openMerchantJoin(){return auth.navigate(this,'join',wx,getApp(),typeof getCurrentPages==='function'?getCurrentPages():[]);},
@@ -199,9 +214,12 @@ return {
     const record=this.data.communities.find(x=>x.id===e.currentTarget.dataset.id);if(!record)return;
     this.setData({selectedCommunity:{id:record.id,name:record.name,description:record.description},serviceView:'community-detail'});
   },
-  orderMatchesFilter(record,filter){const state=record&&record.order&&record.order.state;return filter==='all'||filter==='unpaid'&&['CREATED','PENDING'].includes(state)||filter==='unshipped'&&['SUCCESS','PAID','FULFILLING'].includes(state)||filter==='shipped'&&state==='SHIPPED'||filter==='completed'&&state==='COMPLETED'||filter==='after-sale'&&['CANCELLED','FAILED','REFUNDED','REFUNDING','AFTER_SALE'].includes(state);},
+  orderMatchesFilter(record,filter){
+    const pickup = pickupStatus(record,record.scene);
+    if (pickup) return filter === 'all' || (pickup === '待自提' ? filter === 'pickup' : filter === 'completed');
+    const state=record&&record.order&&record.order.state;return filter==='all'||filter==='unpaid'&&['CREATED','PENDING'].includes(state)||filter==='unshipped'&&['SUCCESS','PAID','FULFILLING'].includes(state)||filter==='shipped'&&state==='SHIPPED'||filter==='completed'&&state==='COMPLETED'||filter==='after-sale'&&['CANCELLED','FAILED','REFUNDED','REFUNDING','AFTER_SALE'].includes(state);},
   withOrderVisibility(records,filter=this.data.orderFilter){return records.map(record=>({...record,visible:this.orderMatchesFilter(record,filter)}));},
-  chooseOrderFilter(e){const value=e.currentTarget.dataset.filter;if(!this.data.pending&&['all','unpaid','unshipped','shipped','completed','after-sale'].includes(value)){const orders=this.withOrderVisibility(this.data.orders,value);this.setData({orderFilter:value,orders,visibleOrderCount:orders.filter(x=>x.visible).length});}},
+  chooseOrderFilter(e){const value=e.currentTarget.dataset.filter;if(!this.data.pending&&['all','unpaid','pickup','unshipped','shipped','completed','after-sale'].includes(value)){const orders=this.withOrderVisibility(this.data.orders,value);this.setData({orderFilter:value,orders,visibleOrderCount:orders.filter(x=>x.visible).length});}},
   openRecommendations(){this.setData({viewMode:'recommendations',activeSection:'recommendations',selectedRecommendation:null});return this.loadDirectory();},
   hideOrderDetails(){this.setData({detailsCollapsed:true});},
   showOrderDetails(){this.setData({detailsCollapsed:false});},
@@ -336,7 +354,7 @@ return {
       for(const scope of this._orderScopes||[]){if(scope.done)continue;
         const r=await request.session.commerce(scope.scene,'orders',{after_id:scope.cursor});if(!current())return;
         if(!r||!Array.isArray(r.records)||typeof r.has_more!=='boolean'||r.records.some(v=>!v||typeof v.reference!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(v.reference)||!v.order||typeof v.order.state!=='string')||(r.has_more?typeof r.next_cursor!=='string'||!r.next_cursor||r.next_cursor===scope.cursor||scope.seen.includes(r.next_cursor):r.next_cursor!==null))throw Error('订单列表返回未确认');
-        for(const v of r.records){const key=scope.scene+':'+v.reference;if(!records.some(x=>x.key===key))records.push({...displayOrder(v,this.data.orderFilter),scene:scope.scene,key});}
+        for(const v of r.records){const key=scope.scene+':'+v.reference;if(!records.some(x=>x.key===key))records.push({...displayOrder(v,this.data.orderFilter,scope.scene),scene:scope.scene,key});}
         scope.done=!r.has_more;scope.cursor=r.next_cursor;if(scope.cursor)scope.seen.push(scope.cursor);
       }
       const hasMore=(this._orderScopes||[]).some(c=>!c.done),visibleRecords=this.withOrderVisibility(records);this.setData({orders:visibleRecords,ordersState:hasMore?'PARTIAL':'READY',ordersMore:hasMore,visibleOrderCount:visibleRecords.filter(x=>x.visible).length});
@@ -834,7 +852,7 @@ return {
       if(!this.consumerRequestCurrent(request))return;
       if(!r||!Array.isArray(r.records)||typeof r.has_more!=='boolean'||
         (r.has_more?(typeof r.next_cursor!=='string'||!r.next_cursor):r.next_cursor!==null))throw Error('订单列表返回未确认');
-      const orders=this.withOrderVisibility(r.records.map(r=>({...displayOrder(r,this.data.orderFilter),scene:request.scene,key:request.scene+':'+r.reference})));
+      const orders=this.withOrderVisibility(r.records.map(r=>({...displayOrder(r,this.data.orderFilter,request.scene),scene:request.scene,key:request.scene+':'+r.reference})));
       this.setData({ordersState:r.has_more?'PARTIAL':'READY',visibleOrderCount:orders.filter(x=>x.visible).length,orders,orderCursor:r.next_cursor,ordersMore:r.has_more});
     }catch(error){if(this.consumerRequestCurrent(request))this.setData({ordersState:'FAILED',ordersError:error.message,status:error.message});}
     finally{this.finishConsumerRequest(request);}
@@ -880,7 +898,7 @@ return {
         r.lines.reduce((total,line)=>total+line.subtotal_minor,0)!==r.amount_minor)
         throw Error('原订单恢复结果未确认');
       this.setData({amount:yuanAmount(r.amount_minor),status:'原商品订单：'+r.order.state+'；未发起支付，金额来自原商品快照',
-        orders:this.withOrderVisibility(this.data.orders.map(order=>order.scene===request.scene&&order.reference===request.reference?{...order,order:{...r.order,state_label:orderStateLabel(r.order.state),amount_yuan:yuanAmount(r.order.amount_minor)},lines:r.lines.map(line=>({...line,unit_yuan:yuanAmount(line.unit_minor),subtotal_yuan:yuanAmount(line.subtotal_minor)}))}:order))});
+        orders:this.withOrderVisibility(this.data.orders.map(order=>order.scene===request.scene&&order.reference===request.reference?{...order,order:{...r.order,state_label:pickupStatus(r,request.scene)||orderStateLabel(r.order.state),amount_yuan:yuanAmount(r.order.amount_minor)},lines:r.lines.map(line=>({...line,unit_yuan:yuanAmount(line.unit_minor),subtotal_yuan:yuanAmount(line.subtotal_minor)}))}:order))});
       this.setData({visibleOrderCount:this.data.orders.filter(x=>x.visible).length});
     } catch(error) {if(current())this.setData({status:error.message+'；保留原订单编号，可再次显式恢复，勿重新下单'});}
     finally {if(current()){this._purchaseRecoveryRequest=null;this.setData({pending:false});}}
@@ -905,7 +923,7 @@ return {
         new Set(r.lines.map(line=>line.item_id)).size!==r.lines.length||
         r.lines.reduce((total,line)=>total+line.subtotal_minor,0)!==r.amount_minor)
         throw Error('原订单商品快照未确认，请重新读取当前订单');
-      this.setData({orderDetails:{reference:r.reference,numberSuffix:orderNumber(r.reference),amount_minor:r.amount_minor,amount_yuan:yuanAmount(r.amount_minor),currency:r.currency,state_label:orderStateLabel(r.order.state),
+      this.setData({orderDetails:{reference:r.reference,numberSuffix:orderNumber(r.reference),amount_minor:r.amount_minor,amount_yuan:yuanAmount(r.amount_minor),currency:r.currency,state_label:pickupStatus(r,request.scene)||orderStateLabel(r.order.state),
         platformMall:request.scene===PLATFORM_MALL_SCENE,
         pickup_address:typeof r.pickup_address==='string'&&r.pickup_address.length<=300?r.pickup_address:'',
         lines:r.lines.map(line=>({item_id:line.item_id,name:line.name,revision:line.revision,
