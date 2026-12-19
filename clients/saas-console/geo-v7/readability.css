@@ -33,3 +33,4 @@ main[hidden],.detail-page[hidden]{display:none!important}.detail-page,.detail-pa
 #geo-brand-start form > details,#geo-brand-start form > p {flex-basis:100%;min-width:0;margin:0;color:#485c78}
 #geo-brand-start form > p:empty {display:none}
 #geo-brand-start .geo-query-preview p {color:#485c78;margin:6px 0}
+.setupgrid .setupaside li,.setupgrid .setupaside .sourcebox,.setupgrid .field small,.setupgrid .formactions .mini {color:#485c78}

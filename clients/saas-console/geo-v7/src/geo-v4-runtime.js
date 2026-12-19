@@ -226,13 +226,21 @@ export function applyGeoRuntimeView(document,runtime){
  const sideUser=document.querySelector('.sideuser');if(sideUser){setText(sideUser.querySelector('span'),v.identity?.display_name?.slice(0,1)||'—');const d=sideUser.querySelector('div');if(d){d.childNodes?.length?d.childNodes[0].textContent=(v.identity?.display_name||'当前账号'):setText(d,v.identity?.display_name||'当前账号')}}
  const avatar=document.querySelector('.useravatar');if(avatar)setText(avatar,v.identity?.display_name?.slice(0,1)||'—');
  const meta=document.querySelector('meta[name="description"]');if(meta)meta.setAttribute('content','玄钧AI新 GEO 品牌增长工作台');
- const bn=document.querySelector('#brandname');if(bn)bn.value=v.brand?.name||'';
+ const bn=document.querySelector('#brandname');
+ const setupKey=JSON.stringify([runtime?.mode,runtime?.me?.user_id,runtime?.project?.tenant,
+  runtime?.project?.customer,runtime?.project?.id,runtime?.snapshot?.brand?.revision,runtime?.snapshot?.suggested_website]);
+ function fillSetup(input,value){
+  if(!input||input.dataset?.setupKey===setupKey)return;
+  input.value=value;
+  if(input.dataset)input.dataset.setupKey=setupKey;
+ }
+ fillSetup(bn,v.brand?.name||'');
  setText(document.querySelector('.setupgrid .cardhead .tag'),v.brand?.name?'已保存品牌资料':'尚未设置品牌');
  setText(document.querySelector('#brandstatus'),v.brand?.name?'已保存品牌资料':'从品牌设置开始');
- const bu=document.querySelector('#brandurl');if(bu)bu.value=v.brand?.website??(connected?runtime.snapshot?.suggested_website||'':'');
- if(bu&&!v.brand&&connected&&runtime.snapshot?.suggested_website){
-  setText(bu.parentElement?.querySelector('small'),'已带入项目登记的官网，核对后保存即可。');
- }
+ const bu=document.querySelector('#brandurl');
+ fillSetup(bu,v.brand?.website??(connected?runtime.snapshot?.suggested_website||'':''));
+ if(bu)setText(bu.parentElement?.querySelector('small'),!v.brand&&connected&&runtime.snapshot?.suggested_website
+  ?'已带入项目登记的官网，核对后保存即可。':'填写以 https:// 开头的官网地址。');
  if(v.metrics)bindMetrics(document,v.metrics);else maskMetrics(document);
  for(const svg of document.querySelectorAll('.chartplot svg'))if(!v.results)svg.replaceChildren();
  if(v.diagnosis)bindDiagnosis(document,v.diagnosis);else{const l=document.querySelector('#issuelist');if(l)l.textContent='真实诊断数据未接入'}
@@ -241,6 +249,13 @@ export function applyGeoRuntimeView(document,runtime){
  if(v.versions)bindVersions(document,v.versions);
  if(v.next_round)bindNextRound(document,v.next_round);
  maskUnboundDemo(document,v);
+ if(connected&&v.actions.SAVE_BRAND){
+  const configured=runtime.snapshot?.sampling?.settings||runtime.snapshot?.sampling?.suggested_settings;
+  setText(document.querySelector('.setupgrid .sourcebox'),configured?.profile_id
+   ?'保存后可先查看本轮问题和预计搜索次数。点击“开始 AI 诊断”才会提交搜索。'
+   :'保存后可查看项目可用的 AI 方案，也可以手动记录回答和来源。');
+  if(!v.diagnosis)setText(document.querySelector('#issuelist'),v.notice);
+ }
  document.body?.removeAttribute('data-geo-loading');
  if(runtime?.mode!=='LOADING')document.getElementById?.('geo-runtime-guard')?.remove?.();
  return v;

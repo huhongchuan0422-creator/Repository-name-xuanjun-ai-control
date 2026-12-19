@@ -122,7 +122,10 @@ async function check(browser, width, scoped) {
   const brand=page.locator('#geo-brand-start');
   if(scoped){
    assert.equal(await page.locator('#brandurl').inputValue(),'https://example.invalid/');
+   await page.locator('.setupgrid .sourcebox').filter({hasText:/预计搜索次数/}).waitFor();
    await page.locator('#brandname').fill('隔离品牌');
+   await page.evaluate(()=>document.querySelector('main').append(document.createTextNode(' ')));
+   assert.equal(await page.locator('#brandname').inputValue(),'隔离品牌');
    await page.locator('.formactions button').click();
    await page.waitForURL(url=>url.hash==='#diagnosis');
    await brand.getByRole('heading',{name:'隔离品牌'}).waitFor();
