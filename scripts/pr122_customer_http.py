@@ -180,8 +180,7 @@ class App:
                         return self.reply(200,app.identity_boundary.issue(center,self.token(),self.headers.get('X-CSRF-Token',''),body))
                     if app.deployment_profile==LOGIN_GEO:
                         projects=[p for p in center.projects(uid) if p['role'] in ('OWNER','EDITOR','VIEWER')]
-                        return self.reply(200,{'user_id':uid,'account_status':'VERIFIED',
-                                               'geo_only':True,'projects':projects})
+                        return self.reply(200,{'user_id':uid,'geo_only':True,'projects':projects})
                     if app.deployment_profile==LOGIN_ONLY:
                         # session() already verifies the account and current epoch.
                         # No project enumeration or provider status is exposed.

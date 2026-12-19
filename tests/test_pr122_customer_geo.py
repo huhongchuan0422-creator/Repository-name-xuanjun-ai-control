@@ -82,6 +82,8 @@ class GeoTests(unittest.TestCase):
   status,me=call('me',method='GET')
   self.assertEqual(status,200)
   self.assertTrue(me['geo_only'])
+  self.assertNotIn('account_status',me)
+  self.assertEqual(me['user_id'],self.owner)
   self.assertNotIn('channels',me)
   self.assertIn('project-a',[p['id'] for p in me['projects']])
   self.assertNotIn('projects',self.wire('me',{},method='GET',profile=LOGIN_ONLY)[1])
