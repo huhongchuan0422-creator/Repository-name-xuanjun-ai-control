@@ -19,6 +19,12 @@ async function start(){
  clearProject();const generation=viewGeneration;$('workspace').hidden=true;$('account').hidden=true;
  try{const d=await api('me');
  const geoRoute=/^#xj-geo(?:\?project=([-\w]{1,128}))?$/.exec(location.hash);
+ if(d.geo_only===true&&(!geoRoute||!csrf)){
+  loginOnly=true;
+  $('auth').hidden=true;$('account').hidden=false;$('workspace').hidden=true;$('logout').hidden=false;
+  notice(geoRoute?'请在登录时使用的同一个标签页进入 GEO。':'账号已就绪，可从 GEO 入口访问已授权的项目。');
+  return;
+ }
  if(geoRoute&&Array.isArray(d.projects)&&csrf){
   const openGeo=p=>location.replace('/customer/workspace/geo/?project='+encodeURIComponent(p.id));
   const requested=geoRoute[1];

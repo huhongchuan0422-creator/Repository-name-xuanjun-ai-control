@@ -10,6 +10,7 @@ from scripts.pr122_customer_core import canonical
 from scripts.pr122_customer_geo_search import SearchCatalog,drain_one,drain_draft
 
 fixture=VersionTests('test_original_import_factory_http_snapshot_hit_without_new_ledger')
+deployment=ops.LOGIN_GEO if '--account-geo' in sys.argv else ops.FULL
 fixture.setUp()
 fixture.seed();fixture.admit(version_document_id=fixture.document_id)
 revision=1
@@ -30,7 +31,7 @@ def synthetic_response(url,body,headers):
                             'title':'Example about'}]}]}]}
 
 def factory():
- center=fixture.factory()
+ center=fixture.factory(deployment)
  center.geo.search_catalog=catalog
  return center
 
@@ -99,7 +100,7 @@ try:
    headers['Cookie']=http.COOKIE+'='+fixture.users['owner']['token']
   request=(method+' '+url+' HTTP/1.1'+chr(13)+chr(10)+(chr(13)+chr(10)).join(k+': '+v for k,v in headers.items())+chr(13)+chr(10)+chr(13)+chr(10)).encode()+body
   wire=Wire(request)
-  http.App(factory,ops.Providers({}),'https://xuanjunai.xin','.',
+  http.App(factory,ops.Providers({}),'https://xuanjunai.xin','.',deployment_profile=deployment,
            source_identity=lambda *_:'isolated-geo-browser').handler()(wire,('synthetic',0),object())
   head,raw=wire.output.getvalue().split(bytes([13,10,13,10]),1)
   response={'status':int(head.split(b' ')[1]),'body':json.loads(raw)}

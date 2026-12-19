@@ -7,6 +7,7 @@ from pathlib import PurePosixPath
 import re
 FULL='FULL'
 LOGIN_ONLY='OFFICIAL_LOGIN_ONLY_V1'
+LOGIN_GEO='ACCOUNT_GEO_V1'
 INITIAL_LOGIN='FIRST_LOGIN_ONLY_V1'
 INITIAL_TARGET='iZvt5t8tlrm8oiZ'
 IDENTITY_SUBJECT='CANONICAL_IDENTITY_INVENTORY'
@@ -23,6 +24,26 @@ def profile(config):
     value=config.get('deployment_profile',FULL)
     need(type(value) is str and value in (FULL,LOGIN_ONLY),'DEPLOYMENT_PROFILE')
     return value
+
+def runtime_profile(config):
+    # Existing installers must never interpret a new scope as a FULL plan.
+    if type(config) is dict and config.get('deployment_profile')==LOGIN_GEO:
+        return LOGIN_GEO
+    return profile(config)
+
+def validate_runtime_pair(config,runtime):
+    if runtime_profile(config)!=LOGIN_GEO:
+        return validate_pair(config,runtime)
+    need(runtime_profile(runtime)==LOGIN_GEO,'DEPLOYMENT_PROFILE_BINDING')
+    for obj in (config,runtime):
+        need('initialization_mode' not in obj,'INITIALIZATION_MODE')
+        providers=obj.get('providers')
+        need(type(providers) is dict and bool(providers.get('smtp'))
+             and set(providers)<={'smtp','geo_search'},'ACCOUNT_GEO_PROVIDER_SCOPE')
+        need(not set(obj).intersection({'identity_authorization','message_evidence_context',
+             'privacy_policy_context','privacy_processing_context'}),'ACCOUNT_GEO_CONTEXT_SCOPE')
+    need(config['providers']==runtime['providers'],'ACCOUNT_GEO_PROVIDER_BINDING')
+    return LOGIN_GEO
 
 def validate_pair(config,runtime):
     value=profile(config)

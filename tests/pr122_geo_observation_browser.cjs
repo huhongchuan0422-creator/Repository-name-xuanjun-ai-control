@@ -16,8 +16,8 @@ const files = new Map([
  ['src/api.js','application/javascript'], ['src/geo.js','application/javascript'],
 ]);
 
-async function check(browser, width) {
- const child = spawn('python3', ['-B','-m','tests.pr122_customer_geo_page_fixture'], {
+async function check(browser, width, scoped) {
+ const child = spawn('python3', ['-B','-m','tests.pr122_customer_geo_page_fixture',...(scoped?['--account-geo']:[])], {
   cwd:root, stdio:['pipe','pipe','inherit'],
  });
  const exited = once(child, 'exit');
@@ -109,7 +109,10 @@ async function check(browser, width) {
   await page.locator('.demobar').getByText('当前账号无权访问该项目',{exact:true}).or(
    page.locator('.demobar').filter({hasText:'当前账号无权访问该项目'})).first().waitFor();
   await page.goto(origin+'/customer/center/#https://untrusted.invalid/');
-  await page.locator('#projects button').first().waitFor();
+  if(scoped){
+   await page.getByText(/账号已就绪，可从 GEO 入口访问已授权的项目/).waitFor();
+   assert.equal(await page.locator('#workspace').isVisible(),false);
+  }else await page.locator('#projects button').first().waitFor();
   assert.equal(new URL(page.url()).pathname,'/customer/center/');
   assert.ok(await page.evaluate(()=>sessionStorage.getItem('xj_csrf')));
   await page.goto(origin+'/geo-v4/live.html?project=project-a');
@@ -285,7 +288,10 @@ async function check(browser, width) {
 (async () => {
  const browser=await chromium.launch({headless:true});
  try {
-  for(const width of [1440,390])await check(browser,width);
+  for(const scoped of [false,true])for(const width of [1440,390]){
+   await check(browser,width,scoped);
+   console.log((scoped?'ACCOUNT_GEO_V1':'FULL')+' verified at '+width);
+  }
  } finally {
   await browser.close();
  }

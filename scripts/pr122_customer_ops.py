@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 from scripts.pr122_customer_core import Center,Denied,canonical,digest,private_path,secure_write
 from scripts.pr122_customer_providers import Providers,ClamScanner,SecretRefMetadata,load_config,drain_mail,drain_message
-from scripts.pr122_customer_profile import FULL,LOGIN_ONLY,profile,validate_pair
+from scripts.pr122_customer_profile import FULL,LOGIN_ONLY,LOGIN_GEO,runtime_profile,validate_runtime_pair
 
 HOST='iZvt5t8tlrm8oiZ'
 ROOT=Path('/var/lib/xuanjun-customer-center')
@@ -31,7 +31,7 @@ def validate_runtime_contexts(config, runtime):
     required={'keys','active_key','providers'}
     if type(runtime) is not dict or not required <= set(runtime) or set(runtime)-required-set(RUNTIME_CONTEXT_DEPTH)-{'deployment_profile','identity_authorization','mail_provider_config'}:
         raise Denied('RUNTIME_CREDENTIAL_MINIMUM')
-    selected=validate_pair(config,runtime)
+    selected=validate_runtime_pair(config,runtime)
     from scripts.pr122_customer_identity import boundary_from_config
     if 'identity_authorization' in runtime or 'identity_authorization' in config:
         if selected!=FULL:raise Denied('LOGIN_ONLY_IDENTITY_SCOPE')
@@ -42,7 +42,7 @@ def validate_runtime_contexts(config, runtime):
     geo_admin = config.get('providers',{}).get('geo_search')
     geo_runtime = runtime['providers'].get('geo_search')
     if geo_admin is not None or geo_runtime is not None:
-        if selected!=FULL or canonical(geo_admin)!=canonical(geo_runtime):
+        if selected not in (FULL,LOGIN_GEO) or canonical(geo_admin)!=canonical(geo_runtime):
             raise Denied('GEO_SEARCH_RUNTIME_BINDING')
         from scripts.pr122_customer_geo_search import SearchCatalog
         SearchCatalog(geo_runtime)
@@ -71,8 +71,8 @@ def validate_runtime_contexts(config, runtime):
 
 
 def factory(config,*,mail_configuration=None):
-    selected=profile(config)
-    validate_pair(config,config)
+    selected=runtime_profile(config)
+    validate_runtime_pair(config,config)
     scan=Path('/run/xuanjun-customer-scan')
     if selected==FULL and scan.exists() and scan.stat().st_uid==os.geteuid():os.chmod(scan,0o700)
     keys={k:base64.b64decode(v,validate=True) for k,v in config['keys'].items()}
@@ -81,7 +81,7 @@ def factory(config,*,mail_configuration=None):
     try:
         from scripts.pr122_customer_identity import install as install_identity
         install_identity(center)
-        if selected==FULL:
+        if selected in (FULL,LOGIN_GEO):
             from scripts.pr122_customer_geo import install as install_geo
             from scripts.pr122_customer_geo_search import SearchCatalog
             search_config=config.get('providers',{}).get('geo_search')
@@ -197,7 +197,10 @@ def main():
         # Read the protected scope before publisher import, input-file reads,
         # privilege changes, factory construction or any database access.
         config=load_config(CONFIG)
-        selected=profile(config);validate_pair(config,config)
+        selected=validate_runtime_pair(config,config)
+        if selected==LOGIN_GEO and args.action not in ('integrity','backup','restore-isolated',
+                'import-authority','import-geo-authority','reconcile-geo-search'):
+            raise Denied('ACCOUNT_GEO_OPERATOR_SCOPE')
         if selected==LOGIN_ONLY and args.action not in ('integrity','backup','restore-isolated'):
             raise Denied('LOGIN_ONLY_OPERATOR_SCOPE')
     if args.action=='publisher':
@@ -239,7 +242,7 @@ def main():
         result=restore(args.input,args.output,backup_key,keys,active_key)
         print(json.dumps(result,ensure_ascii=False))
         return
-    selected=profile(config)
+    selected=runtime_profile(config)
     mail_configuration=None
     if 'mail_provider_config' in config:
         # Allowed for LOGIN_ONLY as well: bindings resolve only through the
@@ -272,7 +275,7 @@ def main():
                 result['message']=drain_message(c,p)
         elif args.action=='geo-worker':
             from scripts.pr122_customer_geo_search import run_scheduled
-            result={'geo_search':run_scheduled(c) if selected==FULL else {'state':'NOT_CONNECTED'}}
+            result={'geo_search':run_scheduled(c) if selected in (FULL,LOGIN_GEO) else {'state':'NOT_CONNECTED'}}
         elif args.action=='import-authority':
             result=c.import_authority(json.loads(private_path(args.input).read_bytes()),base64.b64decode(config['authority_verify_key'],validate=True))
         elif args.action=='reconcile-geo-search':

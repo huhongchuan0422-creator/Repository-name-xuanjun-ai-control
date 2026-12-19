@@ -34,8 +34,10 @@ class GeoTests(unittest.TestCase):
   data={**self.scope,'revision':1,'enabled':True,'plan':'synthetic-only','valid_until':self.now+1800,'quota':10,'remaining':10,'source_ref':'synthetic-order-1',**changes}
   return {'payload':data,'signature':hmac.new(self.auth,canonical(data),hashlib.sha256).hexdigest()}
  def admit(self,**changes):return geo.import_authority(self.c,self.grant(**changes),self.auth)
- def factory(self):
+ def factory(self,profile='FULL'):
   config={'keys':{'v1':base64.b64encode(self.key).decode()},'active_key':'v1','providers':{}}
+  if profile!='FULL':
+   config.update(deployment_profile=profile,providers={'smtp':{'host':'synthetic.invalid'}})
   with patch.object(ops,'ROOT',self.root),patch.object(ops,'Center',side_effect=lambda *a,**kw:Center(*a,clock=lambda:self.now,**kw)):
    return ops.factory(config)
  def wire(self,operation,body,csrf=True,token=True,origin=True,method='POST',profile='FULL'):
@@ -45,7 +47,7 @@ class GeoTests(unittest.TestCase):
   if csrf:headers.append('X-CSRF-Token: '+self.users['owner']['csrf'])
   wire=Wire((method+' /customer/center/api/'+operation+' HTTP/1.1'+chr(13)+chr(10)+(chr(13)+chr(10)).join(headers)+chr(13)+chr(10)+chr(13)+chr(10)).encode()+raw)
   kw={} if profile=='FULL' else {'deployment_profile':profile}
-  http.App(self.factory,ops.Providers({}),'https://xuanjunai.xin','.',**kw).handler()(wire,('synthetic',0),object())
+  http.App(lambda:self.factory(profile),ops.Providers({}),'https://xuanjunai.xin','.',**kw).handler()(wire,('synthetic',0),object())
   head,body=wire.output.getvalue().split(bytes([13,10,13,10]),1)
   return int(head.split(b' ')[1]),json.loads(body) if body else None
  def test_no_grant_does_not_invent_entitlement_or_domain_facts(self):
@@ -68,6 +70,41 @@ class GeoTests(unittest.TestCase):
   login={**config,'deployment_profile':'OFFICIAL_LOGIN_ONLY_V1'}
   with self.assertRaises(Denied):
    ops.validate_runtime_contexts(login,login)
+ def test_account_geo_profile_preserves_login_isolation_and_revocation(self):
+  from scripts.pr122_customer_profile import LOGIN_GEO,LOGIN_ONLY,profile
+  def call(op,body=None,**kw):
+   return self.wire(op,body or {},profile=LOGIN_GEO,**kw)
+  with patch.object(self,'factory',side_effect=AssertionError('unexpected DB access')):
+   for op in ('geo/future','authorization','authorization/consume','ecosystem/catalog','twin/snapshot','projects','messages'):
+    self.assertEqual(call(op)[0],403,op)
+   self.assertEqual(call('geo/snapshot',method='GET')[0],403)
+   self.assertEqual(self.wire('geo/snapshot',self.scope,profile=LOGIN_ONLY)[0],403)
+  status,me=call('me',method='GET')
+  self.assertEqual(status,200)
+  self.assertTrue(me['geo_only'])
+  self.assertNotIn('channels',me)
+  self.assertIn('project-a',[p['id'] for p in me['projects']])
+  self.assertNotIn('projects',self.wire('me',{},method='GET',profile=LOGIN_ONLY)[1])
+  self.assertFalse(call('geo/snapshot',self.scope)[1]['entitlement']['enabled'])
+  self.admit()
+  for kwargs in ({'token':False},{'csrf':False},{'origin':False}):
+   self.assertEqual(call('geo/command',self.cmd,**kwargs)[0],403)
+  self.assertEqual(call('geo/snapshot',{**self.scope,'tenant_id':'other'})[0],403)
+  self.assertEqual(call('geo/command',self.cmd)[0],200)
+  self.assertEqual(call('geo/snapshot',self.scope)[1]['brand']['name'],self.cmd['form']['name'])
+  self.admit(revision=2,enabled=False)
+  snap=call('geo/snapshot',self.scope)[1]
+  self.assertFalse(any(snap['actions'].values()))
+  self.assertNotIn('brand',snap)
+  self.assertEqual(call('geo/command',{**self.cmd,'idempotency_key':'after-revocation'})[0],403)
+  config={'deployment_profile':LOGIN_GEO,'keys':{},'active_key':'v1','providers':{'smtp':{'host':'synthetic.invalid'},
+          'geo_search':{'profiles':{},'question_sets':{},'markets':{},'api_key':'synthetic-only'}}}
+  self.assertTrue(ops.validate_runtime_contexts(config,config))
+  with self.assertRaises(Denied):profile(config)
+  for change in ({'deployment_profile':'FULL'},{'providers':{**config['providers'],'telegram':{}}},
+                 {'initialization_mode':'FIRST_LOGIN_ONLY_V1'},{'identity_authorization':{}},
+                 {'providers':{'smtp':{'host':'other.invalid'}}}):
+   with self.assertRaises(Denied):ops.validate_runtime_contexts(config,{**config,**change})
  def test_signed_grant_scope_replay_and_expiry(self):
   bad=self.grant();bad['signature']='0'*64
   with self.assertRaises(Denied):geo.import_authority(self.c,bad,self.auth)
