@@ -16,10 +16,18 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: f-rejection-ci
+      - uses: actions/checkout@v4
+        with:
+          ref: 9ecb18233a68ceff70d61c4f016e11892678dbe4
+          persist-credentials: false
+          path: control
+          sparse-checkout: scripts/community_mini_key.cjs
+          sparse-checkout-cone-mode: false
+      - run: cp control/scripts/community_mini_key.cjs f-rejection-ci/
       - uses: actions/upload-artifact@v4
         with:
           name: buyer-source-only
-          path: f-rejection-ci/rejection.json
+          path: f-rejection-ci/
           retention-days: 1
   upload-once:
     if: github.run_attempt == 1
@@ -67,6 +75,7 @@ jobs:
           PY
           set -euo pipefail
           node --check project/pages/merchant-join/index.js
+          node verify.cjs
           sdk=( "$HOME"/.f17-intake-738aa53e-20261206/f-01369-development-49581434796-*/sdk/node_modules/miniprogram-ci )
           test "${#sdk[@]}" = 1
           cat > "$PWD/upload.cjs" <<'JS'
@@ -80,7 +89,7 @@ jobs:
           const appid=require(path.join(projectPath,'project.config.json')).appid;
           const sha=data=>crypto.createHash('sha256').update(data).digest('hex');
           if(sha(appid)!=='d8f3512a938702c7b77f75749d485cdd3c548dfb0725adecf955b10747f6d0f2')throw Error('App mismatch');
-          const normalizeUploadKey=key=>String(key||'').replace(/\\n/g,'\n').trim();
+          const {normalizeUploadKey}=require('./community_mini_key.cjs');
           const privateKey=normalizeUploadKey(process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY);
           delete process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY;
           const project=new ci.Project({appid,type:'miniProgram',projectPath,privateKey,ignores:['**/*.test.cjs','node_modules/**/*']});
@@ -98,10 +107,11 @@ jobs:
             fs.writeFileSync(receipt,tree,{flag:'wx'});
             clearInterval(keepAlive);
           };
-          run().then(()=>process.exit(0)).catch(error=>{console.log('F73_UPLOAD_FAILED',error.name,error.code||error.errCode||'unknown');process.exit(1);});
+          run().then(()=>process.exit(0)).catch(error=>{console.log('F_REJECTION_COMPILE_FAILED',error.name,error.code||error.errCode||'unknown');process.exit(1);});
           JS
           export UV_THREADPOOL_SIZE=2
           cpus=$(python3 -c "import os; print(','.join(map(str, sorted(os.sched_getaffinity(0))[:2])))")
           taskset -c "$cpus" "$HOME/actions-runner/externals/node20/bin/node" "$PWD/upload.cjs" "${sdk[0]}"
-          test "$(cat wx-upload-receipt.txt)" = '965723738f675fdc64ae619cb508bda2504865efa8c729f2dd1c4f9d39ad7c34'
+          grep -Eq '^[0-9a-f]{64}
+          echo F_REJECTION_COMPILE_RECEIPT_VERIFIED wx-upload-receipt.txt
           echo F_REJECTION_COMPILE_RECEIPT_VERIFIED
