@@ -1,7 +1,7 @@
-name: F rejection recovery verification
+name: F 0.13.74 rejection recovery development upload
 on:
   push:
-    branches: [codex/f-rejection-verify-*]
+    branches: [codex/f-rejection-upload-*]
 concurrency:
   group: f17-wx-development-0130-single
   cancel-in-progress: false
@@ -39,7 +39,7 @@ jobs:
         with:
           name: buyer-source-only
           path: ${{ runner.temp }}/f-refund-${{ github.run_id }}
-      - name: Verify original package, correction flow and official compile
+      - name: Verify correction and upload to WeChat development
         env:
           WECHAT_MINIPROGRAM_PRIVATE_KEY: ${{ secrets.WECHAT_MINIPROGRAM_PRIVATE_KEY }}
         working-directory: ${{ runner.temp }}/f-refund-${{ github.run_id }}
@@ -101,6 +101,15 @@ jobs:
           const tree=sha(JSON.stringify(Object.fromEntries(files.map(f=>[f,sha(fs.readFileSync(path.join(projectPath,f)))]))));
 
           if(require(path.join(process.argv[2],'package.json')).version!=='2.1.31')throw Error('CI version changed');
+          const {execFileSync}=require('node:child_process');
+          const dest=fs.mkdtempSync(path.join(process.env.HOME,'.f17-intake-738aa53e-20261206','development-backups','f-0.13.74-'));
+          const archive=path.join(dest,'F-0.13.74-source.tar.gz');
+          fs.writeFileSync('target-tree.txt',tree);
+          execFileSync('tar',['-czf',archive,'project','target-tree.txt']);
+          execFileSync('tar',['-dzf',archive]);
+          const digest=sha(fs.readFileSync(archive));
+          fs.writeFileSync(archive+'.sha256',digest+'  F-0.13.74-source.tar.gz\n');
+          console.log('F74_BACKUP_VERIFIED',digest,tree);
           const run=async()=>{
             const keepAlive=setInterval(()=>{},15000);
             const receipt=path.resolve('wx-upload-receipt.txt');
@@ -108,6 +117,8 @@ jobs:
             const compiled=await ci.getCompiledResult(execution);
             if(!compiled||!Object.keys(compiled).some(name=>name.endsWith('app.js')))throw Error('Missing compiled app');
             console.log('F_REJECTION_OFFICIAL_COMPILE_PASS');
+            const uploaded=await ci.upload({...execution,version:'0.13.74',desc:'商家入驻显示微信驳回原因、定位补正资料并重新提交'});
+            if(!uploaded||(uploaded.errCode!=null&&Number(uploaded.errCode)!==0))throw Error('WeChat development upload rejected');
             fs.writeFileSync(receipt,tree,{flag:'wx'});
             clearInterval(keepAlive);
           };
@@ -116,6 +127,10 @@ jobs:
           export UV_THREADPOOL_SIZE=2
           cpus=$(python3 -c "import os; print(','.join(map(str, sorted(os.sched_getaffinity(0))[:2])))")
           taskset -c "$cpus" "$HOME/actions-runner/externals/node20/bin/node" "$PWD/upload.cjs" "${sdk[0]}"
-          grep -Eq '^[0-9a-f]{64}
-          echo F_REJECTION_COMPILE_RECEIPT_VERIFIED wx-upload-receipt.txt
-          echo F_REJECTION_COMPILE_RECEIPT_VERIFIED
+          python3 -IB - <<'PY'
+          import pathlib,re
+          receipt=pathlib.Path("wx-upload-receipt.txt").read_text()
+          assert re.fullmatch("[0-9a-f]{64}",receipt)
+          assert receipt==pathlib.Path("target-tree.txt").read_text()
+          PY
+          echo F74_DEVELOPMENT_UPLOAD_VERIFIED
