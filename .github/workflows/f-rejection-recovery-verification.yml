@@ -65,6 +65,10 @@ jobs:
           end=source.index('function projectedWechatParameterFeedback(',start)
           source=(source[:start]+patch['helper']+source[end:]).replace('providerAuditText:', 'providerAuditDetails:').replace("providerAuditDetails:''","providerAuditDetails:[]")
           assert "providerAuditDetails:projectedWechatAuditText(record)" in source
+          refresh_start=source.index(' refreshApplication(){')
+          refresh_end=source.index(' workbench(){',refresh_start)
+          assert "this.request('wechat_status',{application:id})" in source[refresh_start:refresh_end]
+          source=source[:refresh_start]+patch['refresh']+source[refresh_end:]
           js.write_text(source,encoding='utf8')
           wxml=root/'index.wxml'
           markup=wxml.read_text(encoding='utf8')

@@ -25,5 +25,17 @@ const {submitApplicantApplication}=require('./project/merchant-submit');
  assert.equal(posts,0);
  assert.equal((await submitApplicantApplication(flow)).reviewState,'SUBMITTED_TO_PROVIDER');
  assert.equal(posts,1);
+ const refreshStart=source.indexOf(' refreshApplication(){');
+ const refreshEnd=source.indexOf(' workbench(){',refreshStart);
+ const refresh=vm.runInNewContext('({'+source.slice(refreshStart,refreshEnd)+'}).refreshApplication');
+ let statusReads=0, persistedReads=0;
+ const page={current:()=>true,data:{pending:false,dirty:false,application:{application:'original'}},reviewState:'SUBMITTED_TO_PROVIDER',session:{isAuthenticated:()=>true},run:f=>f(),
+  request:async(op,args)=>{assert.equal(op,'wechat_status');assert.equal(args.application,'original');statusReads++;throw Object.assign(new Error('timeout'),{networkKind:'TIMEOUT'});},
+  load:async id=>{assert.equal(id,'original');persistedReads++;page.reviewState='CORRECTION';}
+ };
+ await refresh.call(page);
+ assert.equal(statusReads,1);
+ assert.equal(persistedReads,1);
+ assert.equal(page.reviewState,'CORRECTION');
  console.log('F_REJECTION_CORRECTION_TEST_PASS');
 })().catch(error=>{console.error(error);process.exitCode=1;});
