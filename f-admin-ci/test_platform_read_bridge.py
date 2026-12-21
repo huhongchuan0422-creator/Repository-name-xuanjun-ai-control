@@ -10,7 +10,7 @@ from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import patch
 
-from community_mall_settings_bridge import send_mall_settings, serve_mall_settings
+from community_mall_settings_bridge import resolve_mall_grant, send_mall_settings, serve_mall_settings
 
 
 class PlatformReadBridge(unittest.TestCase):
@@ -43,11 +43,12 @@ class PlatformReadBridge(unittest.TestCase):
         })
         commerce = NS(is_platform_mall=lambda project, scope: project=='f-test' and scope==self.scope)
         self.binding = NS(application=NS(identity=identity, commerce=commerce), settings_scene='f-love-mall')
-        self.actor = dict(uid='root-fixture', kind='ROOT', project='f-test', tenant='fixture', revision=1)
-        self.env = patch.dict(os.environ, {'F_MALL_REFUND_REALMS': json.dumps({
-            'portal':['f-test','fixture'], 'mall':['f-test','fixture'],
+        self.actor = dict(uid='root-fixture', kind='ROOT', project='web-fixture', tenant='web-tenant', revision=1)
+        self.env = patch.dict(os.environ, {'F_MALL_READ_REALMS': json.dumps({
+            'portal':['web-fixture','web-tenant'], 'mall':['f-test','fixture'],
         })})
         self.env.start()
+        os.environ.pop('F_MALL_REFUND_REALMS', None)
         self.addCleanup(self.env.stop)
 
     def round_trip(self, actor, operation, params, *, peer_uid=None):
@@ -89,6 +90,12 @@ class PlatformReadBridge(unittest.TestCase):
             self.round_trip(dict(self.actor, tenant='foreign'), 'mall_customers', {'after_id':''})
         with self.assertRaises(PermissionError):
             self.round_trip(self.actor, 'mall_orders', {'after_id':0, 'status':'ALL'}, peer_uid=os.getuid()+1)
+
+    def test_read_mapping_does_not_authorize_refunds(self):
+        self.assertIsNone(resolve_mall_grant(self.binding, self.actor['uid'], {}, portal=self.actor))
+        self.assertIsNotNone(resolve_mall_grant(
+            self.binding, self.actor['uid'], {}, portal=self.actor, read_only=True,
+        ))
 
     def test_ordinary_actor_cannot_submit_platform_query(self):
         with self.assertRaises(PermissionError):
