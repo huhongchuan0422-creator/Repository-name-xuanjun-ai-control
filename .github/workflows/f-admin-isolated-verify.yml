@@ -1,0 +1,29 @@
+name: F admin isolated verification
+on:
+  push:
+    branches: [codex/f-admin-isolated]
+    paths: ['f-admin-ci/**', 'scripts/community_center_communities.py', '.github/workflows/f-admin-isolated-verify.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify F admin candidates
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/community_center_communities.py f-admin-ci/*.py
+          for source in f-admin-ci/*.js; do node --check "$source"; done
+          (cd f-admin-ci && sha256sum *.py *.js) > f-admin-ci/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: f-admin-isolated-verified
+          if-no-files-found: error
+          path: |
+            f-admin-ci/*.py
+            f-admin-ci/*.js
+            f-admin-ci/SHA256SUMS
