@@ -8,6 +8,7 @@ from scripts.pr122_customer_core import Center,private_path
 from scripts.community_stage_runtime import StageRuntime
 from scripts.community_saas_phase2 import Principal
 from scripts.community_mini_login import APPID
+from scripts.community_project_validity import project_available
 
 def load_protected(path):
     """Read one existing host-owned JSON config, without creating any state.
@@ -100,9 +101,8 @@ def validate(center,runtime,principals,config):
         principal=principals.get(binding['principal'])
         if type(principal) is not Principal or principal.role!='CUSTOMER' or principal not in runtime.bindings:
             raise PermissionError('REGISTERED_CUSTOMER_REQUIRED')
-        row=center.db.execute('SELECT tenant,active,expires FROM projects WHERE id=?',(binding['project'],)).fetchone()
-        if (row is None or row[1]!=1 or row[2]<=center.now()
-                or row[0]!=runtime.bindings[principal]['tenant_id']):
+        row=center.db.execute('SELECT * FROM projects WHERE id=?',(binding['project'],)).fetchone()
+        if not project_available(center,row,runtime.bindings[principal]['tenant_id']):
             raise PermissionError('ACTIVE_ORIGINAL_PROJECT_SCENE_REQUIRED')
         scenes[scene]=dict(project=binding['project'],principal=principal)
     return scenes
