@@ -50,13 +50,14 @@ def _validate_operation(operation, params, scene):
         raise ValueError('INVALID_PLATFORM_MALL_SETTINGS_REQUEST')
 
 
-def _matches_refund_realm(portal, project, tenant):
+def _matches_portal_realm(portal, project, tenant, *, read_only):
     """Trust only the service-configured portal and the exact F destination."""
     source = (portal.get('project'), portal.get('tenant'))
     target = (project, tenant)
     if not all(isinstance(value, str) and value for value in source + target):
         return False
-    configured = os.environ.get('F_MALL_REFUND_REALMS')
+    setting = 'F_MALL_READ_REALMS' if read_only else 'F_MALL_REFUND_REALMS'
+    configured = os.environ.get(setting)
     if configured is None:
         return source == target
     try:
@@ -66,7 +67,7 @@ def _matches_refund_realm(portal, project, tenant):
     return pair == {'portal': list(source), 'mall': list(target)}
 
 
-def resolve_mall_grant(binding, actor, f_owners, *, portal=None):
+def resolve_mall_grant(binding, actor, f_owners, *, portal=None, read_only=False):
     """Use the original system-owned F realm for an explicitly mapped portal root."""
     owner = f_owners.get(actor) if portal is None else 'system_community_platform'
     if owner != 'system_community_platform':
@@ -83,7 +84,7 @@ def resolve_mall_grant(binding, actor, f_owners, *, portal=None):
     if portal is not None:
         if (scene != 'f-love-mall' or portal.get('kind') != 'ROOT'
                 or portal.get('uid') != actor or actor == owner
-                or not _matches_refund_realm(portal, project, scope['tenant_id'])
+                or not _matches_portal_realm(portal, project, scope['tenant_id'], read_only=read_only)
                 or type(portal.get('revision')) is not int or portal['revision'] < 1):
             return None
     center = identity.center
@@ -287,7 +288,8 @@ def serve_mall_settings(connection, *, portal_uid, resolve_grant, binding, scene
             if type(portal) is not dict or set(request) != {'actor','operation','params','portal'}:
                 raise PermissionError('PLATFORM_MALL_SETTINGS_ACTOR_DENIED')
             # Only the authenticated portal peer may supply the server-resolved role.
-            resolve_grant = lambda uid: resolve_mall_grant(binding, uid, {}, portal=portal)
+            resolve_grant = lambda uid: resolve_mall_grant(binding, uid, {}, portal=portal,
+                                                          read_only=operation in ('mall_orders', 'mall_customers'))
         elif set(request) != {'actor','operation','params'}:
             raise ValueError('INVALID_PLATFORM_MALL_SETTINGS_REQUEST')
         grant = resolve_grant(actor)
