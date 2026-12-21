@@ -6,7 +6,6 @@ NATIVE_TARGETS = r"""    def _native_targets(self, grant, static_targets):
         service = getattr(self.operations, 'onboarding', None)
         if service is None or service.wechat_applyment is None:
             return {}
-        from scripts.native_lifecycle import read_opened
         registered_scopes = {merchant_key(target['scope']) for target in static_targets.values()}
         rows = self.center.db.execute(
             """SELECT project,user_id,subject_idx,payload FROM links
@@ -21,6 +20,7 @@ NATIVE_TARGETS = r"""    def _native_targets(self, grant, static_targets):
                         or opening.get('project') != grant['project']
                         or opening.get('origin_tenant') != grant['tenant']):
                     continue
+                from scripts.native_lifecycle import read_opened
                 verified = read_opened(service,self.operations,application,owner)
             except (PermissionError, ValueError):
                 continue
