@@ -14,6 +14,15 @@ CHANNEL = 'COMMUNITY_DIRECTORY_V1'
 MEMBERS = 'COMMUNITY_RELATION_V1'
 
 
+def community_description(value):
+    """Allow line breaks in a community introduction."""
+    if not isinstance(value, str):
+        return text(value, 2000, False)
+    normalized = value.replace('\r\n', '\n').replace('\r', '\n')
+    text(normalized.replace('\n', ' '), 2000, False)
+    return normalized.strip()
+
+
 def text(value, maximum, required=True):
     if type(value) is not str or len(value) > maximum or (required and not value.strip()) or any(ord(c) < 32 for c in value):
         raise ValueError('INVALID_COMMUNITY_TEXT')
@@ -151,7 +160,7 @@ class CenterCommunities:
                 if len(rows) >= 100:
                     raise ValueError('COMMUNITY_REGISTRATION_LIMIT')
                 result = dict(id='co_' + secrets.token_hex(16), tenant=g['tenant'], owner=g['user_id'],
-                    name=text(p['name'], 120), description=text(p['description'], 2000, False),
+                    name=text(p['name'], 120), description=community_description(p['description']),
                     contact=text(p['contact'], 200), state='DRAFT', version=1, opinion='', updated_at=c.now())
                 self.write(g, result)
             elif op in ('list', 'mine'):
@@ -198,7 +207,7 @@ class CenterCommunities:
                         if op == 'submit':
                             result.update(state='PENDING', opinion='')
                         else:
-                            result.update(name=text(p['name'], 120), description=text(p['description'], 2000, False), contact=text(p['contact'], 200))
+                            result.update(name=text(p['name'], 120), description=community_description(p['description']), contact=text(p['contact'], 200))
                     self.write(g, result, record)
                     if op=='review':
                         from scripts.community_customer_profile import notify
