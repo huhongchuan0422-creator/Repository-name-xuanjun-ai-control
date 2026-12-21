@@ -2,7 +2,7 @@
 import ast
 
 
-NATIVE_TARGETS = r"""    def _native_targets(self, grant, static_targets):
+NATIVE_TARGETS = r'''    def _native_targets(self, grant, static_targets):
         service = getattr(self.operations, 'onboarding', None)
         if service is None or service.wechat_applyment is None:
             return {}
@@ -34,7 +34,7 @@ NATIVE_TARGETS = r"""    def _native_targets(self, grant, static_targets):
             registered_scopes.add(key)
         return targets
 
-"""
+'''
 
 
 def integrate_merchant_reads(source):
