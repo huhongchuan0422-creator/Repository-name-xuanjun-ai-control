@@ -16,7 +16,8 @@ jobs:
       - name: Verify F admin candidates
         run: |
           set -euo pipefail
-          python3 -m py_compile scripts/community_center_communities.py f-admin-ci/*.py
+          python3 -m py_compile scripts/community_center_communities.py f-admin-ci/*.py scripts/community_project_validity.py scripts/community_mini_host_config.py
+          /usr/bin/python3 -m unittest discover -s f-admin-ci -p test_project_validity.py
           for source in f-admin-ci/*.js; do node --check "$source"; done
           (cd f-admin-ci && sha256sum *.py *.js) > f-admin-ci/SHA256SUMS
       - uses: actions/upload-artifact@v4
