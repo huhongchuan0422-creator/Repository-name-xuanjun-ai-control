@@ -161,7 +161,7 @@ class CenterCommunities:
                     raise ValueError('COMMUNITY_REGISTRATION_LIMIT')
                 result = dict(id='co_' + secrets.token_hex(16), tenant=g['tenant'], owner=g['user_id'],
                     name=text(p['name'], 120), description=community_description(p['description']),
-                    contact=text(p['contact'], 200), state='DRAFT', version=1, opinion='', updated_at=c.now())
+                    contact=text(p['contact'], 200, False), state='DRAFT', version=1, opinion='', updated_at=c.now())
                 self.write(g, result)
             elif op in ('list', 'mine'):
                 after = p.get('after_id', '')
@@ -207,7 +207,7 @@ class CenterCommunities:
                         if op == 'submit':
                             result.update(state='PENDING', opinion='')
                         else:
-                            result.update(name=text(p['name'], 120), description=community_description(p['description']), contact=text(p['contact'], 200))
+                            result.update(name=text(p['name'], 120), description=community_description(p['description']), contact=text(p['contact'], 200, False))
                     self.write(g, result, record)
                     if op=='review':
                         from scripts.community_customer_profile import notify
