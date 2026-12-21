@@ -5,6 +5,7 @@ no project membership or staff/merchant/platform role is created. All functions
 participate in the caller's original Center transaction and audit trail.
 """
 import json
+from scripts.community_project_validity import project_available
 import re
 import secrets
 from scripts.pr122_customer_core import canonical
@@ -25,7 +26,7 @@ def policy(identity, scenes):
         principal = binding['principal']
         scope = identity.runtime.bindings[principal]
         project = identity.center.db.execute('SELECT * FROM projects WHERE id=?',(binding['project'],)).fetchone()
-        if principal.role != 'CUSTOMER' or project is None or project['tenant'] != scope['tenant_id'] or project['active'] != 1 or project['expires'] <= identity.center.now():
+        if principal.role != 'CUSTOMER' or not project_available(identity.center, project, scope['tenant_id']):
             raise PermissionError('ACTIVE_CUSTOMER_PROJECT_REQUIRED')
         try:
             realm=json.loads(identity.center.decrypt(project['payload'],'project:'+binding['project']))
