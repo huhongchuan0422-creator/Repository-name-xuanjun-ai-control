@@ -6,6 +6,8 @@
   history.replaceState(history.state,'',address.pathname+address.search+address.hash);
  }
  const root=document.getElementById('community-session'), form=root.querySelector('form');
+ form.method='post';
+ form.addEventListener('submit',event=>event.preventDefault());
  const message=root.querySelector('[role=status]'), select=root.querySelector('select');
  // Display only the existing successful session/check user_id, never a stored
  // token or an administrator-list record. This is presentation, not a grant.
