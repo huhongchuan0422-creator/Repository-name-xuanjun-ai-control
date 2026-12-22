@@ -3,6 +3,15 @@
 import ast
 
 
+def _expand_reads(source, base):
+    overview = base[:-1] + ", 'mall_overview')"
+    matches = [pattern for pattern in (base, overview) if source.count(pattern) == 1]
+    if len(matches) != 1:
+        raise ValueError('Expected one existing F read allowlist')
+    original = matches[0]
+    return source.replace(original, original[:-1] + ", 'mall_payee_options', 'mall_payee_read')", 1)
+
+
 def upgrade_sender(source):
     tree = ast.parse(source)
     [sender] = [node for node in tree.body
@@ -15,10 +24,9 @@ def upgrade_sender(source):
         raise ValueError('Native authenticated sender does not support payee reads')
     sender_source = ast.get_source_segment(source, sender)
     reads = "('mall_orders', 'mall_customers', 'mall_merchants')"
-    if sender_source.count(reads) != 1 or source.count(sender_source) != 1:
+    if source.count(sender_source) != 1:
         raise ValueError('Existing F sender read allowlist changed')
-    updated = source.replace(sender_source, sender_source.replace(
-        reads, reads[:-1] + ", 'mall_payee_options', 'mall_payee_read')"), 1)
+    updated = source.replace(sender_source, _expand_reads(sender_source, reads), 1)
     compile(updated, 'f-payee-portal-sender.py', 'exec')
     return updated
 
@@ -51,12 +59,9 @@ def upgrade(source):
                   if isinstance(node, ast.FunctionDef) and node.name == 'serve_mall_settings']
     before = ast.get_source_segment(source, receiver)
     after = before
-    additions = ", 'mall_payee_options', 'mall_payee_read'"
     for original in ("('mall_customers', 'mall_orders', 'mall_merchants')",
                      "('mall_orders', 'mall_customers', 'mall_merchants')"):
-        if after.count(original) != 1:
-            raise ValueError('Expected the installed F verified read envelope and branch')
-        after = after.replace(original, original[:-1] + additions + ')')
+        after = _expand_reads(after, original)
 
     handler_anchor = "            _send(connection, {'result': handler(binding, grant, params)}, MAX_RESPONSE)"
     if after.count(handler_anchor) != 1:
@@ -70,10 +75,13 @@ def upgrade(source):
     )
     after = after.replace(handler_anchor, handler)
     # The existing lookup would KeyError before dispatching either settings read.
-    lookup = "'mall_merchants': _f_platform_read_merchants}[operation]"
-    if after.count(lookup) != 1 or source.count(before) != 1:
+    lookups = [tail + '}[operation]' for tail in ("'mall_merchants': _f_platform_read_merchants",
+                                                   "'mall_overview': _f_platform_read_overview")]
+    matches = [lookup for lookup in lookups if after.count(lookup) == 1]
+    if len(matches) != 1 or source.count(before) != 1:
         raise ValueError('Existing F list dispatch anchor changed')
-    after = after.replace(lookup, "'mall_merchants': _f_platform_read_merchants}.get(operation)")
+    lookup = matches[0]
+    after = after.replace(lookup, lookup.removesuffix('[operation]') + '.get(operation)')
     updated = source.replace(before, after, 1)
     compile(updated, 'f-payee-read-receiver.py', 'exec')
     return updated
