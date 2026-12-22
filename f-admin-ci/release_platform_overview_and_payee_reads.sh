@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 ROOT=Path('/var/lib/xuanjun-community-preview/native-test-20261121/app-aliyun-relay-20261121')
 CONTROL=ROOT.parent/'workbench-auto-20261123.l5XPGaCJ/controller'
 SOCKET=Path('/run/xuanjun-community-preview/preview.sock')
-PINS=[["transaction","portal_release_transaction.py","6c0925ac250c380109f3aacb7449664aabb6c163","4a9c97bd1d1fe24d63d8c3d4c2a20298160ebb80629e74862b23b2a945b1650d"],["startup","portal_protected_startup_umask.py","ceb55c0526b66282e7a323b648e9faba63515296","134bb0e3c716541e21146e2699baa97e7550df581859779ad4bb8798e50391ea"],["portal","portal-f-overview-candidate.js","95c1fd21c4d0ea538afc8ebe792d19898fb7cd79","f16b644a22d9a0ccad4b465b91fd02dee254b45bf790ce62694b247a4c7b8495"],["bridge","f_mall_read_bridge_candidate.py","95c1fd21c4d0ea538afc8ebe792d19898fb7cd79","6e26a1f899e9bd9f1d76f750ff4a37d2869ba6f24c6d18b18fe1129a739d2787"],["upgrade","upgrade_platform_overview.py","95c1fd21c4d0ea538afc8ebe792d19898fb7cd79","1fefb2b413246b379db301dfe68a867bab019ef08c72272eef66b3b61c53dd61"],["payee","upgrade_payee_reads.py","265e3ead3f82474a0a35b25330aba17101902b04","33f483eed44ad86b1670963772043323d136f608f9c0a6ee1d883fc1b1255072"]]
+PINS=[["transaction","portal_release_transaction.py","6c0925ac250c380109f3aacb7449664aabb6c163","4a9c97bd1d1fe24d63d8c3d4c2a20298160ebb80629e74862b23b2a945b1650d"],["startup","portal_protected_startup_umask.py","9749531a6b4ea31a367f28092073fbc94d00b181","23cbf334aedef0f9736a439862a31d078ab0d7e4bf8d0b8ca54442332adbf386"],["portal","portal-f-overview-candidate.js","95c1fd21c4d0ea538afc8ebe792d19898fb7cd79","f16b644a22d9a0ccad4b465b91fd02dee254b45bf790ce62694b247a4c7b8495"],["bridge","f_mall_read_bridge_candidate.py","95c1fd21c4d0ea538afc8ebe792d19898fb7cd79","6e26a1f899e9bd9f1d76f750ff4a37d2869ba6f24c6d18b18fe1129a739d2787"],["upgrade","upgrade_platform_overview.py","95c1fd21c4d0ea538afc8ebe792d19898fb7cd79","1fefb2b413246b379db301dfe68a867bab019ef08c72272eef66b3b61c53dd61"],["payee","upgrade_payee_reads.py","265e3ead3f82474a0a35b25330aba17101902b04","33f483eed44ad86b1670963772043323d136f608f9c0a6ee1d883fc1b1255072"]]
 SOURCE='https://raw.githubusercontent.com/huhongchuan0422-creator/Repository-name-xuanjun-ai-control/'
 ASSET='https://uk.wenwenwenyiyiyi.work/community-preview/community/portal.js'
 BASE='5d082d05405d50c1c07cc64519c4b9c455e37710ae6e58998ec77a5120467ba5'
@@ -143,7 +143,9 @@ try:
     own=transaction['socket_owner']
     adapter['restore_original_lock_files'](original_locks)
     with original_locks.writer_locks():
-        startup=adapter['Startup'](ROOT,SOCKET,own,preflight)
+        live=read_url(ASSET)
+        assert digest(live)==BASE
+        startup=adapter['Startup'](ROOT,SOCKET,own,preflight,recover_previous_cutover=True)
         process=Path('/proc')/str(startup.old)
         plan=json.loads(Path(os.fsdecode(proc_option(process,b'--plan'))).read_bytes())
         assert Path(plan['socket_path'])==SOCKET
@@ -155,8 +157,7 @@ try:
                  'Host: '+host,'-H','X-Xuanjun-Client-IP: 127.0.0.1','http://localhost/community/health']
             return subprocess.run(cmd,timeout=3,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0
         assert healthy() and startup.owner(SOCKET)==startup.old
-        live=read_url(ASSET)
-        assert digest(live)==BASE
+        assert read_url(ASSET)==live
         js='demos/community-stage/communities.js'
         original_js=(ROOT/js).read_bytes()
         prefix=b'/community-preview/community/'
