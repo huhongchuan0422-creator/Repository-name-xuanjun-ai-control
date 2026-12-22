@@ -167,7 +167,8 @@ def _mall_orders(binding, grant, params):
 
 def _mall_merchants(binding, grant, params):
     from types import SimpleNamespace
-    from scripts.community_platform_merchants import PlatformMerchants
+    import re
+    from scripts.community_platform_merchants import PlatformMerchants, merchant_key
 
     cursor = params['after_workspace']
     if type(cursor) is not str or len(cursor) > 64:
@@ -176,7 +177,42 @@ def _mall_merchants(binding, grant, params):
         raise PermissionError('PLATFORM_MALL_MERCHANT_SCOPE_DENIED')
 
     app = binding.application
-    merchants = PlatformMerchants(SimpleNamespace(center=app.center, commerce=app.commerce))
+    class NativeMerchantReader(PlatformMerchants):
+        def _native_targets(self, grant, static_targets):
+            service = self.operations.onboarding
+            if service is None or service.wechat_applyment is None:
+                return {}
+            from scripts.native_lifecycle import read_opened
+            registered_scopes = {merchant_key(target['scope']) for target in static_targets.values()}
+            rows = self.center.db.execute(
+                """SELECT project,user_id,subject_idx,payload FROM links
+                   WHERE channel='COMMUNITY_MERCHANT_OPENING' AND active=1"""
+            ).fetchall()
+            targets = {}
+            for application, owner, key, payload in rows:
+                try:
+                    opening = service._decode(payload,'community-opening:'+key+':'+application)
+                    if (opening.get('provenance') != 'WECHAT_FINISHED_NATIVE_STORE_V1'
+                            or opening.get('state') != 'OPENED'
+                            or opening.get('project') != grant['project']
+                            or opening.get('origin_tenant') != grant['tenant']):
+                        continue
+                    verified = read_opened(service,self.operations,application,owner)
+                except (PermissionError, ValueError):
+                    continue
+                if not verified or verified.get('project') != grant['project']:
+                    continue
+                name, scope = verified['workspace'], verified['scope']
+                if (not re.fullmatch(r'wxw_[0-9a-f]{48}',name) or merchant_key(scope) != key
+                        or name in static_targets or name in targets or key in registered_scopes):
+                    continue
+                targets[name] = {'scope':scope,'user_id':owner}
+                registered_scopes.add(key)
+            return targets
+
+    merchants = NativeMerchantReader(SimpleNamespace(
+        center=app.center, commerce=SimpleNamespace(operations=app.operations),
+    ))
     unavailable = []
     targets = merchants._targets(grant, unavailable)
     targets.update(merchants._native_targets(grant, targets))
