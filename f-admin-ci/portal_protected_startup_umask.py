@@ -35,10 +35,12 @@ os.execve(command[0],command,os.environ)
 
 
 class Startup:
-    def __init__(self, root, socket, owner, original_preflight):
+    def __init__(self, root, socket, owner, original_preflight, *, recover_previous_cutover=False):
         self.root = root
         self.socket = socket
         self.owner = owner
+        self.preflight = original_preflight
+        self.recover_previous_cutover = recover_previous_cutover
         self.old = owner(socket)
         self.pidfd = os.pidfd_open(self.old)
         self.descriptors = {}
@@ -54,7 +56,7 @@ class Startup:
         if (proc / 'cwd').resolve() != self.root:
             raise RuntimeError('PORTAL_PROCESS_ROOT_CHANGED')
         status = (proc / 'status').read_text()
-        preflight.identity_from_status(status)
+        self.verify_capture_identity(preflight, proc, status)
         process = proc.stat()
         self.uid, self.gid = process.st_uid, process.st_gid
         self.groups = ','.join(re.search(r'(?m)^Groups:[ \t]*(.*)$', status)[1].split())
@@ -137,6 +139,30 @@ class Startup:
                 inodes.add(inode)
         self.verify_old()
 
+    def verify_capture_identity(self, preflight, proc, status):
+        try:
+            preflight.identity_from_status(status)
+        except Exception as fault:
+            if not self.recover_previous_cutover or str(fault) != 'PROCESS_AUTHORITY_CHANGED':
+                raise
+            # Only the previous detached release may be migrated from its known
+            # old file-creation mask. All other original fields still match.
+            units = set(re.findall(r'(?:^|/)(xj-f-portal-cutover-[A-Za-z0-9]+\.service)(?:/|$)',
+                                   (proc/'cgroup').read_text(), re.M))
+            if len(units) != 1:
+                raise RuntimeError('PREVIOUS_PORTAL_CUTOVER_NOT_VERIFIED') from fault
+            [unit] = units
+            details = dict(line.split('=', 1) for line in subprocess.check_output(
+                ['/usr/bin/systemctl', 'show', unit, '-p', 'MainPID', '-p', 'Transient',
+                 '-p', 'RemainAfterExit', '-p', 'SubState'], text=True, timeout=5).splitlines()
+                if '=' in line)
+            if details != {'MainPID':'0', 'Transient':'yes', 'RemainAfterExit':'yes', 'SubState':'exited'}:
+                raise RuntimeError('PREVIOUS_PORTAL_CUTOVER_NOT_VERIFIED') from fault
+            recovered, count = re.subn(r'(?m)^(Umask:[ \t]*)0022$', r'\g<1>0077', status)
+            if count != 1:
+                raise RuntimeError('PREVIOUS_PORTAL_MASK_NOT_VERIFIED') from fault
+            preflight.identity_from_status(recovered)
+
     def capture_descriptor(self, proc, number, flag, minimum):
         ref = proc/'fd'/str(number)
         meta = ref.stat()
@@ -200,6 +226,8 @@ class Startup:
                 raise RuntimeError('PORTAL_PROCESS_EXITED')
             try:
                 if self.owner(self.socket) == self.child.pid and health():
+                    proc = Path('/proc') / str(self.child.pid)
+                    self.preflight.identity_from_status((proc/'status').read_text())
                     return
             except (OSError,RuntimeError):
                 pass
