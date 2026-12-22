@@ -1,0 +1,187 @@
+"""Capture a verified portal startup for candidate execution and rollback."""
+import fcntl
+import os
+import re
+import resource
+import select
+import signal
+import stat
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+NAMED = {
+    b'--applicant-aliyun-ocr-relay-caller-fd': 0o400,
+    b'--applicant-aliyun-direct-sign-fd': 0o600,
+}
+OCR_FLAG = re.compile(rb'--(?:applicant-)?ocr-[a-z-]+')
+REFERENCE = re.compile(rb'(?:/proc/self/fd/|fd:/*)?([0-9]{1,4})')
+EXEC = """
+import os, sys
+count=int(sys.argv[1])
+mapping=[tuple(map(int, item.split(':'))) for item in sys.argv[2:2+count]]
+groups, gid, uid, *command=sys.argv[2+count:]
+for original, destination in mapping:
+    os.dup2(original,destination,inheritable=True)
+for original, _ in mapping:
+    os.close(original)
+os.umask(0o077)
+os.setgroups([int(group) for group in groups.split(',') if group])
+os.setgid(int(gid))
+os.setuid(int(uid))
+os.execve(command[0],command,os.environ)
+"""
+
+
+class Startup:
+    def __init__(self, root, socket, owner, original_preflight):
+        self.root = root
+        self.socket = socket
+        self.owner = owner
+        self.old = owner(socket)
+        self.pidfd = os.pidfd_open(self.old)
+        self.descriptors = {}
+        self.child = None
+        try:
+            self.capture(original_preflight)
+        except BaseException:
+            self.close()
+            raise
+
+    def capture(self, preflight):
+        proc = Path('/proc') / str(self.old)
+        if (proc / 'cwd').resolve() != self.root:
+            raise RuntimeError('PORTAL_PROCESS_ROOT_CHANGED')
+        status = (proc / 'status').read_text()
+        preflight.identity_from_status(status)
+        process = proc.stat()
+        self.uid, self.gid = process.st_uid, process.st_gid
+        self.groups = ','.join(re.search(r'(?m)^Groups:[ \t]*(.*)$', status)[1].split())
+        self.argv = (proc / 'cmdline').read_bytes().removesuffix(b'\0').split(b'\0')
+        if self.uid <= 0 or Path(os.fsdecode(self.argv[0])).resolve() != (proc/'exe').resolve():
+            raise RuntimeError('PORTAL_INTERPRETER_CHANGED')
+        if not any(part == b'scripts.community_platform_host'
+                   or part.endswith(b'/scripts/community_platform_host.py') for part in self.argv):
+            raise RuntimeError('PORTAL_ENTRY_CHANGED')
+        self.environment = preflight.environment((proc/'environ').read_bytes())
+        requested = {}
+        names = set()
+        for index, argument in enumerate(self.argv):
+            flag, separator, value = argument.partition(b'=')
+            if flag not in NAMED and not OCR_FLAG.fullmatch(flag):
+                continue
+            value = value if separator else self.argv[index+1]
+            match = REFERENCE.fullmatch(value)
+            if match is None or int(match[1]) < 3:
+                if flag in NAMED:
+                    raise RuntimeError('PROTECTED_ARGUMENT_REQUIRED')
+                continue
+            number = int(match[1])
+            if flag in NAMED:
+                if flag in names or requested.get(number) is not None:
+                    raise RuntimeError('PROTECTED_ARGUMENT_REPEATED')
+                requested[number] = flag
+                names.add(flag)
+            else:
+                requested.setdefault(number, None)
+        if names != NAMED.keys():
+            raise RuntimeError('NAMED_STARTUP_INPUTS_CHANGED')
+        for key, value in self.environment.items():
+            key, value = os.fsencode(key), os.fsencode(value)
+            if b'OCR' in key and key.endswith(b'_FD') and value.isdigit() and int(value) >= 3:
+                requested.setdefault(int(value), None)
+        minimum = max(requested) + 1
+        limit = resource.getrlimit(resource.RLIMIT_NOFILE)[0]
+        if limit != resource.RLIM_INFINITY and minimum + len(requested) > limit:
+            raise RuntimeError('STARTUP_DESCRIPTOR_LIMIT')
+        inodes = set()
+        for number, flag in requested.items():
+            inode = self.capture_descriptor(proc, number, flag, minimum)
+            if flag is not None:
+                if inode in inodes:
+                    raise RuntimeError('PROTECTED_INPUTS_SHARE_INODE')
+                inodes.add(inode)
+        self.verify_old()
+
+    def capture_descriptor(self, proc, number, flag, minimum):
+        ref = proc/'fd'/str(number)
+        meta = ref.stat()
+        inode = meta.st_dev, meta.st_ino
+        if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
+            raise RuntimeError('INVALID_STARTUP_INPUT')
+        if flag is None:
+            if meta.st_uid != self.uid or meta.st_mode & 0o077:
+                raise RuntimeError('STARTUP_INPUT_MUST_BE_PRIVATE')
+        else:
+            uid = 0 if flag == b'--applicant-aliyun-direct-sign-fd' else self.uid
+            path = Path(os.readlink(ref))
+            if (meta.st_uid != uid or stat.S_IMODE(meta.st_mode) != NAMED[flag]
+                    or not path.is_absolute() or path.resolve(strict=True) != path
+                    or not os.path.samefile(path,ref)):
+                raise RuntimeError('NAMED_STARTUP_INPUT_IDENTITY_CHANGED')
+        info = (proc/'fdinfo'/str(number)).read_text()
+        flags = int(re.search(r'(?m)^flags:\s+([0-7]+)',info)[1],8)
+        if flags & os.O_ACCMODE != os.O_RDONLY or flags & getattr(os,'O_PATH',0):
+            raise RuntimeError('STARTUP_INPUT_NOT_READONLY')
+        fd = os.open(ref,os.O_RDONLY|os.O_CLOEXEC)
+        try:
+            opened = os.fstat(fd)
+            if (opened.st_dev,opened.st_ino) != inode:
+                raise RuntimeError('STARTUP_INPUT_CHANGED_DURING_CAPTURE')
+            self.descriptors[number] = fcntl.fcntl(fd,fcntl.F_DUPFD_CLOEXEC,minimum)
+        finally:
+            os.close(fd)
+        return inode
+
+    def verify_old(self):
+        if self.wait_old(0) or self.owner(self.socket) != self.old:
+            raise RuntimeError('PORTAL_LISTENER_CHANGED')
+
+    def signal_old(self):
+        self.verify_old()
+        signal.pidfd_send_signal(self.pidfd,signal.SIGTERM)
+
+    def wait_old(self, seconds=8):
+        poll = select.poll()
+        poll.register(self.pidfd,select.POLLIN)
+        return bool(poll.poll(int(seconds*1000)))
+
+    def start(self):
+        if os.path.lexists(self.socket):
+            raise RuntimeError('PORTAL_SOCKET_NOT_QUIESCENT')
+        mapping = [f'{source}:{destination}' for destination, source in self.descriptors.items()]
+        self.child = subprocess.Popen(
+            [sys.executable,'-IB','-c',EXEC,str(len(mapping)),*mapping,
+             self.groups,str(self.gid),str(self.uid),*self.argv],
+            cwd=self.root,env=self.environment,pass_fds=tuple(self.descriptors.values()),
+            start_new_session=True,stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+        )
+
+    def verify_started(self, health):
+        if self.child is None:
+            raise RuntimeError('PORTAL_NO_CANDIDATE_PROCESS')
+        for _ in range(24):
+            if self.child.poll() is not None:
+                raise RuntimeError('PORTAL_PROCESS_EXITED')
+            try:
+                if self.owner(self.socket) == self.child.pid and health():
+                    return
+            except (OSError,RuntimeError):
+                pass
+            time.sleep(.2)
+        raise RuntimeError('PORTAL_START_NOT_VERIFIED')
+
+    def stop_candidate(self):
+        if self.child is None:
+            return
+        if self.child.poll() is None:
+            self.child.terminate()
+            self.child.wait(timeout=8)
+        self.child = None
+
+    def close(self):
+        for fd in self.descriptors.values():
+            os.close(fd)
+        os.close(self.pidfd)
