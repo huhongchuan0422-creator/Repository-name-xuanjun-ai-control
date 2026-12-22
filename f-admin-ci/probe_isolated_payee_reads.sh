@@ -153,6 +153,12 @@ import json
 import runpy
 import sys
 send=runpy.run_path(sys.argv[1])['send_mall_settings']
+wire=send.__globals__
+original_send=wire['_send']
+def observed_send(connection,body,limit):
+    print('F_PORTAL_CONTROLLER_HELPER payee_client_sends_portal_'+str(int('portal' in body)),flush=True)
+    return original_send(connection,body,limit)
+wire['_send']=observed_send
 project,tenant=json.loads(sys.argv[3])
 actor=dict(uid='fixture-isolated-f-reader',kind='ROOT',project=project,tenant=tenant,revision=1)
 def read(operation,params,identity=actor):
@@ -173,6 +179,9 @@ for operation,params in (('mall_payee_options',{}),('mall_payee_read',{'scene':'
     result=subprocess.run(['/usr/bin/setpriv','--reuid',str(settings['portal_uid']),'--regid',str(settings['portal_gid']),
                            '--clear-groups','/usr/bin/python3.11','-IB',str(client),str(sender),str(receiver),
                            json.dumps(pair['portal'])],timeout=15,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+    for line in result.stdout.splitlines():
+        if re.fullmatch(rb'F_PORTAL_CONTROLLER_HELPER payee_client_sends_portal_[01]',line):
+            print(line.decode(),flush=True)
     if result.returncode:
         lines=re.findall(rb'File "[^"\n]+/probe\.py", line ([0-9]{1,3})',result.stderr)
         if lines:
