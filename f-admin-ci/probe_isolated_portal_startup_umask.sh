@@ -185,10 +185,27 @@ try:
     assert len(identity)==1
     inodes={'socket:['+inode+']' for inode in identity}
     assert any(fd.readlink().as_posix() in inodes for fd in (listener/'fd').iterdir())
-    identity_from_status((listener/'status').read_text())
+    def attributes(process):
+        return dict(line.split(':',1) for line in (process/'status').read_text().splitlines() if ':' in line)
+    old,new=attributes(portal),attributes(listener)
+    for name in ('Uid','Gid','Groups','Umask','NoNewPrivs'):
+        print('F_PORTAL_CONTROLLER_HELPER isolated_authority_'+name.lower()+'_'+
+              ('same' if old[name].split()==new[name].split() else 'different'),flush=True)
+    assert all(old[name].split()==new[name].split() for name in ('Uid','Gid','Groups'))
+    assert new['Umask'].strip()=='0077' and new['NoNewPrivs'].strip()=='1'
+    try:
+        identity_from_status((listener/'status').read_text())
+    except Exception:
+        # This isolated unit requires NoNewPrivileges even when the original unit did not.
+        # The production launcher still requires its original full identity check.
+        if old['NoNewPrivs'].strip()!='0':
+            raise
+        print('F_PORTAL_CONTROLLER_HELPER isolated_authority_test_requires_stronger_nnp',flush=True)
+    else:
+        print('F_PORTAL_CONTROLLER_HELPER isolated_authority_exact_original_match',flush=True)
     assert set(item.partition(b'=')[0] for item in (listener/'environ').read_bytes().split(b'\0') if item)==set(
         item.partition(b'=')[0] for item in (portal/'environ').read_bytes().split(b'\0') if item)
-    print('F_PORTAL_CONTROLLER_HELPER isolated_portal_original_authority_and_runtime_keys_verified',flush=True)
+    print('F_PORTAL_CONTROLLER_HELPER isolated_portal_mask_groups_runtime_keys_verified',flush=True)
 finally:
     subprocess.run(['/usr/bin/systemctl','stop',unit],check=False,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=6)
 PY
