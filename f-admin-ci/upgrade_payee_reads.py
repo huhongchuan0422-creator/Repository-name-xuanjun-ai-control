@@ -3,6 +3,48 @@
 import ast
 
 
+def upgrade_sender(source):
+    tree = ast.parse(source)
+    [sender] = [node for node in tree.body
+                if isinstance(node, ast.FunctionDef) and node.name == 'send_mall_settings']
+    [native] = [node for node in tree.body
+                if isinstance(node, ast.FunctionDef) and node.name == '_f_send_platform_read']
+    if not {'mall_payee_options', 'mall_payee_read'} <= {
+            node.value for node in ast.walk(native) if isinstance(node, ast.Constant)
+            and isinstance(node.value, str)}:
+        raise ValueError('Native authenticated sender does not support payee reads')
+    sender_source = ast.get_source_segment(source, sender)
+    reads = "('mall_orders', 'mall_customers', 'mall_merchants')"
+    if sender_source.count(reads) != 1 or source.count(sender_source) != 1:
+        raise ValueError('Existing F sender read allowlist changed')
+    updated = source.replace(sender_source, sender_source.replace(
+        reads, reads[:-1] + ", 'mall_payee_options', 'mall_payee_read')"), 1)
+    compile(updated, 'f-payee-portal-sender.py', 'exec')
+    return updated
+
+
+def upgrade_dispatch(source):
+    tree = ast.parse(source)
+    [branch] = [node for node in ast.walk(tree) if isinstance(node, ast.If)
+                and {'mall_payee_options', 'mall_payee_read', 'mall_payee_save'} <= {
+                    item.value for item in ast.walk(node.test) if isinstance(item, ast.Constant)
+                    and isinstance(item.value, str)}]
+    [call] = [node for node in ast.walk(branch) if isinstance(node, ast.Call)
+              and isinstance(node.func, ast.Name) and node.func.id == 'send_mall_settings']
+    if len(call.args) != 4 or ast.unparse(call.args[2]) != 'operation':
+        raise ValueError('Installed payee dispatch call changed')
+    original = ast.get_source_segment(source, call)
+    actor = ast.get_source_segment(source, call.args[1])
+    if actor == 'authority':
+        return source
+    if original.count(actor) != 1 or source.count(original) != 1:
+        raise ValueError('Installed payee actor selection is ambiguous')
+    selected = "(authority if operation in ('mall_payee_options','mall_payee_read') else " + actor + ')'
+    updated = source.replace(original, original.replace(actor, selected, 1), 1)
+    compile(updated, 'f-payee-portal-dispatch.py', 'exec')
+    return updated
+
+
 def upgrade(source):
     tree = ast.parse(source)
     [receiver] = [node for node in tree.body
