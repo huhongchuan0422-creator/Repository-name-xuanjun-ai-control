@@ -216,8 +216,17 @@ def _mall_merchants(binding, grant, params):
     unavailable = []
     targets = merchants._targets(grant, unavailable)
     targets.update(merchants._native_targets(grant, targets))
-    names = [name for name in sorted(targets) if name > cursor][:51]
     runtime = merchants.operations.runtime.demo
+    # The verified mall grant already identifies F's own store. Include it
+    # only when the authoritative merchant database contains its profile.
+    mall = grant['scope']
+    mall_key = tuple(mall[field] for field in ('tenant_id', 'merchant_id', 'store_id'))
+    mall_profile = runtime.merchant_db.execute(
+        'SELECT 1 FROM merchant_profiles WHERE tenant_id=? AND merchant_id=? AND store_id=?', mall_key,
+    ).fetchone()
+    if mall_profile and all(target['scope'] != mall for target in targets.values()):
+        targets.setdefault('platform-love-mall', {'scope': mall})
+    names = [name for name in sorted(targets) if name > cursor][:51]
     records = []
     for name in names[:50]:
         scope = targets[name]['scope']
@@ -241,7 +250,7 @@ def _mall_merchants(binding, grant, params):
         'records': records, 'has_more': len(names) > 50,
         'next_cursor': names[49] if len(names) > 50 else None,
         'coverage': 'ORIGINAL_PROJECT_ADMITTED_MERCHANTS',
-        'coverage_complete': not unavailable,
+        'coverage_complete': not unavailable and getattr(app.operations.onboarding, 'wechat_applyment', None) is not None,
         'unavailable_mapping_count': len(unavailable),
     }
 
