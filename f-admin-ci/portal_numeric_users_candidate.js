@@ -662,8 +662,8 @@ var receiverDirectoryBundleLoaded=true;
  function customerNumber(uid){
   if(typeof uid!=='string')return '';
   const account=/^u_([0-9a-f]{24})$/.exec(uid);
-  if(account)return BigInt('0x'+account[1]).toString(10);
-  return /^[0-9]+$/.test(uid)?uid:'';
+  if(account)return (BigInt('0x'+account[1]) % 10000000000n).toString(10).padStart(10,'0');
+  return /^[0-9]{1,10}$/.test(uid)?uid.padStart(10,'0'):'';
  }
  function operationFields(op,r,detail){if(op==='platform_overview'){const counts=Object.entries(r.order_counts||{}).map(([state,count])=>operationOrderState(state)+'：'+operationText(count)).join('；')||'当前范围无订单',daily=r.daily_overview||{};const fields=[['查看数据','经营总览'],['今日交易',operationMoney(daily.transaction_amount_minor,r.currency)],['今日已完成分账',operationMoney(daily.completed_split_minor,r.currency)],['参与商家',r.admitted_store_count],['平台用户',r.project_user_count],['订单状态分布',counts]];if(detail)fields.push(['今日交易笔数',daily.transaction_count],['今日分账笔数',daily.completed_split_count],['待审商家',daily.pending_merchant_count],['投放中广告',daily.active_ad_count],['支付金额',operationMoney(r.signed_gross_payment_minor,r.currency)],['已退款金额',operationMoney(r.signed_refund_minor,r.currency)],['实收金额',operationMoney(r.signed_net_payment_minor,r.currency)],['待核验订单数',r.unverified_paid_state_count],['财务核销',operationFinanceState(r.finance_status)]);return fields;}
  if(op==='platform_customers'){const fields=[['用户编号',customerNumber(r.user_id)],['用户名称',r.nickname||'未填写昵称'],['联系方式',r.contact||'未填写'],['用户类型',r.user_type==='SPLIT_MERCHANT'?'分账商家':'普通用户'],['消费金额',operationMoney(r.consumption_minor,'CNY')],['积分余额',r.points_balance===null?'—':r.points_balance],['关联订单',r.owned_order_count]];if(detail)fields.push(['推荐人',customerNumber(r.referrer_user_id)||'无'],['项目角色',operationProjectRole(r.project_role)],['账户状态',operationCustomerActive(r)?'正常':'停用'],['社区归属',r.community_id||'未记录社区归属'],['身份来源',operationCustomerSource(r)],['项目关联',operationCustomerAssociation(r)],['客户编号',r.project_customer_id??'未记录']);return fields;}
