@@ -176,19 +176,15 @@ try:
     assert hashlib.sha256(preflight.read_bytes()).hexdigest()=='17d8751cd340e63146fb10ff6bb724e60cd8c93d768ae25de822206e4152457b'
     sys.path.insert(0,str(controller))
     from preflight import identity_from_status
-    identity={(line.split()[6]) for line in Path('/proc/net/unix').read_text().splitlines()
+    pid=int(subprocess.check_output(['/usr/bin/systemctl','show',unit,'-p','MainPID','--value'],timeout=4))
+    assert pid>1
+    listener=Path('/proc')/str(pid)
+    assert listener!=portal and listener.stat().st_uid==portal.stat().st_uid
+    identity={line.split()[6] for line in (listener/'net/unix').read_text().splitlines()
               if line.endswith(' '+str(socket))}
     assert len(identity)==1
     inodes={'socket:['+inode+']' for inode in identity}
-    listeners=[]
-    for process in Path('/proc').glob('[0-9]*'):
-        try:
-            if process.stat().st_uid==portal.stat().st_uid and any(os.readlink(fd) in inodes for fd in (process/'fd').iterdir()):
-                listeners.append(process)
-        except OSError:
-            continue
-    [listener]=listeners
-    assert listener!=portal
+    assert any(fd.readlink().as_posix() in inodes for fd in (listener/'fd').iterdir())
     identity_from_status((listener/'status').read_text())
     assert set(item.partition(b'=')[0] for item in (listener/'environ').read_bytes().split(b'\0') if item)==set(
         item.partition(b'=')[0] for item in (portal/'environ').read_bytes().split(b'\0') if item)
