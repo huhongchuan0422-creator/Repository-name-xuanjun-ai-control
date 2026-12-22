@@ -92,6 +92,17 @@ try:
     scripts.__path__=[str(p.parent/'policy'),*scripts.__path__]
     from scripts.community_platform_host import PlatformHost
     api=runpy.run_path(str(p/'public-reader.py'))
+    globals_=api['serve_mall_settings'].__globals__
+    original=globals_['_f_platform_read_overview']
+    def trace_overview(*args):
+        try:
+            return original(*args)
+        except Exception as error:
+            import traceback
+            line=traceback.extract_tb(error.__traceback__)[-1].lineno
+            (p/'overview-error').write_text(type(error).__name__+' '+str(line))
+            raise
+    globals_['_f_platform_read_overview']=trace_overview
     with PlatformHost.open(str(p/'plan.json'),str(p/'keys.json'),str(p/'secret.json')) as host:
         from types import SimpleNamespace
         app=host.application
@@ -175,8 +186,25 @@ else:
         path.chmod(0o640)
     result=subprocess.run(['/usr/bin/setpriv','--reuid',str(settings['portal_uid']),'--regid',str(settings['portal_gid']),
                            '--clear-groups','/usr/bin/python3.11','-IB',str(client),str(sender),str(receiver),
-                           json.dumps(pair['portal'])],timeout=15,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    assert result.returncode==0
+                           json.dumps(pair['portal'])],timeout=15,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+    if result.returncode:
+        lines=re.findall(rb'File "[^"\n]+/probe\.py", line ([0-9]{1,3})',result.stderr)
+        if lines:
+            print('F_ASSEMBLY_PHASE COMPILE RuntimeError',200+int(lines[-1]),flush=True)
+        cause=re.findall(rb'(?m)^(PermissionError|ValueError|TimeoutError|ConnectionRefusedError|AssertionError)(?=[:\n])',result.stderr)
+        if cause:
+            print('F_ASSEMBLY_PHASE COMPILE',cause[-1].decode(),201,flush=True)
+        for tag,code in ((b'INVALID_PLATFORM_MALL_SETTINGS_REQUEST', 301),
+                         (b'PLATFORM_MALL_SETTINGS_UNAVAILABLE', 302),
+                         (b'PLATFORM_MALL_SETTINGS_DENIED', 303)):
+            if tag in result.stderr:
+                print('F_ASSEMBLY_PHASE COMPILE RuntimeError',code,flush=True)
+        failure_path=work/'overview-error'
+        if failure_path.is_file() or failure.is_file():
+            reason=(failure_path if failure_path.is_file() else failure).read_text()
+            if re.fullmatch(r'[A-Za-z]+ [0-9]{1,4}',reason):
+                print('F_ASSEMBLY_PHASE COMPILE',reason,flush=True)
+        raise RuntimeError('ISOLATED_OVERVIEW_CLIENT_FAILED')
     print('F_PORTAL_CONTROLLER_HELPER overview_isolated_real_scoped_data_and_denial_passed',flush=True)
 finally:
     subprocess.run(['/usr/bin/systemctl','stop',unit],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=6)
