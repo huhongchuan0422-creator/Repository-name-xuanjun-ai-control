@@ -86,7 +86,16 @@ class Startup:
         if (not report.is_absolute() or Path('/run') not in report.parents
                 or report.resolve() != report or report.exists() and not report.is_socket()):
             raise RuntimeError('PORTAL_REPORT_SOCKET_UNTRUSTED')
-        self.environment = preflight.environment(b'\0'.join(original))
+        self.environment = {}
+        for item in original:
+            key, separator, value = item.partition(b'=')
+            if not separator or key in self.environment:
+                raise RuntimeError('INVALID_PROCESS_ENVIRONMENT')
+            self.environment[key] = value
+        retired = {b'COMMUNITY_SOURCE_SHA', b'LD_LIBRARY_PATH', b'PYTHONUNBUFFERED'}
+        expected = {os.fsencode(key) for key in preflight.ENVS} - retired
+        if self.environment.keys() != expected:
+            raise RuntimeError('PORTAL_ENVIRONMENT_CONTRACT_CHANGED')
         self.environment.update(additions)
         requested = {}
         names = set()
