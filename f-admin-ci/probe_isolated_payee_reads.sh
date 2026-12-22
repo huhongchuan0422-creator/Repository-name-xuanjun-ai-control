@@ -66,15 +66,16 @@ native_live=Path('/home/admin/f-0130-test-slot/mall-preflight-NTuLpI')/name
 portal_live=source/'scripts'/name
 assert all(path.resolve()==path for path in (native_live,portal_live))
 prefix=('https://raw.githubusercontent.com/huhongchuan0422-creator/Repository-name-xuanjun-ai-control/'
-        'c75e4d4873c99cc0ef7e9b6b801bc42e7eb64928/f-admin-ci/')
+        'bd22c588aaa1e853e61976aa6b2f7806198d004c/f-admin-ci/')
 with urlopen(prefix+'upgrade_payee_reads.py',timeout=6) as response:
     transform=response.read(8193)
 assert len(transform)<=8192
-assert hashlib.sha256(transform).hexdigest()=='dc431f0bed538bd5ecd191a7e13d29ac66547accee42891ce21a9b1c10b39772'
+assert hashlib.sha256(transform).hexdigest()=='f076fa10cba902d755497bebcd54a6ce48ac3f785af5972ecda5bd5a18077c53'
 api={}
 exec(compile(transform,'verified-payee-read-transform.py','exec'),api)
 module=file('public-reader.py',api['upgrade'](native_live.read_text()))
-sender=file('portal-sender.py',portal_live.read_text())
+sender=file('portal-sender.py',api['upgrade_sender'](portal_live.read_text()))
+api['upgrade_dispatch']((source/'scripts/community_admin_management.py').read_text())
 receiver=work/'reader.sock'
 if receiver.exists():
     assert receiver.is_socket() and not receiver.is_symlink() and str(receiver) not in Path('/proc/net/unix').read_text()
