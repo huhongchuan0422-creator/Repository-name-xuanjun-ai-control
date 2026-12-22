@@ -226,3 +226,22 @@ def restore_original_lock_files(lock_module):
                 os.close(fd)
         finally:
             os.close(directory)
+
+def failure_code(error):
+    """Report the release stage without exposing environment or input values."""
+    import traceback
+
+    codes = {
+        'PORTAL_RELEASE_REVERTED': 6,
+        'PORTAL_ROLLBACK_NOT_VERIFIED': 7,
+        'ORIGINAL_LOCK_DIRECTORY_MISSING': 8,
+    }
+    if str(error) in codes:
+        return codes[str(error)]
+    frames = traceback.extract_tb(error.__traceback__)
+    inner = frames[-1]
+    if inner.filename == 'portal-protected-startup.py':
+        return 300 + inner.lineno
+    if Path(inner.filename).name == 'preflight.py':
+        return 500 + inner.lineno
+    return 100 + frames[0].lineno
