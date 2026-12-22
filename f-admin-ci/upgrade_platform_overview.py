@@ -37,6 +37,7 @@ def upgrade_receiver(source, candidate):
         'def _f_platform_read_merchant_targets(binding, grant):', 1,
     ) + '\n    return merchants, targets, unavailable'
     replacement = targets + '\n\n\ndef _f_platform_read_merchants(binding, grant, params):\n' + cursor_checks
+    replacement += '    app = binding.application\n'
     replacement += '    merchants, targets, unavailable = _f_platform_read_merchant_targets(binding, grant)' + suffix
     source = _once(source, installed, replacement)
     [totals] = [node for node in ast.parse(candidate).body
