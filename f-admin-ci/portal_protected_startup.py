@@ -184,3 +184,45 @@ class Startup:
         for fd in self.descriptors.values():
             os.close(fd)
         os.close(self.pidfd)
+
+def restore_original_lock_files(lock_module):
+    """Recreate a missing lock file only in its verified original directory."""
+    import ast
+
+    tree = ast.parse(Path(lock_module.__file__).read_bytes())
+    writer = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
+                  and node.name == 'writer_locks')
+    [assignment] = [node.value for node in ast.walk(writer)
+                    if isinstance(node, ast.Assign) and any(
+                        isinstance(target, ast.Name) and target.id == 'directory'
+                        for target in node.targets)]
+    if (not isinstance(assignment, ast.BinOp) or not isinstance(assignment.op, ast.Add)
+            or not isinstance(assignment.left, ast.Constant)
+            or not isinstance(assignment.left.value, str)
+            or not isinstance(assignment.right, ast.Name) or assignment.right.id != 'path'):
+        raise RuntimeError('ORIGINAL_LOCK_DIRECTORY_SCHEMA_CHANGED')
+
+    for name in lock_module.ROOTS:
+        root = Path(assignment.left.value + name)
+        if not root.is_absolute() or root.resolve() != root:
+            raise RuntimeError('ORIGINAL_LOCK_DIRECTORY_UNTRUSTED')
+        try:
+            directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        except FileNotFoundError:
+            raise RuntimeError('ORIGINAL_LOCK_DIRECTORY_MISSING') from None
+        try:
+            info = os.fstat(directory)
+            if info.st_uid != 0 or info.st_mode & 0o022:
+                raise RuntimeError('ORIGINAL_LOCK_DIRECTORY_UNTRUSTED')
+            try:
+                fd = os.open('lock', os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                             0o600, dir_fd=directory)
+            except FileExistsError:
+                continue
+            try:
+                os.fchmod(fd, 0o600)
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        finally:
+            os.close(directory)
