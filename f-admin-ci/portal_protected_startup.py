@@ -239,9 +239,11 @@ def failure_code(error):
     if str(error) in codes:
         return codes[str(error)]
     frames = traceback.extract_tb(error.__traceback__)
-    inner = frames[-1]
-    if inner.filename == 'portal-protected-startup.py':
-        return 300 + inner.lineno
-    if Path(inner.filename).name == 'preflight.py':
-        return 500 + inner.lineno
+    for inner in reversed(frames):
+        if inner.filename == 'portal-protected-startup.py':
+            return 300 + inner.lineno
+        if inner.filename == 'portal-release-transaction.py':
+            return 700 + inner.lineno
+        if Path(inner.filename).name == 'preflight.py':
+            return 500 + inner.lineno
     return 100 + frames[0].lineno
