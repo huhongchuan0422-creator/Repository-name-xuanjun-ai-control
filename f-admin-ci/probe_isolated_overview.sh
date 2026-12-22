@@ -66,14 +66,14 @@ native_live=Path('/home/admin/f-0130-test-slot/mall-preflight-NTuLpI')/name
 portal_live=source/'scripts'/name
 assert all(path.resolve()==path for path in (native_live,portal_live))
 prefix=('https://raw.githubusercontent.com/huhongchuan0422-creator/Repository-name-xuanjun-ai-control/'
-        'ea2cce516615e6c4e98a6358c887fc2229d65e85/f-admin-ci/')
+        '95c1fd21c4d0ea538afc8ebe792d19898fb7cd79/f-admin-ci/')
 def artifact(name,digest):
     with urlopen(prefix+name,timeout=6) as response:
         data=response.read(65537)
     assert len(data)<=65536 and hashlib.sha256(data).hexdigest()==digest
     return data
 api={}
-transform=artifact('upgrade_platform_overview.py','29932310cc7f21d9f9e236d5d8cd26a1634ae7288f951b38a9c5d2ea0febb580')
+transform=artifact('upgrade_platform_overview.py','1fefb2b413246b379db301dfe68a867bab019ef08c72272eef66b3b61c53dd61')
 exec(compile(transform,'verified-overview-transform.py','exec'),api)
 candidate=artifact('f_mall_read_bridge_candidate.py','6e26a1f899e9bd9f1d76f750ff4a37d2869ba6f24c6d18b18fe1129a739d2787')
 module=file('public-reader.py',api['upgrade_receiver'](native_live.read_text(),candidate.decode()))
