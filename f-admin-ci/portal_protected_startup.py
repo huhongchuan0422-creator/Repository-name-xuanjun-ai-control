@@ -63,7 +63,31 @@ class Startup:
         if not any(part == b'scripts.community_platform_host'
                    or part.endswith(b'/scripts/community_platform_host.py') for part in self.argv):
             raise RuntimeError('PORTAL_ENTRY_CHANGED')
-        self.environment = preflight.environment((proc/'environ').read_bytes())
+        encoded = (proc/'environ').read_bytes()
+        profile = {b'HOME', b'COMMUNITY_F_REPORT_SOCKET'}
+        additions = {}
+        original = []
+        for item in encoded.split(b'\0'):
+            if not item:
+                continue
+            key, separator, value = item.partition(b'=')
+            if key not in profile:
+                original.append(item)
+                continue
+            if not separator or key in additions:
+                raise RuntimeError('DUPLICATE_PORTAL_PROFILE_INPUT')
+            additions[key] = value
+        if additions.keys() != profile:
+            raise RuntimeError('PORTAL_PROFILE_INPUTS_CHANGED')
+        home = Path(os.fsdecode(additions[b'HOME']))
+        report = Path(os.fsdecode(additions[b'COMMUNITY_F_REPORT_SOCKET']))
+        if not home.is_absolute() or home.resolve() != home:
+            raise RuntimeError('PORTAL_HOME_UNTRUSTED')
+        if (not report.is_absolute() or Path('/run') not in report.parents
+                or report.resolve() != report or report.exists() and not report.is_socket()):
+            raise RuntimeError('PORTAL_REPORT_SOCKET_UNTRUSTED')
+        self.environment = preflight.environment(b'\0'.join(original))
+        self.environment.update(additions)
         requested = {}
         names = set()
         for index, argument in enumerate(self.argv):
