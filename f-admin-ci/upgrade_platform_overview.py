@@ -59,3 +59,17 @@ def upgrade_portal_dispatch(source):
     source = _once(source, reads, reads[:-1] + ",'mall_overview')")
     compile(source, 'f-overview-portal-dispatch.py', 'exec')
     return source
+
+
+def upgrade_sender(source):
+    if 'mall_overview' in source:
+        raise ValueError('F overview operation already installed')
+    tree = ast.parse(source)
+    for name in ('send_mall_settings', '_f_send_platform_read'):
+        [node] = [node for node in tree.body if getattr(node, 'name', None) == name]
+        original = ast.get_source_segment(source, node)
+        replacement = _once(original, _READS, _READS[:-1] + ", 'mall_overview')")
+        source = _once(source, original, replacement)
+    source += "\n\nOPERATIONS['mall_overview'] = set()\n"
+    compile(source, 'f-overview-portal-sender.py', 'exec')
+    return source
