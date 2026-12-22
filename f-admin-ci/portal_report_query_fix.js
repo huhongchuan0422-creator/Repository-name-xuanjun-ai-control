@@ -348,7 +348,7 @@ var receiverDirectoryBundleLoaded=true;
  function syncSnapshotTitle(){if(activeIndex===reportIndex&&pageTitle)pageTitle.textContent=(reportRoute==='revenue'?'分账金额列表':reportRoute==='orders'?'订单与结算':reportRoute==='refund'?'退款观察':'分账明细')+(snapshotMode==='detail'?' · 详情':'');}
  const reportColumns=()=>reportRoute==='orders'?['订单号','商家','门店','订单金额','订单状态','操作']:snapshotKind==='refund'?['退款单号','订单号','用户','商家','退款金额','退款状态','退款原因','申请时间','处理时间','操作']:['分账编号','商家订单号','商家','接收方','订单金额','分账金额','微信处理状态','发生时间','操作'];
  function emptyReportTable(message){const table=document.createElement('table'),head=document.createElement('thead'),headRow=document.createElement('tr'),body=document.createElement('tbody'),row=document.createElement('tr'),cell=document.createElement('td');table.className='management-data-table';for(const label of reportColumns()){const th=document.createElement('th');th.scope='col';th.textContent=label;headRow.append(th);}head.append(headRow);cell.colSpan=reportColumns().length;cell.className='report-empty';cell.textContent=message||'当前条件下无记录';row.append(cell);body.append(row);table.append(head,body);reportRows.replaceChildren(table);}
- function snapshotList(){snapshotMode='list';reportCard.hidden=!reportRecord||!['community_earnings','community_orders'].includes(reportRecord.operation);reportNext.hidden=!reportRecord||!['community_earnings','community_orders'].includes(reportRecord.operation)||!reportRecord.result.has_more;reportShow.hidden=true;reportDetail.hidden=false;reportRows.hidden=false;snapshotDetail.hidden=true;snapshotDetail.replaceChildren();reportBack.hidden=true;if(!reportRows.children.length&&!reportHint.textContent)emptyReportTable(reportRecord?'当前条件下无记录':'请先选择社区及查询条件，再点击查询。');syncSnapshotTitle();}
+ function snapshotList(){snapshotMode='list';reportCard.hidden=!reportRecord||!['community_earnings','community_orders'].includes(reportRecord.operation);reportNext.hidden=!reportRecord||!['community_earnings','community_orders','community_refunds'].includes(reportRecord.operation)||!reportRecord.result.has_more;reportShow.hidden=true;reportDetail.hidden=false;reportRows.hidden=false;snapshotDetail.hidden=true;snapshotDetail.replaceChildren();reportBack.hidden=true;if(!reportRows.children.length&&!reportHint.textContent)emptyReportTable(reportRecord?'当前条件下无记录':'请先选择社区及查询条件，再点击查询。');syncSnapshotTitle();}
 
  const money=(value,currency)=>Number.isSafeInteger(value)&&currency==='CNY'?(value<0?'-':'')+'¥'+Math.floor(Math.abs(value)/100)+'.'+String(Math.abs(value)%100).padStart(2,'0')+' CNY':'—';
  const reportValue=value=>value===undefined||value===null||value===''?'—':String(value);
@@ -493,6 +493,8 @@ var receiverDirectoryBundleLoaded=true;
  receiverActions.append(document.getElementById('receiverId').closest('label'),document.getElementById('receiverVersion').closest('label'),document.getElementById('readReceiverRelation'),document.getElementById('bindReceiver'));
  const receiverNotice=document.createElement('p');receiverNotice.textContent='保存后仅影响新分账规则；不会执行资金操作。';receiverActions.append(receiverNotice);
  const receiverReference=receiverQuery.querySelector('#receiverCommunityReference');
+ const receiverWorkspaceField=document.getElementById('receiverWorkspace');
+ receiverWorkspaceField.placeholder='请选择已授权的财务工作区';
  const receiverCommunityLabel=document.createElement('label');receiverCommunityLabel.textContent='社区';
  const receiverCommunitySelect=document.createElement('select');receiverCommunityLabel.append(receiverCommunitySelect);
  receiverCommunityLabel.hidden=true;receiverQuery.prepend(receiverCommunityLabel);
@@ -1522,6 +1524,7 @@ function mountMallPayeeSettings(container, {scene, request, merchants, heading=t
     savedLocator=record?.merchant_locator??'';
     select.value=savedLocator;
     syncControls();
+    status.textContent=byLocator.size===0?'暂无已开通的可用收款商户。':byLocator.has(savedLocator)&&byLocator.size===1?'当前只有一个可用商户，已是现用收款商户。':byLocator.has(savedLocator)?'已选当前收款商户，选择其他可用商户后才可保存。':'';
   }
   async function load(){
     revision=null;
@@ -1534,7 +1537,7 @@ function mountMallPayeeSettings(container, {scene, request, merchants, heading=t
       if(active)status.textContent=error.message;
     }
   }
-  select.addEventListener('change',syncControls);
+  select.addEventListener('change',()=>{syncControls();if(revision!==null)status.textContent=select.value===savedLocator?'已选当前收款商户，无需保存。':select.value?'已选择其他可用商户，请核对后再保存。':'';});
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     const merchant=byLocator.get(select.value);
