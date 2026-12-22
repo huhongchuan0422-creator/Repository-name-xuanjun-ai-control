@@ -64,7 +64,40 @@ class Startup:
         if not any(part == b'scripts.community_platform_host'
                    or part.endswith(b'/scripts/community_platform_host.py') for part in self.argv):
             raise RuntimeError('PORTAL_ENTRY_CHANGED')
-        self.environment = preflight.environment((proc/'environ').read_bytes())
+        encoded = (proc/'environ').read_bytes()
+        profile = {b'HOME', b'COMMUNITY_F_REPORT_SOCKET'}
+        additions = {}
+        original = []
+        for item in encoded.split(b'\0'):
+            if not item:
+                continue
+            key, separator, value = item.partition(b'=')
+            if key not in profile:
+                original.append(item)
+                continue
+            if not separator or key in additions:
+                raise RuntimeError('DUPLICATE_PORTAL_PROFILE_INPUT')
+            additions[key] = value
+        if additions.keys() != profile:
+            raise RuntimeError('PORTAL_PROFILE_INPUTS_CHANGED')
+        home = Path(os.fsdecode(additions[b'HOME']))
+        report = Path(os.fsdecode(additions[b'COMMUNITY_F_REPORT_SOCKET']))
+        if not home.is_absolute() or home.resolve() != home:
+            raise RuntimeError('PORTAL_HOME_UNTRUSTED')
+        if (not report.is_absolute() or Path('/run') not in report.parents
+                or report.resolve() != report or report.exists() and not report.is_socket()):
+            raise RuntimeError('PORTAL_REPORT_SOCKET_UNTRUSTED')
+        self.environment = {}
+        for item in original:
+            key, separator, value = item.partition(b'=')
+            if not separator or key in self.environment:
+                raise RuntimeError('INVALID_PROCESS_ENVIRONMENT')
+            self.environment[key] = value
+        retired = {b'COMMUNITY_SOURCE_SHA', b'LD_LIBRARY_PATH', b'PYTHONUNBUFFERED'}
+        expected = {os.fsencode(key) for key in preflight.ENVS} - retired
+        if self.environment.keys() != expected:
+            raise RuntimeError('PORTAL_ENVIRONMENT_CONTRACT_CHANGED')
+        self.environment.update(additions)
         requested = {}
         names = set()
         for index, argument in enumerate(self.argv):
@@ -185,3 +218,66 @@ class Startup:
         for fd in self.descriptors.values():
             os.close(fd)
         os.close(self.pidfd)
+
+def restore_original_lock_files(lock_module):
+    """Recreate a missing lock file only in its verified original directory."""
+    import ast
+
+    tree = ast.parse(Path(lock_module.__file__).read_bytes())
+    writer = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
+                  and node.name == 'writer_locks')
+    [assignment] = [node.value for node in ast.walk(writer)
+                    if isinstance(node, ast.Assign) and any(
+                        isinstance(target, ast.Name) and target.id == 'directory'
+                        for target in node.targets)]
+    if (not isinstance(assignment, ast.BinOp) or not isinstance(assignment.op, ast.Add)
+            or not isinstance(assignment.left, ast.Constant)
+            or not isinstance(assignment.left.value, str)
+            or not isinstance(assignment.right, ast.Name) or assignment.right.id != 'path'):
+        raise RuntimeError('ORIGINAL_LOCK_DIRECTORY_SCHEMA_CHANGED')
+
+    for name in lock_module.ROOTS:
+        root = Path(assignment.left.value + name)
+        if not root.is_absolute() or root.resolve() != root:
+            raise RuntimeError('ORIGINAL_LOCK_DIRECTORY_UNTRUSTED')
+        try:
+            directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        except FileNotFoundError:
+            raise RuntimeError('ORIGINAL_LOCK_DIRECTORY_MISSING') from None
+        try:
+            info = os.fstat(directory)
+            if info.st_uid != 0 or info.st_mode & 0o022:
+                raise RuntimeError('ORIGINAL_LOCK_DIRECTORY_UNTRUSTED')
+            try:
+                fd = os.open('lock', os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                             0o600, dir_fd=directory)
+            except FileExistsError:
+                continue
+            try:
+                os.fchmod(fd, 0o600)
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        finally:
+            os.close(directory)
+
+def failure_code(error):
+    """Report the release stage without exposing environment or input values."""
+    import traceback
+
+    codes = {
+        'PORTAL_RELEASE_REVERTED': 6,
+        'PORTAL_ROLLBACK_NOT_VERIFIED': 7,
+        'ORIGINAL_LOCK_DIRECTORY_MISSING': 8,
+    }
+    if str(error) in codes:
+        return codes[str(error)]
+    frames = traceback.extract_tb(error.__traceback__)
+    for inner in reversed(frames):
+        if inner.filename == 'portal-protected-startup.py':
+            return 300 + inner.lineno
+        if inner.filename == 'portal-release-transaction.py':
+            return 700 + inner.lineno
+        if Path(inner.filename).name == 'preflight.py':
+            return 500 + inner.lineno
+    return 100 + frames[0].lineno
