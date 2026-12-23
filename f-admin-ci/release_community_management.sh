@@ -86,15 +86,23 @@ try:
         assets={}
         ui=ASSET.rsplit('/',1)[0]
         for asset_index,item in enumerate(edits):
+            stage=400+asset_index*10
             key=item['path']
             path=ROOT/key
             assert path.resolve()==path and path.is_file()
             original=path.read_bytes()
             is_python=key.endswith('.py')
+            source=original.decode().replace('\r\n','\n')
             if not is_python:
                 url=ASSET if path.name=='communities.js' else ui+'/'+path.name
-                assert digest(original)==item['before'] and read_url(url)==original
-            source=original.decode().replace('\r\n','\n')
+                public=read_url(url)
+                stage+=1
+                assert digest(public)==item['before']
+                rebased=re.sub(r"""(["'])(/(?:merchant|community)/[A-Za-z0-9_./-]+)\1""",
+                               lambda match:match[1]+'/community-preview'+match[2]+match[1],source)
+                stage+=1
+                assert public in (original,source.encode(),rebased.encode())
+                source=public.decode().replace('\r\n','\n')
             for edit_index,(before,after) in enumerate(item['edits']):
                 stage=200+asset_index*20+edit_index
                 assert source.count(before)==1
@@ -104,7 +112,7 @@ try:
                 compile(candidate,key,'exec')
             else:
                 assert digest(candidate)==item['after']
-                assets[url]=(original,candidate)
+                assets[url]=(public,candidate)
             metadata=path.stat()
             assert stat.S_ISREG(metadata.st_mode)
             if metadata.st_nlink>1:
