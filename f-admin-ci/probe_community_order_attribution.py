@@ -62,6 +62,7 @@ except Exception as error:
                'community_persistent_runtime.py':700}
     frames=traceback.extract_tb(error.__traceback__)
     module=getattr(error,'name',None)
+    print('F_PORTAL_CONTROLLER_HELPER report_attribution_fault_'+type(error).__name__.lower()+'_'+str(stage))
     if isinstance(error,ImportError) and isinstance(module,str):
         module=module.rsplit('.',1)[-1]
         if re.fullmatch('[a-z_]{1,55}',module):
@@ -90,6 +91,11 @@ def main(candidate_url, digest):
     inodes={'socket:['+line.split()[6]+']' for line in Path('/proc/net/unix').read_text().splitlines()
             if line.endswith(' '+socket)}
     assert any(os.readlink(fd) in inodes for fd in (process/'fd').iterdir())
+    isolated_fields=set(
+        'version center_root runtime_directory application_config principals bindings operations reviewers '
+        'socket_path https_origin nginx_uid nginx_gid community_admin_authority registration_scenes community_grants'.split()
+    )
+    plan={name:value for name,value in plan.items() if name in isolated_fields}
     with urlopen(candidate_url, timeout=8) as stream:
         candidate = stream.read(32769)
     assert len(candidate) <= 32768 and hashlib.sha256(candidate).hexdigest() == digest
@@ -166,7 +172,7 @@ def main(candidate_url, digest):
             wechat, str(shadow/'migration.py')
         ], capture_output=True, timeout=80)
         for line in result.stdout.decode(errors='replace').splitlines():
-            if re.fullmatch(r'F_PORTAL_CONTROLLER_HELPER report_(?:order_attribution_isolated_trial_passed|verified_backfill_count_[0-9]+|verified_backfill_month_[0-9]{4}_[0-9]{2}|attribution_import_[a-z_]{1,55})',line):
+            if re.fullmatch(r'F_PORTAL_CONTROLLER_HELPER report_(?:order_attribution_isolated_trial_passed|verified_backfill_count_[0-9]+|verified_backfill_month_[0-9]{4}_[0-9]{2}|attribution_import_[a-z_]{1,55}|attribution_fault_[a-z_]+_[0-9]+)',line):
                 print(line, flush=True)
             if re.fullmatch(r'F_ASSEMBLY_PHASE HANDOFF RuntimeError [0-9]{1,4}', line):
                 print(line, flush=True)
