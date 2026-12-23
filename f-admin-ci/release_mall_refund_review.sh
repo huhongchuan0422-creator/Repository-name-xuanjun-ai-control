@@ -76,8 +76,8 @@ try:
         assert healthy() and startup.owner(SOCKET)==startup.old
         assert read_url(ASSET)==live
         stage=501
-        patch=read_url(SOURCE+'99fed033da2ce389d4ecb746f22bf07e8aa626af/f-admin-ci/connect_mall_refund_review.py')
-        assert digest(patch)=='b0be2f5abddf77d3ecd2f7e73d70368dc681b194fb4658920038dfa8edef2ed3'
+        patch=read_url(SOURCE+'254fb7e7f18b9a2b02b1047fdb0d56c287399712/f-admin-ci/connect_mall_refund_review.py')
+        assert digest(patch)=='9a36356d8eebdd499e84a9a218ba72c96585389f5010e011d9c600ef514eca32'
         patcher=module(patch,'approved-refund-read-patch.py')
         native=Path('/home/admin/f-0130-test-slot/mall-preflight-NTuLpI/community_mall_settings_bridge.py')
         native_unit='xuanjun-community-f-0130.service'
@@ -87,8 +87,8 @@ try:
         native_before=native.read_bytes()
         native_after=patcher['update_bridge'](native_before.decode(),True).encode()
         compile(native_after,str(native),'exec')
-        edit_bytes=read_url(SOURCE+'c901d523f27aa1d8ac418a5e0ae49ff02d394d56/f-admin-ci/refund_review_page_edit.json')
-        assert digest(edit_bytes)=='689f96dfd060089defc56a12f7908ff76ff396859304eef68b1dce6acbd04b07'
+        edit_bytes=read_url(SOURCE+'254fb7e7f18b9a2b02b1047fdb0d56c287399712/f-admin-ci/refund_review_page_edit.json')
+        assert digest(edit_bytes)=='d4a7d9c1f4f1b9e6c5e10fa211c78c5359623bcb6681adee59b41692741d2af5'
         ui=json.loads(edit_bytes)
         ui_path='demos/community-stage/admin-shell.js'
         shell=ROOT/ui_path
@@ -184,7 +184,7 @@ with sqlite3.connect(uri,uri=True) as db:
         raise SystemExit(22) from None
     if not isinstance(result.get('records'),list) or len(result['records'])<2:
         raise SystemExit(23)
-    if not all(set(row)=={'application_id','reference','status','amount_minor','revision','return_required','review_allowed'} for row in result['records']):
+    if not all(set(row)=={'application_id','reference','status','amount_minor','revision','return_required','return_review_available','review_allowed'} for row in result['records']):
         raise SystemExit(24)
     if not any(row['review_allowed'] is True and row['status']=='SUBMITTED' for row in result['records']):
         raise SystemExit(25)
