@@ -47,11 +47,11 @@ def copy_database(source, target):
 WORKER = """
 import ast
 from datetime import datetime, timezone, timedelta
+import inspect
 import json
 from pathlib import Path
 import runpy
 import sys
-import types
 
 
 def install_isolated_scene_check(source, plan_path):
@@ -84,9 +84,10 @@ def install_isolated_scene_check(source, plan_path):
                 and evidence['requirements']==[]
                 and evidence['authority_ref']==original['authority_ref'])
 
-    file=Path(source)/'scripts'/'community_mini_host_config.py'
-    assert file.resolve()==file
-    original=file.read_bytes()
+    from scripts import community_mini_host_config as config
+    file=Path(config.__file__)
+    assert file.resolve()==Path(source)/'scripts'/'community_mini_host_config.py'
+    original=inspect.getsource(config.validate)
     tree=ast.parse(original,filename=str(file))
     [check]=[node for node in ast.walk(tree) if isinstance(node,ast.If)
              and any(isinstance(item,ast.Raise) and isinstance(item.exc,ast.Call)
@@ -100,14 +101,8 @@ def install_isolated_scene_check(source, plan_path):
         ast.copy_location(node,check.test)
     check.test=ast.copy_location(ast.BoolOp(op=ast.And(),values=[check.test,admitted]),check.test)
     ast.fix_missing_locations(tree)
-    name='scripts.community_mini_host_config'
-    assert name not in sys.modules
-    module=types.ModuleType(name)
-    module.__file__=str(file)
-    module.__package__='scripts'
-    module._isolated_original_mall_realm=original_mall_realm
-    sys.modules[name]=module
-    exec(compile(tree,str(file),'exec'),module.__dict__)
+    config._isolated_original_mall_realm=original_mall_realm
+    exec(compile(ast.unparse(tree),str(file)+':isolated-scene','exec'),config.__dict__)
 
 stage=20
 try:
