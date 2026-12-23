@@ -220,7 +220,7 @@ def main(candidate_url, digest):
         directory_names={item['id']:display[item['name']] for item in approved['records'] if item['name'] in display}
     isolated_fields=set(
         'version center_root runtime_directory application_config principals bindings operations reviewers '
-        'socket_path https_origin nginx_uid nginx_gid community_admin_authority registration_scenes community_grants'.split()
+        'socket_path https_origin nginx_uid nginx_gid community_admin_authority community_grants'.split()
     )
     plan={name:value for name,value in plan.items() if name in isolated_fields}
     with urlopen(candidate_url, timeout=8) as stream:
