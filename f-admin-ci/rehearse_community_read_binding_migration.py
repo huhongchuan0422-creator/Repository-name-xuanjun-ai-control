@@ -144,7 +144,8 @@ def main(candidate_url, digest):
         plan['socket_path'] = str(shadow / 'unserved.sock')
         application = json.loads(Path(plan['application_config']).read_bytes())
         for name, original in application['stores'].items():
-            clone = Path(plan['runtime_directory']) / Path(original).name
+            field = 'center_root' if name == 'center' else 'runtime_directory'
+            clone = Path(plan[field]) / Path(original).name
             assert clone.is_file()
             application['stores'][name] = str(clone)
         plan['application_config'] = str(shadow/'application.json')
