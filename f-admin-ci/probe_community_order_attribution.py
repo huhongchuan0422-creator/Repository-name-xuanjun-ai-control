@@ -27,6 +27,7 @@ def copy_database(source, target):
 
 WORKER = """
 from datetime import datetime, timezone, timedelta
+from pathlib import Path
 import runpy
 import sys
 
@@ -42,7 +43,6 @@ try:
     with PlatformHost.open(plan_path, keys, wechat) as host:
         stage=22
         import json
-        from pathlib import Path
         scenes=json.loads(Path(host.plan['application_config']).read_bytes())['scenes']
         project=scenes['f-love-mall']['project']
         order_db=host.persistence.runtime.demo.db
