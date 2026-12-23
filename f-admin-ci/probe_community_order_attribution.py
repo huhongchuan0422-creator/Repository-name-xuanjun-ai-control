@@ -32,8 +32,10 @@ import sys
 
 stage=20
 try:
-    source, plan_path, keys, wechat, candidate = sys.argv[1:]
+    source, native_source, plan_path, keys, wechat, candidate = sys.argv[1:]
     sys.path.insert(0, source)
+    import scripts
+    scripts.__path__=[*scripts.__path__,str(Path(native_source)/'scripts')]
     from scripts.community_platform_host import PlatformHost
     api=runpy.run_path(candidate)
     stage=21
@@ -67,7 +69,9 @@ except Exception as error:
 
 def main(candidate_url, digest):
     process = listener()
-    ROOT=(process/'cwd').resolve(strict=True)
+    native_source=(process/'cwd').resolve(strict=True)
+    ROOT=Path('/var/lib/xuanjun-community-preview/native-test-20261121/app-aliyun-relay-20261121')
+    assert ROOT.resolve()==ROOT and (ROOT/'scripts/community_platform_host.py').is_file()
     uid, gid = process.stat().st_uid, process.stat().st_gid
     assert uid > 0 and gid > 0
     argv = [os.fsdecode(part) for part in (process / 'cmdline').read_bytes().split(b'\0') if part]
@@ -152,7 +156,7 @@ def main(candidate_url, digest):
             '--property=ReadWritePaths='+str(shadow), '--property=WorkingDirectory='+str(ROOT),
             '--property=UMask=0077', *mounts, '/usr/bin/python3.11', '-IB',
             str(shadow/'drop_uid.py'), str(uid), str(gid),
-            argv[0], '-IB', str(shadow/'rehearse.py'), str(ROOT), str(shadow/'plan.json'), keys,
+            argv[0], '-IB', str(shadow/'rehearse.py'), str(ROOT), str(native_source), str(shadow/'plan.json'), keys,
             wechat, str(shadow/'migration.py')
         ], capture_output=True, timeout=80)
         for line in result.stdout.decode(errors='replace').splitlines():
