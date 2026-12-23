@@ -19,6 +19,25 @@ def listener():
     return Path('/proc')/str(pid)
 
 
+def verified_portal_interpreter(root):
+    socket = '/run/xuanjun-community-preview/preview.sock'
+    inodes = {'socket:[' + row.split()[6] + ']'
+              for row in Path('/proc/net/unix').read_text().splitlines() if row.endswith(' '+socket)}
+    owners=[]
+    for process in Path('/proc').glob('[0-9]*'):
+        try:
+            if (process/'cwd').resolve()==root and any(
+                os.readlink(fd) in inodes for fd in (process/'fd').iterdir()
+            ):
+                owners.append(process)
+        except OSError:
+            continue
+    [owner]=owners
+    interpreter=Path(os.fsdecode((owner/'cmdline').read_bytes().split(b'\0',1)[0]))
+    assert interpreter.is_absolute() and interpreter.resolve(strict=True)==(owner/'exe').resolve(strict=True)
+    return str(interpreter)
+
+
 def copy_database(source, target):
     with sqlite3.connect(source.resolve(strict=True).as_uri() + '?mode=ro', uri=True, timeout=5) as before:
         with sqlite3.connect(target, timeout=5) as after:
@@ -79,6 +98,7 @@ def main(candidate_url, digest):
     native_source=(process/'cwd').resolve(strict=True)
     ROOT=Path('/var/lib/xuanjun-community-preview/native-test-20261121/app-aliyun-relay-20261121')
     assert ROOT.resolve()==ROOT and (ROOT/'scripts/community_platform_host.py').is_file()
+    interpreter=verified_portal_interpreter(ROOT)
     uid, gid = process.stat().st_uid, process.stat().st_gid
     assert uid > 0 and gid > 0
     argv = [os.fsdecode(part) for part in (process / 'cmdline').read_bytes().split(b'\0') if part]
@@ -168,7 +188,7 @@ def main(candidate_url, digest):
             '--property=ReadWritePaths='+str(shadow), '--property=WorkingDirectory='+str(ROOT),
             '--property=UMask=0077', *mounts, '/usr/bin/python3.11', '-IB',
             str(shadow/'drop_uid.py'), str(uid), str(gid),
-            argv[0], '-IB', str(shadow/'rehearse.py'), str(ROOT), str(native_source), str(shadow/'plan.json'), keys,
+            interpreter, '-IB', str(shadow/'rehearse.py'), str(ROOT), str(native_source), str(shadow/'plan.json'), keys,
             wechat, str(shadow/'migration.py')
         ], capture_output=True, timeout=80)
         for line in result.stdout.decode(errors='replace').splitlines():
