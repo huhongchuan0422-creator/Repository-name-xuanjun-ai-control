@@ -73,6 +73,9 @@ try:
         authority = host.center.community_admin_authority
         assert all(authority.authority(uid)==dict(record, manifest_sha=authority.manifest_sha,
                    scope_binding_sha=authority.scope_binding_sha) for uid, record in records.items())
+        assert {'platform_community_directory', 'platform_community_finance'} <= {
+            item['workspace'] for item in api['directory_session_workspaces'](host.center, authority.authority(root))
+        }
         stage=24
         assert api['migrate_directory_authority'](host.center, next_config, config, runtime, principals,
             root, existing_reads_only=True, rollback_existing_reads=True)==len(records)
