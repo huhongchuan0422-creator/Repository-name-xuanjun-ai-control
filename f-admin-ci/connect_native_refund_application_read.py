@@ -21,19 +21,29 @@ def _f_platform_read_refund_applications(binding, grant, params):
 
 def _add_read_tuples(source, function):
     block = ast.get_source_segment(source, function)
-    count = 0
-
-    def update(match):
-        nonlocal count
-        names = ast.literal_eval(match.group())
-        if isinstance(names, tuple) and 'mall_orders' in names and set(names) <= READERS:
-            count += 1
-            return repr((*names, OP))
-        return match.group()
-
-    updated = re.sub(r"\((?:\s*'[a-z_]+'\s*,)+\s*'[a-z_]+'\s*\)", update, block)
-    if not count:
+    tree = ast.parse(block)
+    anchors = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Tuple, ast.Set, ast.List)):
+            continue
+        if not all(isinstance(item, ast.Constant) and isinstance(item.value, str) for item in node.elts):
+            continue
+        names = tuple(item.value for item in node.elts)
+        if 'mall_orders' not in names or not set(names) & {'mall_customers', 'mall_merchants', 'mall_overview'}:
+            continue
+        old = ast.get_source_segment(block, node)
+        if isinstance(node, ast.Tuple):
+            updated = repr((*names, OP))
+        elif isinstance(node, ast.List):
+            updated = repr([*names, OP])
+        else:
+            updated = '{' + ', '.join(map(repr, (*names, OP))) + '}'
+        anchors.append((old, updated))
+    if not anchors:
         raise ValueError('MISSING_SCOPED_F_READ_TUPLE')
+    updated = block
+    for old, replacement in dict(anchors).items():
+        updated = updated.replace(old, replacement)
     return source.replace(block, updated, 1)
 
 
