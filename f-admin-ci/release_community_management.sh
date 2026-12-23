@@ -85,7 +85,7 @@ try:
         manifest={}
         assets={}
         ui=ASSET.rsplit('/',1)[0]
-        for item in edits:
+        for asset_index,item in enumerate(edits):
             key=item['path']
             path=ROOT/key
             assert path.resolve()==path and path.is_file()
@@ -95,7 +95,8 @@ try:
                 url=ui+'/'+path.name
                 assert digest(original)==item['before'] and read_url(url)==original
             source=original.decode().replace('\r\n','\n')
-            for before,after in item['edits']:
+            for edit_index,(before,after) in enumerate(item['edits']):
+                stage=200+asset_index*20+edit_index
                 assert source.count(before)==1
                 source=source.replace(before,after,1)
             candidate=source.encode()
@@ -147,11 +148,13 @@ try:
                 startup.verify_old()
                 assert healthy()
             assert all(read_url(url)==original for url,(original,_) in assets.items())
+        stage=1
         release.apply(verify_old,startup.signal_old,lambda:startup.wait_old(35),startup.start,
                       startup.stop_candidate,verify_candidate,verify_restored)
     stage=0
 except Exception as fault:
-    stage=adapter.get('failure_code',lambda e:100+e.__traceback__.tb_lineno)(fault)
+    if stage == 1:
+        stage=adapter.get('failure_code',lambda e:100+e.__traceback__.tb_lineno)(fault)
 finally:
     Path(__file__).with_name('receipt').write_text(str(stage))
     if startup is not None:startup.close()
