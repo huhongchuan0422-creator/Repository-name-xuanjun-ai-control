@@ -80,8 +80,17 @@ try:
         assert all(host.center.community_admin_authority.authority(uid)==record
                    for uid, record in records.items())
     print('F_PORTAL_CONTROLLER_HELPER report_authority_native_migration_and_rollback_passed')
-except Exception:
-    print('F_ASSEMBLY_PHASE HANDOFF RuntimeError', stage)
+except Exception as error:
+    import traceback
+    trace = traceback.extract_tb(error.__traceback__)
+    files = {
+        'community_platform_host.py': 300,
+        'community_mini_host_config.py': 500,
+        'community_persistent_runtime.py': 700,
+    }
+    pinpoint = next((files[Path(frame.filename).name]+frame.lineno for frame in reversed(trace)
+                     if Path(frame.filename).name in files), stage)
+    print('F_ASSEMBLY_PHASE HANDOFF RuntimeError', pinpoint)
     raise SystemExit(1)
 """
 
@@ -167,7 +176,7 @@ def main(candidate_url, digest):
         for line in result.stdout.decode(errors='replace').splitlines():
             if line == 'F_PORTAL_CONTROLLER_HELPER report_authority_native_migration_and_rollback_passed':
                 print(line, flush=True)
-            if line in {f'F_ASSEMBLY_PHASE HANDOFF RuntimeError {index}' for index in range(20,25)}:
+            if re.fullmatch(r'F_ASSEMBLY_PHASE HANDOFF RuntimeError [0-9]{1,4}', line):
                 print(line, flush=True)
         if result.returncode and b'F_ASSEMBLY_PHASE' not in result.stdout:
             tail = result.stderr.decode(errors='replace')
