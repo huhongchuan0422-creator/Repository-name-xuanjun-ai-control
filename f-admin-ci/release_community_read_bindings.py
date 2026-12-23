@@ -74,7 +74,11 @@ def run(revision, worker_pin, migration_pin):
     adapter['restore_original_lock_files'](original_locks)
     with original_locks.writer_locks():
         stage=10
-        startup=adapter['Startup'](ROOT,SOCKET,controller['socket_owner'],preflight)
+        try:
+            startup=adapter['Startup'](ROOT,SOCKET,controller['socket_owner'],preflight)
+        except Exception as fault:
+            stage=adapter['failure_code'](fault)
+            raise
         try:
             release(startup,worker,migration)
         finally:
