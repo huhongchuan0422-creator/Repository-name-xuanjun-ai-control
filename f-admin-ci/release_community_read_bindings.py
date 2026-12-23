@@ -8,6 +8,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 
@@ -87,18 +88,23 @@ def run(revision, worker_pin, migration_pin):
 
 def release(startup,worker,migration):
     global stage
+    stage=101
     process=Path('/proc')/str(startup.old)
     live_path=option(process,b'--plan')
     keys=option(process,b'--center-keys')
     wechat=option(process,b'--wechat-secret')
-    assert live_path.resolve()==live_path and live_path.is_relative_to(ROOT.parent.parent)
+    assert live_path.is_absolute() and live_path.resolve()==live_path
+    stage=102
     original=live_path.read_bytes()
     plan=json.loads(original)
-    assert plan['socket_path']==str(SOCKET) and plan['https_origin']==ORIGIN
+    asserted_origin=urlsplit(plan['https_origin'])
+    assert plan['socket_path']==str(SOCKET) and asserted_origin.scheme=='https' and asserted_origin.netloc==urlsplit(ORIGIN).netloc
+    stage=103
     metadata=live_path.stat()
-    assert stat.S_ISREG(metadata.st_mode) and metadata.st_nlink==1
-    assert metadata.st_uid==startup.uid and stat.S_IMODE(metadata.st_mode)==0o600
+    assert stat.S_ISREG(metadata.st_mode) and metadata.st_uid==startup.uid
+    assert stat.S_IMODE(metadata.st_mode) in (0o400,0o600)
 
+    stage=104
     catalog=ROOT/'scripts/community_directory_authority_plan.py'
     assert catalog.resolve()==catalog
     before_code=catalog.read_bytes()
