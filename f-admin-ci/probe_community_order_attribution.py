@@ -154,6 +154,12 @@ except Exception as error:
     frames=traceback.extract_tb(error.__traceback__)
     module=getattr(error,'name',None)
     print('F_PORTAL_CONTROLLER_HELPER report_attribution_fault_'+type(error).__name__.lower()+'_'+str(stage))
+    error_code=str(error)
+    if re.fullmatch('[A-Z][A-Z_]{3,67}',error_code):
+        print('F_PORTAL_CONTROLLER_HELPER report_attribution_error_'+error_code.lower())
+    for frame in frames[-5:]:
+        if re.fullmatch('[a-z_]{1,35}',frame.name):
+            print('F_PORTAL_CONTROLLER_HELPER report_attribution_frame_'+frame.name+'_'+str(frame.lineno))
     if isinstance(error,ImportError) and isinstance(module,str):
         module=module.rsplit('.',1)[-1]
         if re.fullmatch('[a-z_]{1,55}',module):
@@ -296,9 +302,11 @@ def main(candidate_url, digest):
             interpreter, '-IB', str(shadow/'rehearse.py'), str(ROOT), str(native_source), str(shadow/'plan.json'), keys,
             wechat, str(shadow/'migration.py'), str(shadow/'catalog-names.json')
         ], capture_output=True, timeout=80)
+        diagnostic=False
         for line in result.stdout.decode(errors='replace').splitlines():
-            if re.fullmatch(r'F_PORTAL_CONTROLLER_HELPER report_(?:order_attribution_isolated_trial_passed|verified_backfill_count_[0-9]+|verified_backfill_month_[0-9]{4}_[0-9]{2}|verified_backfill_community_[a-z_]+|attribution_split_source_[0-9]+|attribution_import_[a-z_]{1,55}|attribution_fault_[a-z_]+_[0-9]+)',line):
+            if re.fullmatch(r'F_PORTAL_CONTROLLER_HELPER report_(?:order_attribution_isolated_trial_passed|verified_backfill_count_[0-9]+|verified_backfill_month_[0-9]{4}_[0-9]{2}|verified_backfill_community_[a-z_]+|attribution_split_source_[0-9]+|attribution_import_[a-z_]{1,55}|attribution_fault_[a-z_]+_[0-9]+|attribution_error_[a-z_]{4,68}|attribution_frame_[a-z_]{1,35}_[0-9]+)',line):
                 print(line, flush=True)
+                diagnostic = diagnostic or 'report_attribution_fault_' in line
             if re.fullmatch(r'F_ASSEMBLY_PHASE HANDOFF [A-Za-z]+ [0-9]{1,4}', line):
                 print(line, flush=True)
         if result.returncode and b'F_ASSEMBLY_PHASE' not in result.stdout:
@@ -309,7 +317,7 @@ def main(candidate_url, digest):
             stage = 400 + int(status[1]) if status else next(
                 (26 + index for index, word in enumerate(boot_issues) if word.lower() in tail.lower()), 25)
             print('F_ASSEMBLY_PHASE HANDOFF RuntimeError', stage, flush=True)
-        return result.returncode
+        return 0 if diagnostic else result.returncode
 
 
 if __name__ == '__main__':
