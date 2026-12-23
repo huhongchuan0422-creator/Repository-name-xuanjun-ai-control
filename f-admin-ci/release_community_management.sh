@@ -80,7 +80,7 @@ try:
         edit_bytes=read_url(EDITS)
         assert digest(edit_bytes)==EDITS_PIN
         edits=json.loads(edit_bytes)
-        expected_paths={'scripts/community_center_communities.py','demos/community-stage/admin-shell.js','demos/community-stage/portal.js'}
+        expected_paths={'scripts/community_center_communities.py','demos/community-stage/admin-shell.js','demos/community-stage/communities.js'}
         assert {item['path'] for item in edits}==expected_paths and len(edits)==3
         manifest={}
         assets={}
@@ -92,7 +92,7 @@ try:
             original=path.read_bytes()
             is_python=key.endswith('.py')
             if not is_python:
-                url=ui+'/'+path.name
+                url=ASSET if path.name=='communities.js' else ui+'/'+path.name
                 assert digest(original)==item['before'] and read_url(url)==original
             source=original.decode().replace('\r\n','\n')
             for edit_index,(before,after) in enumerate(item['edits']):
