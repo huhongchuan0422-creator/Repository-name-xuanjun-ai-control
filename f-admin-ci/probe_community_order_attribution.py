@@ -56,10 +56,16 @@ try:
     print('F_PORTAL_CONTROLLER_HELPER report_order_attribution_isolated_trial_passed')
 except Exception as error:
     import pathlib
+    import re
     import traceback
     filenames={'community_platform_host.py':300,'community_mini_host_config.py':500,
                'community_persistent_runtime.py':700}
     frames=traceback.extract_tb(error.__traceback__)
+    module=getattr(error,'name',None)
+    if isinstance(error,ImportError) and isinstance(module,str):
+        module=module.rsplit('.',1)[-1]
+        if re.fullmatch('[a-z_]{1,55}',module):
+            print('F_PORTAL_CONTROLLER_HELPER report_attribution_import_'+module)
     number=next((filenames[pathlib.Path(frame.filename).name]+frame.lineno for frame in reversed(frames)
                  if pathlib.Path(frame.filename).name in filenames),stage)
     print('F_ASSEMBLY_PHASE HANDOFF RuntimeError',number)
@@ -160,7 +166,7 @@ def main(candidate_url, digest):
             wechat, str(shadow/'migration.py')
         ], capture_output=True, timeout=80)
         for line in result.stdout.decode(errors='replace').splitlines():
-            if re.fullmatch(r'F_PORTAL_CONTROLLER_HELPER report_(?:order_attribution_isolated_trial_passed|verified_backfill_count_[0-9]+|verified_backfill_month_[0-9]{4}_[0-9]{2})',line):
+            if re.fullmatch(r'F_PORTAL_CONTROLLER_HELPER report_(?:order_attribution_isolated_trial_passed|verified_backfill_count_[0-9]+|verified_backfill_month_[0-9]{4}_[0-9]{2}|attribution_import_[a-z_]{1,55})',line):
                 print(line, flush=True)
             if re.fullmatch(r'F_ASSEMBLY_PHASE HANDOFF RuntimeError [0-9]{1,4}', line):
                 print(line, flush=True)

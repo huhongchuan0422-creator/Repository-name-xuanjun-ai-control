@@ -2,12 +2,31 @@
 
 import hashlib
 import json
+import re
 
-from scripts.community_merchant_affiliation import merchant_affiliation, order_affiliation, record_order_affiliation
 from scripts.community_merchant_contract import scope as validate_scope, valid_id
 from scripts.community_order_provider_projection import provider_evidence
 from scripts.community_order_store import state
 from scripts.pr122_customer_core import canonical
+
+
+def original_affiliation(center, project, identity, key):
+    row=center.db.execute(
+        'SELECT payload FROM links WHERE channel=? AND subject_idx=? AND project=? AND active=1',
+        ('COMMUNITY_MERCHANT_AFFILIATION_V1',key,project),
+    ).fetchone()
+    if row is None:
+        return None
+    record=json.loads(center.decrypt(row[0],'merchant-community:'+key))
+    community=record.get('community_id')
+    if (record.get('scope')!=identity or not isinstance(community,str)
+            or not re.fullmatch(r'co_[a-f0-9]{32}',community)):
+        raise ValueError('MERCHANT_COMMUNITY_INTEGRITY_CONFLICT')
+    return community
+
+
+def index_key(identity,reference):
+    return hashlib.sha256(canonical([identity,reference])).hexdigest()
 
 
 def signed_payment_time(db, identity, reference, order):
@@ -51,13 +70,12 @@ def candidates(center, order_db, project):
         created = value.get('created_at')
         if type(created) is not int or created <= 0:
             continue
-        affiliation = merchant_affiliation(center,project,identity)
-        if affiliation is None:
+        audit_key=hashlib.sha256(canonical(identity)).hexdigest()
+        community=original_affiliation(center,project,identity,audit_key)
+        if community is None:
             continue
-        community = affiliation['community_id']
         if value.get('merchant_community_id',community)!=community:
             raise ValueError('ORIGINAL_ORDER_AFFILIATION_CONFLICT')
-        audit_key=hashlib.sha256(canonical(identity)).hexdigest()
         opening=center.db.execute(
             'SELECT MIN(at) FROM audit WHERE project=? AND event=? AND object_id=?',
             (project,'MERCHANT_OPENING_COMMUNITY_RECORDED',audit_key),
@@ -74,9 +92,12 @@ def candidates(center, order_db, project):
         paid_at=signed_payment_time(order_db,identity,reference,order)
         if paid_at is None or paid_at < created:
             continue
-        prior=order_affiliation(center,project,identity,reference)
+        attribution=index_key(identity,reference)
+        prior=center.db.execute('SELECT payload,active FROM links WHERE channel=? AND subject_idx=? AND project=?',
+                                ('COMMUNITY_ORDER_ATTRIBUTION_V1',attribution,project)).fetchone()
         if prior is not None:
-            if prior!=community:
+            stored=json.loads(center.decrypt(prior[0],'merchant-order-community:'+attribution))
+            if not prior[1] or stored!=dict(scope=identity,reference=reference,merchant_community_id=community):
                 raise ValueError('ORIGINAL_ORDER_AFFILIATION_CONFLICT')
             continue
         yield identity,reference,owner,community,paid_at
@@ -88,6 +109,9 @@ def apply(center, order_db, project, expected_count):
         if len(selected)!=expected_count:
             raise ValueError('COMMUNITY_ORDER_ATTRIBUTION_COUNT_CHANGED')
         for identity,reference,owner,community,_ in selected:
-            if record_order_affiliation(center,project,identity,reference,owner)!=community:
-                raise ValueError('ORIGINAL_ORDER_AFFILIATION_CONFLICT')
+            key=index_key(identity,reference)
+            record=dict(scope=identity,reference=reference,merchant_community_id=community)
+            center.db.execute('INSERT INTO links VALUES(?,?,?,?,?,1)',
+                              ('COMMUNITY_ORDER_ATTRIBUTION_V1',key,owner,project,
+                               center.encrypt(canonical(record),'merchant-order-community:'+key)))
         return len(selected)
