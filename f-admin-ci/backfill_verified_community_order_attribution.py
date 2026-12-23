@@ -53,7 +53,29 @@ def signed_payment_time(db, identity, reference, order):
     return next(iter(times), None)
 
 
-def candidates(center, order_db, project):
+def original_reservations(center, project):
+    for key, owner, payload in center.db.execute(
+        'SELECT subject_idx,user_id,payload FROM links WHERE channel=? AND project=? AND active=1',
+        ('COMMUNITY_ORDER', project),
+    ):
+        value=json.loads(center.decrypt(payload,'community-order:'+key))
+        if not isinstance(value,dict) or set(value)!={'scope','reference','amount_minor'}:
+            continue
+        identity,reference=value['scope'],value['reference']
+        if not isinstance(identity,dict) or not valid_id(reference):
+            continue
+        validate_scope(identity)
+        if center.idx('community-order:'+canonical([identity,reference]).decode())!=key:
+            raise ValueError('ORIGINAL_ORDER_BINDING_MISMATCH')
+        recorded=[row[0] for row in center.db.execute(
+            'SELECT at FROM audit WHERE project=? AND actor=? AND event=? AND object_id=?',
+            (project,owner,'COMMUNITY_ORDER_RESERVED',key),
+        )]
+        if len(recorded)>1:
+            raise ValueError('ORIGINAL_ORDER_RESERVATION_TIME_CONFLICT')
+        if recorded:
+            yield identity,reference,owner,dict(value,created_at=recorded[0],currency='CNY')
+
     for key, owner, payload in center.db.execute(
         'SELECT subject_idx,user_id,payload FROM links WHERE channel=? AND project=? AND active=1',
         ('COMMUNITY_COMMERCE_V1', project),
@@ -66,6 +88,15 @@ def candidates(center, order_db, project):
             continue
         validate_scope(identity)
         if hashlib.sha256(canonical([identity,'ORDER',reference])).hexdigest()!=key or value.get('user_id')!=owner:
+            continue
+        yield identity,reference,owner,value
+
+
+def candidates(center, order_db, project):
+    seen=set()
+    for identity,reference,owner,value in original_reservations(center,project):
+        attribution=index_key(identity,reference)
+        if attribution in seen:
             continue
         created = value.get('created_at')
         if type(created) is not int or created <= 0:
@@ -92,7 +123,6 @@ def candidates(center, order_db, project):
         paid_at=signed_payment_time(order_db,identity,reference,order)
         if paid_at is None or paid_at < created:
             continue
-        attribution=index_key(identity,reference)
         prior=center.db.execute('SELECT payload,active FROM links WHERE channel=? AND subject_idx=? AND project=?',
                                 ('COMMUNITY_ORDER_ATTRIBUTION_V1',attribution,project)).fetchone()
         if prior is not None:
@@ -100,6 +130,7 @@ def candidates(center, order_db, project):
             if not prior[1] or stored!=dict(scope=identity,reference=reference,merchant_community_id=community):
                 raise ValueError('ORIGINAL_ORDER_AFFILIATION_CONFLICT')
             continue
+        seen.add(attribution)
         yield identity,reference,owner,community,paid_at
 
 

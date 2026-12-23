@@ -111,7 +111,7 @@ def install_isolated_scene_check(source, plan_path):
 
 stage=20
 try:
-    source, native_source, plan_path, keys, wechat, candidate = sys.argv[1:]
+    source, native_source, plan_path, keys, wechat, candidate, directory = sys.argv[1:]
     sys.path.insert(0, source)
     import scripts
     scripts.__path__=[*scripts.__path__,str(Path(native_source)/'scripts')]
@@ -126,6 +126,14 @@ try:
         order_db=host.persistence.runtime.demo.db
         matches=list(api['candidates'](host.center,order_db,project))
         print('F_PORTAL_CONTROLLER_HELPER report_verified_backfill_count_'+str(len(matches)),flush=True)
+        names=json.loads(Path(directory).read_bytes())
+        for county in sorted({names.get(row[-2],'unlisted') for row in matches}):
+            print('F_PORTAL_CONTROLLER_HELPER report_verified_backfill_community_'+county,flush=True)
+        split_rows=host.center.db.execute(
+            'SELECT count(*) FROM links WHERE channel=? AND project=? AND active=1',
+            ('COMMUNITY_PROVIDER_ACTION',project),
+        ).fetchone()[0]
+        print('F_PORTAL_CONTROLLER_HELPER report_attribution_split_source_'+str(split_rows),flush=True)
         for month in sorted({datetime.fromtimestamp(row[-1],timezone(timedelta(hours=8))).strftime('%Y_%m') for row in matches}):
             print('F_PORTAL_CONTROLLER_HELPER report_verified_backfill_month_'+month,flush=True)
         stage=23
@@ -174,6 +182,23 @@ def main(candidate_url, digest):
     inodes={'socket:['+line.split()[6]+']' for line in Path('/proc/net/unix').read_text().splitlines()
             if line.endswith(' '+socket)}
     assert any(os.readlink(fd) in inodes for fd in (process/'fd').iterdir())
+    catalog_config={}
+    for item in (process/'environ').read_bytes().split(b'\0'):
+        key,sep,value=item.partition(b'=')
+        if sep and key in (b'F_ONBOARDING_COMMUNITY_DIRECTORY',b'F_ONBOARDING_COMMUNITY_TENANT',
+                           b'F_ONBOARDING_COMMUNITY_PROJECT'):
+            catalog_config[key]=os.fsdecode(value)
+    directory_names={}
+    if len(catalog_config)==3:
+        catalog=Path(catalog_config[b'F_ONBOARDING_COMMUNITY_DIRECTORY'])
+        assert catalog.resolve()==catalog and catalog.is_file()
+        info=catalog.stat()
+        assert info.st_uid==0 and not info.st_mode&0o022 and 0<info.st_size<=262144
+        approved=json.loads(catalog.read_bytes())
+        assert approved['version']==1 and approved['tenant']==catalog_config[b'F_ONBOARDING_COMMUNITY_TENANT']
+        assert approved['project']==catalog_config[b'F_ONBOARDING_COMMUNITY_PROJECT']
+        display={'春和社区':'chunhe','清和社区':'qinghe','社区1':'community_one'}
+        directory_names={item['id']:display[item['name']] for item in approved['records'] if item['name'] in display}
     isolated_fields=set(
         'version center_root runtime_directory application_config principals bindings operations reviewers '
         'socket_path https_origin nginx_uid nginx_gid community_admin_authority registration_scenes community_grants'.split()
@@ -231,6 +256,7 @@ def main(candidate_url, digest):
         files = {
             'plan.json': json.dumps(plan).encode(),
             'application.json': json.dumps(application).encode(),
+            'catalog-names.json': json.dumps(directory_names).encode(),
             'migration.py': candidate,
             'rehearse.py': WORKER.encode(),
             'drop_uid.py': (
@@ -255,10 +281,10 @@ def main(candidate_url, digest):
             '--property=UMask=0077', *mounts, '/usr/bin/python3.11', '-IB',
             str(shadow/'drop_uid.py'), str(uid), str(gid),
             interpreter, '-IB', str(shadow/'rehearse.py'), str(ROOT), str(native_source), str(shadow/'plan.json'), keys,
-            wechat, str(shadow/'migration.py')
+            wechat, str(shadow/'migration.py'), str(shadow/'catalog-names.json')
         ], capture_output=True, timeout=80)
         for line in result.stdout.decode(errors='replace').splitlines():
-            if re.fullmatch(r'F_PORTAL_CONTROLLER_HELPER report_(?:order_attribution_isolated_trial_passed|verified_backfill_count_[0-9]+|verified_backfill_month_[0-9]{4}_[0-9]{2}|attribution_import_[a-z_]{1,55}|attribution_fault_[a-z_]+_[0-9]+)',line):
+            if re.fullmatch(r'F_PORTAL_CONTROLLER_HELPER report_(?:order_attribution_isolated_trial_passed|verified_backfill_count_[0-9]+|verified_backfill_month_[0-9]{4}_[0-9]{2}|verified_backfill_community_[a-z_]+|attribution_split_source_[0-9]+|attribution_import_[a-z_]{1,55}|attribution_fault_[a-z_]+_[0-9]+)',line):
                 print(line, flush=True)
             if re.fullmatch(r'F_ASSEMBLY_PHASE HANDOFF [A-Za-z]+ [0-9]{1,4}', line):
                 print(line, flush=True)
