@@ -62,23 +62,27 @@ def install_isolated_scene_check(source, plan_path):
     expected_tenant=plan['bindings'][scene['principal']]['tenant_id']
 
     def original_mall_realm(center, row, tenant):
-        if (row is None or tenant!=expected_tenant or row['tenant']!=tenant
-                or row['id']!=expected_project or row['active']!=1
-                or row['revision']!=1 or row['owner']!='system_community_platform'):
+        if row is None or tenant!=expected_tenant or row['tenant']!=tenant or row['active']!=1:
+            return False
+        original=center.db.execute('SELECT * FROM projects WHERE id=?',(expected_project,)).fetchone()
+        if (original is None or original['tenant']!=tenant or original['active']!=1
+                or original['revision']!=1 or original['owner']!='system_community_platform'):
+            return False
+        if 'id' in row.keys() and row['id']!=expected_project:
             return False
         prior=center.db.execute('SELECT payload FROM project_history WHERE project=? AND revision=1',
                                 (expected_project,)).fetchone()
-        if prior is None or prior[0]!=row['payload'] or not row['authority_ref']:
+        if prior is None or prior[0]!=original['payload'] or not original['authority_ref']:
             return False
         try:
-            evidence=json.loads(center.decrypt(row['payload'],'project:'+expected_project))
+            evidence=json.loads(center.decrypt(original['payload'],'project:'+expected_project))
         except (TypeError,ValueError):
             return False
         return (isinstance(evidence,dict) and set(evidence)=={'kind','source','title','requirements','authority_ref'}
                 and evidence['kind']=='COMMUNITY_PLATFORM_REALM'
                 and evidence['source']=='OWNER_APPROVED_FIRST_INSTALL'
                 and evidence['requirements']==[]
-                and evidence['authority_ref']==row['authority_ref'])
+                and evidence['authority_ref']==original['authority_ref'])
 
     file=Path(source)/'scripts'/'community_mini_host_config.py'
     assert file.resolve()==file
@@ -90,8 +94,10 @@ def install_isolated_scene_check(source, plan_path):
                              for arg in item.exc.args) for item in node.body)]
     assert {'row','principal','runtime'}<={item.id for item in ast.walk(check.test) if isinstance(item,ast.Name)}
     admitted=ast.parse(
-        "not (scene=='f-love-mall' and _isolated_original_mall_realm(center,row,runtime.bindings[principal]['tenant_id']))",
+        "not _isolated_original_mall_realm(center,row,runtime.bindings[principal]['tenant_id'])",
         mode='eval').body
+    for node in ast.walk(admitted):
+        ast.copy_location(node,check.test)
     check.test=ast.copy_location(ast.BoolOp(op=ast.And(),values=[check.test,admitted]),check.test)
     ast.fix_missing_locations(tree)
     name='scripts.community_mini_host_config'
@@ -141,7 +147,11 @@ except Exception as error:
             print('F_PORTAL_CONTROLLER_HELPER report_attribution_import_'+module)
     number=next((filenames[pathlib.Path(frame.filename).name]+frame.lineno for frame in reversed(frames)
                  if pathlib.Path(frame.filename).name in filenames),stage)
-    print('F_ASSEMBLY_PHASE HANDOFF RuntimeError',number)
+    kind=type(error).__name__
+    allowed={'AssertionError','ValueError','SyntaxError','StopIteration','NameError','KeyError',
+             'FileNotFoundError','FileExistsError','ImportError','ModuleNotFoundError','PermissionError',
+             'AttributeError','IndexError','TypeError','RuntimeError'}
+    print('F_ASSEMBLY_PHASE HANDOFF',kind if kind in allowed else 'RuntimeError',number)
     raise SystemExit(1)
 """
 
@@ -250,7 +260,7 @@ def main(candidate_url, digest):
         for line in result.stdout.decode(errors='replace').splitlines():
             if re.fullmatch(r'F_PORTAL_CONTROLLER_HELPER report_(?:order_attribution_isolated_trial_passed|verified_backfill_count_[0-9]+|verified_backfill_month_[0-9]{4}_[0-9]{2}|attribution_import_[a-z_]{1,55}|attribution_fault_[a-z_]+_[0-9]+)',line):
                 print(line, flush=True)
-            if re.fullmatch(r'F_ASSEMBLY_PHASE HANDOFF RuntimeError [0-9]{1,4}', line):
+            if re.fullmatch(r'F_ASSEMBLY_PHASE HANDOFF [A-Za-z]+ [0-9]{1,4}', line):
                 print(line, flush=True)
         if result.returncode and b'F_ASSEMBLY_PHASE' not in result.stdout:
             tail = result.stderr.decode(errors='replace')
