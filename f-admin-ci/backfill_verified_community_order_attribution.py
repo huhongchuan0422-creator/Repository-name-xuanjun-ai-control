@@ -67,14 +67,15 @@ def original_reservations(center, project):
         validate_scope(identity)
         if center.idx('community-order:'+canonical([identity,reference]).decode())!=key:
             raise ValueError('ORIGINAL_ORDER_BINDING_MISMATCH')
-        recorded=[row[0] for row in center.db.execute(
-            'SELECT at FROM audit WHERE project=? AND actor=? AND event=? AND object_id=?',
+        recorded=list(center.db.execute(
+            'SELECT at,seq FROM audit WHERE project=? AND actor=? AND event=? AND object_id=?',
             (project,owner,'COMMUNITY_ORDER_RESERVED',key),
-        )]
+        ))
         if len(recorded)>1:
             raise ValueError('ORIGINAL_ORDER_RESERVATION_TIME_CONFLICT')
         if recorded:
-            yield identity,reference,owner,dict(value,created_at=recorded[0],currency='CNY')
+            created,sequence=recorded[0]
+            yield identity,reference,owner,dict(value,created_at=created,currency='CNY'),sequence
 
     for key, owner, payload in center.db.execute(
         'SELECT subject_idx,user_id,payload FROM links WHERE channel=? AND project=? AND active=1',
@@ -89,12 +90,12 @@ def original_reservations(center, project):
         validate_scope(identity)
         if hashlib.sha256(canonical([identity,'ORDER',reference])).hexdigest()!=key or value.get('user_id')!=owner:
             continue
-        yield identity,reference,owner,value
+        yield identity,reference,owner,value,None
 
 
 def candidates(center, order_db, project):
     seen=set()
-    for identity,reference,owner,value in original_reservations(center,project):
+    for identity,reference,owner,value,reservation_sequence in original_reservations(center,project):
         attribution=index_key(identity,reference)
         if attribution in seen:
             continue
@@ -107,11 +108,15 @@ def candidates(center, order_db, project):
             continue
         if value.get('merchant_community_id',community)!=community:
             raise ValueError('ORIGINAL_ORDER_AFFILIATION_CONFLICT')
-        opening=center.db.execute(
-            'SELECT MIN(at) FROM audit WHERE project=? AND event=? AND object_id=?',
+        openings=list(center.db.execute(
+            'SELECT at,seq FROM audit WHERE project=? AND event=? AND object_id=?',
             (project,'MERCHANT_OPENING_COMMUNITY_RECORDED',audit_key),
-        ).fetchone()[0]
-        if type(opening) is not int or opening <= 0 or opening > created:
+        ))
+        if len(openings)!=1:
+            continue
+        opening,opening_sequence=openings[0]
+        if (type(opening) is not int or opening <= 0 or opening > created
+                or opening == created and (reservation_sequence is None or opening_sequence>=reservation_sequence)):
             continue
         try:
             order=state(order_db,identity,reference)

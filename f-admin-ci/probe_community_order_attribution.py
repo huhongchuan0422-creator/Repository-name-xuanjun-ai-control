@@ -156,9 +156,6 @@ except Exception as error:
     number=next((filenames[pathlib.Path(frame.filename).name]+frame.lineno for frame in reversed(frames)
                  if pathlib.Path(frame.filename).name in filenames),stage)
     kind=type(error).__name__
-    allowed={'AssertionError','ValueError','SyntaxError','StopIteration','NameError','KeyError',
-             'FileNotFoundError','FileExistsError','ImportError','ModuleNotFoundError','PermissionError',
-             'AttributeError','IndexError','TypeError','RuntimeError'}
     codes={
         'INVALID_HOST_CONFIG':801,'INVALID_HOST_CONFIG_JSON':802,'HOST_CONFIG_SIZE_LIMIT':803,
         'DUPLICATE_HOST_CONFIG_FIELD':804,'ACTIVE_ORIGINAL_PROJECT_SCENE_REQUIRED':805,
@@ -168,7 +165,9 @@ except Exception as error:
     code=codes.get(str(error))
     if code is None and str(error).startswith(('AST node','invalid integer value','line range','line 1, column')):
         code=810
-    print('F_ASSEMBLY_PHASE HANDOFF',kind if kind in allowed else 'RuntimeError',code or number)
+    if code is None and kind=='IndexError':
+        code=811
+    print('F_ASSEMBLY_PHASE HANDOFF RuntimeError',code or number)
     raise SystemExit(1)
 """
 
