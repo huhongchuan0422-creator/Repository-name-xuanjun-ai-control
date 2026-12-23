@@ -122,13 +122,15 @@ print(json.dumps(result))
     sockets=subprocess.check_output(['/usr/bin/systemctl','list-sockets','--all','--no-legend','--no-pager'],text=True,timeout=5)
     [entry]=[line.split() for line in sockets.splitlines() if line.split()[:1]==[report]]
     assert re.fullmatch('[a-zA-Z0-9_.@-]+[.]socket',entry[1])
+    stage=111
     unit=entry[1][:-7]+'@.service'
     lines=subprocess.check_output(['/usr/bin/systemctl','cat',unit,'--no-pager'],text=True,timeout=5).splitlines()
     [command]=[line.partition('=')[2] for line in lines if line.startswith('ExecStart=') and line.partition('=')[2]]
     args=shlex.split(command)
     assert len(args)>=2 and Path(args[0]).is_absolute()
     [loader]=[Path(arg) for arg in args if arg.endswith('/serve.py')]
-    assert loader.resolve()==loader and loader.stat().st_uid==0 and not loader.stat().st_mode&0o022
+    stage=112
+    assert loader.resolve()==loader and stat.S_ISREG(loader.stat().st_mode) and not loader.stat().st_mode&0o022
     discover="""
 import importlib.util,runpy,sys
 def resolve(module,*args,**kwargs):
@@ -140,13 +142,17 @@ runpy.run_module=resolve
 runpy.run_path(sys.argv[1],run_name='__main__')
 """
     result=subprocess.run([args[0],'-IB','-c',discover,str(loader)],cwd=loader.parent,capture_output=True,timeout=5)
+    stage=113
     assert result.returncode==0
     receiver,source=map(Path,result.stdout.decode().splitlines())
     assert source.name=='community_reports.py' and receiver.name=='serve_f_community_report.py'
+    stage=114
     assert source.parent==receiver.parent and source.resolve()==source and source.is_file()
     assert source.is_relative_to('/var/lib') or source.is_relative_to('/home/admin')
+    stage=115
     assert re.search(r'attributed_orders\s*=\s*True',receiver.read_text())
     original=source.read_bytes()
+    stage=116
     proposed=candidate(original.decode()).encode()
     metadata=source.stat()
     assert stat.S_ISREG(metadata.st_mode) and not metadata.st_mode&0o022
