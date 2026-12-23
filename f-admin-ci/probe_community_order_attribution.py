@@ -87,6 +87,16 @@ def install_isolated_scene_check(source, plan_path):
     from scripts import community_mini_host_config as config
     file=Path(config.__file__)
     assert file.resolve()==Path(source)/'scripts'/'community_mini_host_config.py'
+    protected=config.load_protected
+    def observed_protected_load(path):
+        try:
+            return protected(path)
+        except Exception as error:
+            names={'plan.json':851,'center-keys.json':852,'wechat.json':853,'application.json':854}
+            marker=names.get(Path(path).name,855)
+            print('F_ASSEMBLY_PHASE HANDOFF RuntimeError',marker,flush=True)
+            raise
+    config.load_protected=observed_protected_load
     original=inspect.getsource(config.validate)
     tree=ast.parse(original,filename=str(file))
     [check]=[node for node in ast.walk(tree) if isinstance(node,ast.If)
@@ -162,7 +172,7 @@ except Exception as error:
         code=810
     if code is None and kind=='IndexError':
         code=811
-    print('F_ASSEMBLY_PHASE HANDOFF RuntimeError',code or number)
+    print('F_ASSEMBLY_PHASE HANDOFF RuntimeError',code or (stage*100+number%100))
     raise SystemExit(1)
 """
 
