@@ -176,17 +176,28 @@ with sqlite3.connect(uri,uri=True) as db:
     assert authority.manifest_sha==config['manifest_sha']
     verified=authority.authority(actor)
     assert verified['kind']=='ROOT'
-    result=send_mall_settings(socket_path,verified,'mall_refunds',{'after_id':''},scene='f-love-mall')
-    assert isinstance(result.get('records'),list) and len(result['records'])>=2
-    assert all(set(row)=={'application_id','reference','status','amount_minor','revision','return_required','review_allowed'} for row in result['records'])
-    assert any(row['review_allowed'] is True and row['status']=='SUBMITTED' for row in result['records'])
+    try:
+        result=send_mall_settings(socket_path,verified,'mall_refunds',{'after_id':''},scene='f-love-mall')
+    except PermissionError:
+        raise SystemExit(21) from None
+    except RuntimeError:
+        raise SystemExit(22) from None
+    if not isinstance(result.get('records'),list) or len(result['records'])<2:
+        raise SystemExit(23)
+    if not all(set(row)=={'application_id','reference','status','amount_minor','revision','return_required','review_allowed'} for row in result['records']):
+        raise SystemExit(24)
+    if not any(row['review_allowed'] is True and row['status']=='SUBMITTED' for row in result['records']):
+        raise SystemExit(25)
     print('F_PORTAL_CONTROLLER_HELPER live_refund_review_readback_rows_'+str(len(result['records'])),flush=True)
 """
         def prove_refunds():
+            global stage
             cmd=['/usr/bin/setpriv','--reuid',str(startup.uid),'--regid',str(startup.gid),
                  '--clear-groups',os.fsdecode(startup.argv[0]),'-IB','-c',proof,str(ROOT),plan_path,keys,actor,bridge_cfg['socket']]
             result=subprocess.run(cmd,cwd=ROOT,env=startup.environment,capture_output=True,text=True,timeout=14)
-            assert result.returncode==0
+            if result.returncode:
+                stage=600+abs(result.returncode)
+                raise RuntimeError("REFUND_REVIEW_READBACK_FAILED")
             for row in result.stdout.splitlines():
                 if re.fullmatch(r'F_PORTAL_CONTROLLER_HELPER live_refund_review_readback_rows_[0-9]+',row):print(row,flush=True)
 
