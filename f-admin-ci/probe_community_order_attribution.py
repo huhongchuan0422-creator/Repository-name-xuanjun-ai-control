@@ -159,7 +159,16 @@ except Exception as error:
     allowed={'AssertionError','ValueError','SyntaxError','StopIteration','NameError','KeyError',
              'FileNotFoundError','FileExistsError','ImportError','ModuleNotFoundError','PermissionError',
              'AttributeError','IndexError','TypeError','RuntimeError'}
-    print('F_ASSEMBLY_PHASE HANDOFF',kind if kind in allowed else 'RuntimeError',number)
+    codes={
+        'INVALID_HOST_CONFIG':801,'INVALID_HOST_CONFIG_JSON':802,'HOST_CONFIG_SIZE_LIMIT':803,
+        'DUPLICATE_HOST_CONFIG_FIELD':804,'ACTIVE_ORIGINAL_PROJECT_SCENE_REQUIRED':805,
+        'EXACT_HOST_SCENE_REQUIRED':806,'EXACT_PROTECTED_HOST_CONFIGURATION_REQUIRED':807,
+        'EXISTING_PERSISTENT_STORE_BINDING_MISMATCH':808,'PROTECTED_HOST_CONFIG_UNREADABLE':809,
+    }
+    code=codes.get(str(error))
+    if code is None and str(error).startswith(('AST node','invalid integer value','line range','line 1, column')):
+        code=810
+    print('F_ASSEMBLY_PHASE HANDOFF',kind if kind in allowed else 'RuntimeError',code or number)
     raise SystemExit(1)
 """
 
