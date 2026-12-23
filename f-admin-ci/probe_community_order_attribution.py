@@ -153,6 +153,9 @@ def main(candidate_url, digest):
         os.chown(runtime_lock, uid, gid)
         plan['socket_path'] = str(shadow / 'unserved.sock')
         application = json.loads(Path(plan['application_config']).read_bytes())
+        # This replay uses only the original F mall project. Other live scenes
+        # may depend on services that are deliberately absent from the copy.
+        application['scenes']={'f-love-mall':application['scenes']['f-love-mall']}
         for name, original in application['stores'].items():
             field = 'center_root' if name == 'center' else 'runtime_directory'
             clone = Path(plan[field]) / Path(original).name
