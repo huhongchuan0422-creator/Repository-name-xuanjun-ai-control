@@ -76,8 +76,8 @@ try:
         assert healthy() and startup.owner(SOCKET)==startup.old
         assert read_url(ASSET)==live
         stage=501
-        patch=read_url(SOURCE+'c901d523f27aa1d8ac418a5e0ae49ff02d394d56/f-admin-ci/connect_mall_refund_review.py')
-        assert digest(patch)=='c6c7c789aefb8d1d4da9df9cc4275e6db96f30b726ac8749c4e60cb346592456'
+        patch=read_url(SOURCE+'99fed033da2ce389d4ecb746f22bf07e8aa626af/f-admin-ci/connect_mall_refund_review.py')
+        assert digest(patch)=='b0be2f5abddf77d3ecd2f7e73d70368dc681b194fb4658920038dfa8edef2ed3'
         patcher=module(patch,'approved-refund-read-patch.py')
         native=Path('/home/admin/f-0130-test-slot/mall-preflight-NTuLpI/community_mall_settings_bridge.py')
         native_unit='xuanjun-community-f-0130.service'
@@ -208,8 +208,12 @@ with sqlite3.connect(uri,uri=True) as db:
                 raise
             raise RuntimeError('ADMIN_AUTHORIZATION_REQUIRED')
         def verify_candidate():
+            global stage
+            stage=511
             startup.verify_started(healthy)
+            stage=512
             assert read_url(ui_url)==after_ui
+            stage=513
             prove_refunds()
             assert all(digest((ROOT/path).read_bytes())==data['after'] for path,data in manifest.items())
             assert_denied()
