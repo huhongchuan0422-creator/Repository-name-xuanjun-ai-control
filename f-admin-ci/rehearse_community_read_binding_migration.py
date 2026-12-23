@@ -128,6 +128,9 @@ def main(candidate_url, digest):
         center_objects = Path(plan['center_root']) / 'objects'
         center_objects.mkdir(mode=0o700)
         os.chown(center_objects, uid, gid)
+        runtime_lock = Path(plan['runtime_directory']) / 'runtime.lock'
+        runtime_lock.touch(mode=0o600)
+        os.chown(runtime_lock, uid, gid)
         plan['socket_path'] = str(shadow / 'unserved.sock')
         for field in ('application_config', 'provider_reader_config', 'commerce_provider_config', 'mail_provider_config'):
             if field in plan:
@@ -153,8 +156,16 @@ def main(candidate_url, digest):
                 print(line, flush=True)
             if line in {f'F_ASSEMBLY_PHASE HANDOFF RuntimeError {index}' for index in range(20,25)}:
                 print(line, flush=True)
+        if result.returncode and b'F_ASSEMBLY_PHASE' not in result.stdout:
+            print('F_ASSEMBLY_PHASE HANDOFF RuntimeError 25', flush=True)
         return result.returncode
 
 
 if __name__ == '__main__':
-    raise SystemExit(main(*sys.argv[1:]))
+    try:
+        raise SystemExit(main(*sys.argv[1:]))
+    except Exception as error:
+        import traceback
+        frame = traceback.extract_tb(error.__traceback__)[-1]
+        print('F_ASSEMBLY_PHASE HANDOFF RuntimeError', 100 + frame.lineno, flush=True)
+        raise SystemExit(1) from None
