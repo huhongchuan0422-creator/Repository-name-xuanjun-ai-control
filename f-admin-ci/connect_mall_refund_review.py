@@ -25,6 +25,17 @@ def _f_original_mall_refund_reviewer(actor, grant):
             and grant['role'] == 'PLATFORM_OWNER' and grant['user_id'] == actor)
 
 
+def _f_review_return_required(refunds, grant, record):
+    checker = getattr(refunds, 'platform_return_required', None)
+    if callable(checker):
+        return checker(grant, record)
+    order = refunds.commerce._read(grant['scope'], grant['project'], 'ORDER', record['reference'])
+    if not isinstance(order, dict):
+        # If the original order cannot be read, approval must not skip return checks.
+        return True
+    return bool(order.get('mall_payment_binding') and order.get('fulfillment_state') == 'COMPLETED')
+
+
 def _f_platform_review_refund_application(binding, grant, params):
     from scripts.community_refund_requests import RefundRequests
 
@@ -36,10 +47,14 @@ def _f_platform_review_refund_application(binding, grant, params):
             or decision not in ('APPROVED', 'REJECTED', 'RETURN_RECEIVED')):
         raise ValueError('INVALID_REFUND_REVIEW_FIELDS')
     if decision == 'RETURN_RECEIVED':
+        if not callable(getattr(refunds, 'platform_return_required', None)):
+            raise PermissionError('RETURN_REVIEW_NOT_SUPPORTED')
         row = refunds.review(grant, 'mall_return_receive', base)
     else:
         row = refunds.review(grant, 'refund_application_read', {'application_id': base['application_id']})
-        if decision == 'APPROVED' and refunds.platform_return_required(grant, row):
+        if decision == 'APPROVED' and _f_review_return_required(refunds, grant, row):
+            if not callable(getattr(refunds, 'platform_return_required', None)):
+                raise PermissionError('RETURN_REVIEW_NOT_SUPPORTED')
             row = refunds.review(grant, 'mall_return_approve', dict(base, return_instructions=opinion.strip()))
         else:
             row = refunds.review(grant, 'refund_decide', dict(base, decision=decision, opinion=opinion.strip()))
@@ -101,7 +116,8 @@ def update_bridge(source, receiver):
         source = source.replace(fields, "fields = ('application_id', 'reference', 'status', 'amount_minor', 'revision')", 1)
         source = source.replace(original_rows, """records = [
         dict({key: record[key] for key in fields},
-             return_required=refunds.platform_return_required(grant, record),
+             return_required=_f_review_return_required(refunds, grant, record),
+             return_review_available=callable(getattr(refunds, 'platform_return_required', None)),
              review_allowed=grant.get('refund_review_allowed') is True and record.get('user_id') != grant['user_id'])
         for record in page['records']]""", 1)
         source += HANDLER
