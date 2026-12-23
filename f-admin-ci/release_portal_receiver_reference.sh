@@ -93,7 +93,7 @@ try:
         before_page=read_url(page_url)
         assert before_page.count(old_tag)==1
         shell=read_url(ui+'/admin-shell.js')
-        assert b'window.CommunityReceiverDirectoryUI={mount}' in shell
+        assert b'root.CommunityReceiverDirectoryUI={mount}' in shell
         before_session=read_url(session_url)
         assert digest(before_session)=='9aec1bb2f104e3518e8039b5f59b7a24b4924e8e1ca48f5fac709fb7579ec906'
         markup_file=ROOT/markup_path
