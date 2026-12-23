@@ -105,12 +105,20 @@ def release(startup,worker,migration):
     assert stat.S_IMODE(metadata.st_mode) in (0o400,0o600)
 
     stage=104
-    catalog=ROOT/'scripts/community_directory_authority_plan.py'
-    assert catalog.resolve()==catalog
-    before_code=catalog.read_bytes()
-    code_metadata=catalog.stat()
-    assert stat.S_ISREG(code_metadata.st_mode) and code_metadata.st_nlink==1
     anchor=b"or template['role'] != role or set(template.get('operations', ())) != set(operations)"
+    candidates=[]
+    for file in (ROOT/'scripts').glob('community_*.py'):
+        if file.resolve()!=file or not file.is_file():
+            continue
+        source=file.read_bytes()
+        if b'platform_community_directory' in source and b'platform_community_finance' in source:
+            print('F_PORTAL_CONTROLLER_HELPER','report_catalog_source_'+file.stem,flush=True)
+        if source.count(anchor)==1 and b'directory_session_workspaces' in source:
+            candidates.append((file,source))
+    stage=105
+    [(catalog,before_code)]=candidates
+    code_metadata=catalog.stat()
+    assert stat.S_ISREG(code_metadata.st_mode)
     stage=11
     assert before_code.count(anchor)==1
     patched=before_code.replace(anchor,
