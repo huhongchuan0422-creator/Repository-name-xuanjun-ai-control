@@ -142,11 +142,18 @@ def main(candidate_url, digest):
         runtime_lock.touch(mode=0o600)
         os.chown(runtime_lock, uid, gid)
         plan['socket_path'] = str(shadow / 'unserved.sock')
-        for field in ('application_config', 'provider_reader_config', 'commerce_provider_config', 'mail_provider_config'):
+        application = json.loads(Path(plan['application_config']).read_bytes())
+        for name, original in application['stores'].items():
+            clone = Path(plan['runtime_directory']) / Path(original).name
+            assert clone.is_file()
+            application['stores'][name] = str(clone)
+        plan['application_config'] = str(shadow/'application.json')
+        for field in ('provider_reader_config', 'commerce_provider_config', 'mail_provider_config'):
             if field in plan:
                 plan[field] = protected_reference(plan[field], field+'.json')
         files = {
             'plan.json': json.dumps(plan).encode(),
+            'application.json': json.dumps(application).encode(),
             'migration.py': candidate,
             'rehearse.py': WORKER.encode(),
             'drop_uid.py': (
