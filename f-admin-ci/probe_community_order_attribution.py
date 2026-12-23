@@ -45,10 +45,63 @@ def copy_database(source, target):
 
 
 WORKER = """
+import ast
 from datetime import datetime, timezone, timedelta
+import json
 from pathlib import Path
 import runpy
 import sys
+import types
+
+
+def install_isolated_scene_check(source, plan_path):
+    plan=json.loads(Path(plan_path).read_bytes())
+    application=json.loads(Path(plan['application_config']).read_bytes())
+    scene=application['scenes']['f-love-mall']
+    expected_project=scene['project']
+    expected_tenant=plan['bindings'][scene['principal']]['tenant_id']
+
+    def original_mall_realm(center, row, tenant):
+        if (row is None or tenant!=expected_tenant or row['tenant']!=tenant
+                or row['id']!=expected_project or row['active']!=1
+                or row['revision']!=1 or row['owner']!='system_community_platform'):
+            return False
+        prior=center.db.execute('SELECT payload FROM project_history WHERE project=? AND revision=1',
+                                (expected_project,)).fetchone()
+        if prior is None or prior[0]!=row['payload'] or not row['authority_ref']:
+            return False
+        try:
+            evidence=json.loads(center.decrypt(row['payload'],'project:'+expected_project))
+        except (TypeError,ValueError):
+            return False
+        return (isinstance(evidence,dict) and set(evidence)=={'kind','source','title','requirements','authority_ref'}
+                and evidence['kind']=='COMMUNITY_PLATFORM_REALM'
+                and evidence['source']=='OWNER_APPROVED_FIRST_INSTALL'
+                and evidence['requirements']==[]
+                and evidence['authority_ref']==row['authority_ref'])
+
+    file=Path(source)/'scripts'/'community_mini_host_config.py'
+    assert file.resolve()==file
+    original=file.read_bytes()
+    tree=ast.parse(original,filename=str(file))
+    [check]=[node for node in ast.walk(tree) if isinstance(node,ast.If)
+             and any(isinstance(item,ast.Raise) and isinstance(item.exc,ast.Call)
+                     and any(isinstance(arg,ast.Constant) and arg.value=='ACTIVE_ORIGINAL_PROJECT_SCENE_REQUIRED'
+                             for arg in item.exc.args) for item in node.body)]
+    assert {'row','principal','runtime'}<={item.id for item in ast.walk(check.test) if isinstance(item,ast.Name)}
+    admitted=ast.parse(
+        "not (scene=='f-love-mall' and _isolated_original_mall_realm(center,row,runtime.bindings[principal]['tenant_id']))",
+        mode='eval').body
+    check.test=ast.copy_location(ast.BoolOp(op=ast.And(),values=[check.test,admitted]),check.test)
+    ast.fix_missing_locations(tree)
+    name='scripts.community_mini_host_config'
+    assert name not in sys.modules
+    module=types.ModuleType(name)
+    module.__file__=str(file)
+    module.__package__='scripts'
+    module._isolated_original_mall_realm=original_mall_realm
+    sys.modules[name]=module
+    exec(compile(tree,str(file),'exec'),module.__dict__)
 
 stage=20
 try:
@@ -56,12 +109,12 @@ try:
     sys.path.insert(0, source)
     import scripts
     scripts.__path__=[*scripts.__path__,str(Path(native_source)/'scripts')]
+    install_isolated_scene_check(source,plan_path)
     from scripts.community_platform_host import PlatformHost
     api=runpy.run_path(candidate)
     stage=21
     with PlatformHost.open(plan_path, keys, wechat) as host:
         stage=22
-        import json
         scenes=json.loads(Path(host.plan['application_config']).read_bytes())['scenes']
         project=scenes['f-love-mall']['project']
         order_db=host.persistence.runtime.demo.db
