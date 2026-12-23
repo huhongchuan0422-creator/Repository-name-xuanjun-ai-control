@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import stat
 import subprocess
@@ -135,7 +136,12 @@ def main(candidate_url, digest):
         for field in ('application_config', 'provider_reader_config', 'commerce_provider_config', 'mail_provider_config'):
             if field in plan:
                 plan[field] = protected_reference(plan[field], field+'.json')
-        for name, data in (('plan.json', json.dumps(plan).encode()), ('migration.py', candidate)):
+        files = {
+            'plan.json': json.dumps(plan).encode(),
+            'migration.py': candidate,
+            'rehearse.py': WORKER.encode(),
+        }
+        for name, data in files.items():
             file = shadow / name
             file.write_bytes(data)
             file.chmod(0o600)
@@ -148,7 +154,7 @@ def main(candidate_url, digest):
             '--property=ProtectSystem=strict', '--property=RestrictAddressFamilies=AF_UNIX',
             '--property=ReadWritePaths='+str(shadow), '--property=WorkingDirectory='+str(ROOT),
             '--property=UMask=0077', f'--uid={uid}', f'--gid={gid}', *mounts,
-            argv[0], '-IB', '-c', WORKER, str(ROOT), str(shadow/'plan.json'), keys,
+            argv[0], '-IB', str(shadow/'rehearse.py'), str(ROOT), str(shadow/'plan.json'), keys,
             wechat, str(shadow/'migration.py')
         ], capture_output=True, timeout=80)
         for line in result.stdout.decode(errors='replace').splitlines():
@@ -157,7 +163,10 @@ def main(candidate_url, digest):
             if line in {f'F_ASSEMBLY_PHASE HANDOFF RuntimeError {index}' for index in range(20,25)}:
                 print(line, flush=True)
         if result.returncode and b'F_ASSEMBLY_PHASE' not in result.stdout:
-            print('F_ASSEMBLY_PHASE HANDOFF RuntimeError 25', flush=True)
+            tail = result.stderr.decode(errors='replace')
+            status = re.search(r'status[=/ :]+([0-9]{1,3})', tail, re.IGNORECASE)
+            stage = 400 + int(status[1]) if status else 25
+            print('F_ASSEMBLY_PHASE HANDOFF RuntimeError', stage, flush=True)
         return result.returncode
 
 
