@@ -109,7 +109,7 @@ def main(candidate_url, digest):
     with urlopen(candidate_url, timeout=8) as stream:
         candidate = stream.read(32769)
     assert len(candidate) <= 32768 and hashlib.sha256(candidate).hexdigest() == digest
-    with tempfile.TemporaryDirectory(prefix='xj-community-read-rehearsal-', dir='/var/tmp') as location:
+    with tempfile.TemporaryDirectory(prefix='xj-community-read-rehearsal-', dir='/var/lib') as location:
         shadow = Path(location)
         os.chown(shadow, uid, gid)
         mounts = []
