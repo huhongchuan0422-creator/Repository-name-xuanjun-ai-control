@@ -140,6 +140,11 @@ def main(candidate_url, digest):
             'plan.json': json.dumps(plan).encode(),
             'migration.py': candidate,
             'rehearse.py': WORKER.encode(),
+            'drop_uid.py': (
+                b'import os,sys\n'
+                b'os.setgroups([]);os.setgid(int(sys.argv[2]));os.setuid(int(sys.argv[1]))\n'
+                b'os.execv(sys.argv[3],sys.argv[3:])\n'
+            ),
         }
         for name, data in files.items():
             file = shadow / name
@@ -149,11 +154,13 @@ def main(candidate_url, digest):
         keys = protected_reference(option('--center-keys'), 'center-keys.json')
         wechat = protected_reference(option('--wechat-secret'), 'wechat.json')
         result = subprocess.run([
-            '/usr/bin/systemd-run', '--wait', '--pipe', '--quiet', '--collect',
+            '/usr/bin/systemd-run', '--wait', '--pipe', '--quiet',
+            '--unit=xj-community-read-rehearsal-'+str(os.getpid()),
             '--property=NoNewPrivileges=yes', '--property=PrivateNetwork=yes',
             '--property=ProtectSystem=strict', '--property=RestrictAddressFamilies=AF_UNIX',
             '--property=ReadWritePaths='+str(shadow), '--property=WorkingDirectory='+str(ROOT),
-            '--property=UMask=0077', f'--uid={uid}', f'--gid={gid}', *mounts,
+            '--property=UMask=0077', *mounts, '/usr/bin/python3.11', '-IB',
+            str(shadow/'drop_uid.py'), str(uid), str(gid),
             argv[0], '-IB', str(shadow/'rehearse.py'), str(ROOT), str(shadow/'plan.json'), keys,
             wechat, str(shadow/'migration.py')
         ], capture_output=True, timeout=80)
@@ -165,7 +172,10 @@ def main(candidate_url, digest):
         if result.returncode and b'F_ASSEMBLY_PHASE' not in result.stdout:
             tail = result.stderr.decode(errors='replace')
             status = re.search(r'status[=/ :]+([0-9]{1,3})', tail, re.IGNORECASE)
-            stage = 400 + int(status[1]) if status else 25
+            boot_issues = ('Failed to start', 'Failed to connect', 'not found', 'Permission denied',
+                           'unrecognized option', 'Failed to open')
+            stage = 400 + int(status[1]) if status else next(
+                (26 + index for index, word in enumerate(boot_issues) if word.lower() in tail.lower()), 25)
             print('F_ASSEMBLY_PHASE HANDOFF RuntimeError', stage, flush=True)
         return result.returncode
 
