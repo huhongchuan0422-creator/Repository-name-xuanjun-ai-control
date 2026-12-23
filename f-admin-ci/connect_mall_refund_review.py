@@ -6,6 +6,25 @@ OP = 'mall_refund_review'
 
 HANDLER = """
 
+def _f_original_mall_refund_reviewer(actor, grant):
+    import json
+    import os
+    import stat
+    from pathlib import Path
+
+    try:
+        source = Path(os.environ['F_MALL_SETTINGS_CONFIG'])
+        metadata = source.lstat()
+        if (not source.is_absolute() or source.resolve() != source or not stat.S_ISREG(metadata.st_mode)
+                or metadata.st_uid not in (0, os.geteuid()) or metadata.st_mode & 0o022):
+            return False
+        original_owners = json.loads(source.read_bytes())['owners']
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return (isinstance(original_owners, dict) and original_owners.get(actor) == 'system_community_platform'
+            and grant['role'] == 'PLATFORM_OWNER' and grant['user_id'] == actor)
+
+
 def _f_platform_review_refund_application(binding, grant, params):
     from scripts.community_refund_requests import RefundRequests
 
@@ -65,11 +84,7 @@ def update_bridge(source, receiver):
         source = _extend_collections(source, methods['serve_mall_settings'])
         anchor = "'mall_refunds': _f_platform_read_refund_applications"
         guard = """            if operation in ('mall_refunds', 'mall_refund_review'):
-                original = resolve_grant(actor)
-                eligible = (isinstance(original, dict) and original.get('role') == 'PLATFORM_OWNER'
-                            and original.get('project') == grant['project']
-                            and original.get('tenant') == grant['tenant']
-                            and original.get('scope') == grant['scope'])
+                eligible = _f_original_mall_refund_reviewer(actor, grant)
                 if operation == 'mall_refund_review' and not eligible:
                     raise PermissionError('ORIGINAL_MALL_REFUND_REVIEWER_REQUIRED')
                 grant = dict(grant, refund_review_allowed=eligible)
