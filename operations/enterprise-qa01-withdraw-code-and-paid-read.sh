@@ -2,12 +2,12 @@
 set -euo pipefail
 umask 077
 /usr/bin/python3 -IB - <<'PY'
-import subprocess
+import hashlib,json,subprocess
 from pathlib import Path
 
 root=Path('/var/lib/xj-enterprise-wechat-intake/recipient/7abbbc948b86c76a20b1099000d1f69268ba2bda5673a53e0fd81d1dc9873092')
 names=('enterprise-wechat-native.json','enterprise-wechat-signing-key.pem','enterprise-wechat-public-key.pem')
-check='''import json,hashlib,os,sqlite3,sys
+check='''import hashlib,os,sqlite3,sys
 sys.path.insert(0,'/usr/local/lib/xuanjun-customer-center')
 from scripts.enterprise_native_transport import load_native_transport
 number='XJT54e68e80adeacefe0880db272d5a'
