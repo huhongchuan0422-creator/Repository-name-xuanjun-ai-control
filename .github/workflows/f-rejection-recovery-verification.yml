@@ -18,7 +18,7 @@ jobs:
           sparse-checkout: f-rejection-ci
       - uses: actions/checkout@v4
         with:
-          ref: bcc107907e91043419dea0bd19790a5a1227f7a8
+          ref: 4134e29513e3a9fd19d055d950352db3daa6d99d
           persist-credentials: false
           path: review
           sparse-checkout: f-admin-ci/f_refund_display.json
@@ -68,8 +68,8 @@ jobs:
           import hashlib,json
           files=json.loads(Path('f_refund_display.json').read_text())
           expected={'refund-status.js':'6dcd35ccd171972c4092087393f68f329b94cb26dce85d2bacf0a680b641e221',
-                    'apply-refund-status.cjs':'4a93d07a244396ab76f93a2cefad0de70e751a5b4458c8e2f7b53abfcd808baa',
-                    'refund-status.test.cjs':'25d9be1e3732dab5fea73d4b24d2795119c07df6ab4592e62b5f263f7e162435'}
+                    'apply-refund-status.cjs':'d53c6570c8f6d55c768826f23413c8d74f9e023d0661e8dd3930244276d157a9',
+                    'refund-status.test.cjs':'d7fbb0e212cd15b1f65781a915ff6eb7f8fafb178340b2f3df8c1b73069d189b'}
           assert set(files)==set(expected)
           for name,code in files.items():
               assert hashlib.sha256(code.encode()).hexdigest()==expected[name],name
