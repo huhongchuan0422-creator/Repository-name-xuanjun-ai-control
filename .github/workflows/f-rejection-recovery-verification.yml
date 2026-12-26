@@ -53,25 +53,43 @@ jobs:
                   output.parent.mkdir(parents=True,exist_ok=True)
                   output.write_bytes(archive.extractfile(entry).read())
           patch=json.loads(pathlib.Path('storefront-edits.json').read_bytes())
-          assert set(patch)=={'pages/checkout/index.js','pages/checkout/index.wxml','pages/merchant-join/index.js'}
+          assert max(versions)==74,'RECHECK_CURRENT_BACKUP'
+          assert set(patch)=={'pages/checkout/page.js','pages/checkout/index.wxml','pages/merchant-join/index.js','merchant-submit.js'}
+          missing=[]
           for name,(before,after) in patch.items():
               path=pathlib.Path('project')/name
               source=path.read_text(encoding='utf8')
               print('F_PATCH_MATCH',name,source.count(before))
-              print('F_AFTER_MATCH',name,source.count(after))
-              if source.count(before)==1:
-                  path.write_text(source.replace(before,after,1),encoding='utf8')
-          for path in pathlib.Path('project').rglob('*.js'):
-              content=path.read_text(encoding='utf8')
-              if 'retryStoreDetail' in content or '_detailRequest' in content or 'directoryMore' in content:
-                  print('F_DIRECTORY_JS',path)
-                  for token in ('retryStoreDetail','detailError:','directoryError:','detailState:', '_detailRequest','directoryMore','customerReadDenied','clearDemoProjection','detailState:\'FAILED\',directoryError:e.message','detailState:\'FAILED\',detailError:'):
-                      print('F_JS_MARK',token,content.count(token))
-                  for line in content.splitlines():
-                      if 'detailState' in line and 'FAILED' in line:
-                          print('F_FAILURE_KEYS',re.findall(r'[A-Za-z_]{3,35}(?=[(.:])',line)[-28:])
+              if source.count(before)!=1:
+                  missing.append(name)
+                  continue
+              path.write_text(source.replace(before,after,1),encoding='utf8')
+          assert not missing,'F74_PATCH_DRIFT'
           PY
-          node --check project/pages/checkout/index.js
+          node --check project/pages/checkout/page.js
+          node --check project/merchant-submit.js
           node --check project/pages/merchant-join/index.js
           node verify.cjs
-          echo F_BACKUP_COMPATIBILITY_CHECKED
+          echo F_MERCHANT_BACKUP_PATCH_VERIFIED
+  merchant-onboarding-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            tests
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'cryptography==46.0.3'
+      - name: Run isolated merchant and application tests
+        run: |
+          set -euo pipefail
+          umask 077
+          for suite in merchant_contract merchant_store applyment_rejection_recovery applicant_applyment merchant_onboarding mini_merchant merchant_opening; do
+            test -f "tests/test_community_${suite}.py"
+            python -B -m unittest discover -s tests -p "test_community_${suite}.py"
+          done
