@@ -1,7 +1,7 @@
-name: F refund progress and merchant results on archived development source
+name: F 0.13.78 customer and merchant refund status development upload
 on:
   push:
-    branches: [codex/f-directory-search-stage]
+    branches: [codex/f-storefront-upload-078]
 concurrency:
   group: f17-wx-development-0130-single
   cancel-in-progress: false
@@ -18,6 +18,14 @@ jobs:
           sparse-checkout: f-rejection-ci
       - uses: actions/checkout@v4
         with:
+          ref: 9ecb18233a68ceff70d61c4f016e11892678dbe4
+          persist-credentials: false
+          path: control
+          sparse-checkout: scripts/community_mini_key.cjs
+          sparse-checkout-cone-mode: false
+      - run: cp control/scripts/community_mini_key.cjs f-rejection-ci/
+      - uses: actions/checkout@v4
+        with:
           ref: 4134e29513e3a9fd19d055d950352db3daa6d99d
           persist-credentials: false
           path: review
@@ -29,7 +37,7 @@ jobs:
           name: buyer-source-only
           path: f-rejection-ci/
           retention-days: 1
-  verify-search:
+  upload-once:
     if: github.run_attempt == 1
     needs: carrier
     runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
@@ -81,14 +89,6 @@ jobs:
           node --check project/pages/checkout/page.js
           node --check project/pages/merchant/index.js
           echo F_REFUND_DISPLAY_INTEGRATED
-          node public-info/apply-public-info.cjs project --check
-          node public-info/apply-merchant-disclosure.cjs project --check
-          node public-info/apply-public-info.cjs project --apply
-          node public-info/apply-merchant-disclosure.cjs project --apply
-          node --check project/pages/merchant/index.js
-          node --check project/pages/checkout/page.js
-          node --check project/session.js
-          echo F_STOREFRONT_COMBINED_SYNTAX_PASS
           node <<'JS'
           const assert=require('node:assert/strict');
           const path=require('node:path');
@@ -144,167 +144,75 @@ jobs:
             console.log('F_SEARCH_STALE_DETAIL_DENIED');
           })().catch(e=>{console.error(e);process.exitCode=1;});
           JS
-          cp -a project integrated
           python3 -IB - <<'PY'
           from pathlib import Path
-          p=Path("integrated/session.js")
-          source=p.read_text()
-          anchor="      const reply=await request('/mini/merchant',{operation,params},token,scene);"
-          assert source.count(anchor)==1
-          fragment="""      let module;
-                if(scene){
-                  if(operation==='onboarding'||operation==='ocr')module='merchant-onboarding';
-                  else if(['workspaces','read','write','storefront_info'].includes(operation))module='community-merchant';
-                }
-                const reply=await request('/mini/merchant',module?{operation,params,module}:{operation,params},token,scene);"""
-          p.write_text(source.replace(anchor,fragment))
-          assert all((Path('integrated')/x.relative_to('project')).read_bytes()==x.read_bytes() for x in Path('project').rglob('*') if x.is_file() and x.name!='session.js')
-          def replace(source,before,after):
-              if source.count(before)!=1:
-                  raise ValueError('HOST_SOURCE_MISMATCH '+before[:32])
-              return source.replace(before,after,1)
-          def application_source(source,*,integrated):
-              if not integrated:
-                  return source
-              # Only explicit integrated launches enter this branch. Do not infer a
-              # previous scene from app-global state or assume a submitted application.
-              source=replace(source,"this.applicationProgressEntry=options?.flow==='progress';",
-                  """this.resumeOwnStoreDraft=options?.flow==='resume';
-           this.setData({saasResumeEntry:!!options?.scene&&!this.resumeOwnStoreDraft&&!options?.flow&&!options?.freshDraft,
-                         saasResumeNotice:''});
-           if(this.resumeOwnStoreDraft&&(!options.scene||options.freshDraft==='1')){
-             this.sceneInvalid=true;
-             this.setData({ready:false,authenticated:false,saasResumeNotice:'请从已授权门店重新打开草稿。'});
-             return;
-           }
-           this.applicationProgressEntry=options?.flow==='progress'||this.resumeOwnStoreDraft;""")
-              source=replace(source,"navigateToSection(section){return auth.navigate(",
-                  """navigateToSection(section){
-           if(section==='saas-resume'){
-             if(!this.data.saasResumeEntry||this.data.pending||this.data.dirty||this.data.application||
-                !this.data.authenticated||!this.data.ready||!this.current()||!this.session?.isAuthenticated()||
-                !this.scene||this.scene!==getApp().globalData.scene||this.sceneInvalid||this.sceneStale)return;
-             this.setData({saasResumeOpening:true,saasResumeNotice:''});
-             wx.redirectTo({url:'/pages/merchant-join/index?scene='+encodeURIComponent(this.scene)+'&flow=resume',
-               fail:()=>{if(this.current())this.setData({saasResumeOpening:false,saasResumeNotice:'暂时无法打开草稿，请重试。'});}});
-             return;
-           }
-           return auth.navigate(""")
-              source=replace(source,"const result=opensExisting?await this.request('mine',{}):{applications:[]};",
-                  """let result;
-           if(this.resumeOwnStoreDraft){
-             const session=this.session,scene=this.scene,generation=session.getGeneration(),epoch=this.epoch;
-             const drafts=[];
-             let cursor='';
-             do {
-               const next=await this.request('mine',{status:'DRAFT',...(cursor?{cursor}:{})});
-               if(!this.current()||this.epoch!==epoch||this.session!==session||this.scene!==scene||
-                  !session.isAuthenticated()||session.getGeneration()!==generation)return;
-               if(!Array.isArray(next.applications)||next.applications.length>50)throw Error('INVALID_DRAFT_PAGE');
-               let last=cursor;
-               for(const item of next.applications){
-                 if(!item||item.status!=='DRAFT'||!/^ma_[0-9a-f]{32}$/.test(item.application)||item.application<=last)
-                   throw Error('INVALID_DRAFT_SCOPE');
-                 last=item.application;
-                 drafts.push(item);
-               }
-               if(next.next_cursor!==null&&(next.next_cursor!==last||last===cursor))throw Error('INVALID_DRAFT_CURSOR');
-               cursor=next.next_cursor;
-             }while(cursor);
-             if(!drafts.length){
-               this.setData({authenticated:true,ready:false,readState:'READY',readError:'',canEditPlatform:false,
-                 canEditWechat:false,applications:[],saasResumeNotice:'此门店没有可恢复的本人草稿。',status:''});
-               return;
-             }
-             result={applications:drafts};
-           }else result=opensExisting?await this.request('mine',{}):{applications:[]};""")
-              return replace(source,"const progress=applications.filter(auth.hasOnboardingProgress);",
-                  "const progress=this.resumeOwnStoreDraft?applications:applications.filter(auth.hasOnboardingProgress);")
-          def application_template(source,*,integrated):
-              if not integrated:
-                  return source
-              anchor='<view wx:if="{{leavePrompt}}"'
-              return replace(source,anchor,
-                  """<button class="text-link" wx:if="{{saasResumeEntry&&authenticated&&ready&&!application&&!needsScene&&!leavePrompt}}" data-section="saas-resume" bindtap="navigateSection" disabled="{{pending||saasResumeOpening}}">继续填写草稿</button>
-          <view class="card" wx:if="{{saasResumeNotice}}"><text>{{saasResumeNotice}}</text><button class="text-link" data-section="back" bindtap="navigateSection">返回</button></view>
-          """+anchor)
-          for suffix,transform in [('js',application_source),('wxml',application_template)]:
-              target=Path('integrated/pages/merchant-join/index.'+suffix)
-              source=target.read_text()
-              assert transform(source,integrated=False)==source
-              target.write_text(transform(source,integrated=True))
-          print('F_INTEGRATED_DRAFT_SOURCE_PASS')
+          import hashlib,tarfile
+          src=Path.home()/'.f17-intake-738aa53e-20261206/development-backups'
+          previous,=[p for p in src.glob('f-0.13.77-*/F-0.13.77-source.tar.gz') if hashlib.sha256(p.read_bytes()).hexdigest()=='ad6850fbd611e786d0efa8ec75bebc1fd5b8566f169fc4602e43cbfddd363d0a']
+          with tarfile.open(previous) as archive:
+              original={m.name:archive.extractfile(m).read() for m in archive if m.isfile() and m.name.startswith('project/')}
+          current={str(p):p.read_bytes() for p in Path('project').rglob('*') if p.is_file()}
+          scope={p for p in set(original)|set(current) if original.get(p)!=current.get(p)}
+          assert scope=={'project/pages/checkout/page.js','project/pages/checkout/index.wxml','project/pages/merchant/index.js','project/refund-status.js'}
+          print('F_REFUND_SCOPE_FOUR_FILES')
           PY
-          node --check integrated/session.js
-          node <<'JS'
-          const assert=require('node:assert/strict');
-          async function verify(dir,enabled){
-            const {getSharedSession}=require('./'+dir+'/session.js');
-            const sent=[];
-            let deny=false;
-            const wx={login:x=>x.success({code:'fixture'}),request(x){
-              if(x.url.endsWith('/mini/login'))return x.success({statusCode:200,data:{payment_enabled:false,result:{session_token:'X'.repeat(40),expires_at:1200,payment_enabled:false,provider:'WECHAT_MINIPROGRAM'}}});
-              assert(x.url.endsWith('/mini/merchant'));
-              sent.push([x.data.operation,x.data.module,x.header['X-Community-Scene']]);
-              x.success(deny?{statusCode:403,data:{error:'ACCESS_DENIED'}}:{statusCode:200,data:{payment_enabled:false,result:{ok:true}}});
-            }};
-            const s=getSharedSession(wx,{baseUrl:'http://127.0.0.1:5500',mode:'CONNECTED',commerce:true,payments:false},()=>1000);
-            await s.login();
-            for(const [op,p] of [['onboarding',{operation:'mine',params:{}}],['ocr',{action:'read'}],
-              ['workspaces',{}],['read',{operation:'community.orders',workspace:'merchant',params:{}}],
-              ['storefront_info',{action:'list'}]]){
-              await s.merchant('shop1',op,p);
-              assert.deepEqual(sent.at(-1),[op,enabled?(['ocr','onboarding'].includes(op)?'merchant-onboarding':'community-merchant'):undefined,'shop1']);
-            }
-            await s.merchant('','onboarding',{operation:'mine',params:{}});
-            assert.deepEqual(sent.at(-1),['onboarding',undefined,undefined]);
-            deny=true;
-            await assert.rejects(s.merchant('shop1','workspaces',{}));
-            assert.equal(sent.length,7);
-            // Access denial on workspace discovery must not cause a standalone retry.
-            if(!s.isAuthenticated())await s.ensureLogin({});
-            const read=()=>s.merchant('shop1','read',{workspace:'other',operation:'community.summary',params:{}});
-            await assert.rejects(read,{code:'ACCESS_DENIED'});
-            assert.equal(sent.length,8);
-            assert.equal(s.isAuthenticated(),false);
-            await assert.rejects(read);
-            assert.equal(sent.length,8);
-            await s.ensureLogin({});
-            await assert.rejects(s.merchant('shop1','onboarding',{operation:'mine',params:{}}),{code:'ACCESS_DENIED'});
-            assert.equal(s.isAuthenticated(),false);
-            assert.equal(sent.length,9);
-            assert.equal(sent.at(-1)[1],enabled?'merchant-onboarding':undefined);
-          }
-          (async()=>{await verify('project',false);console.log('F_ORIGINAL_MERCHANT_ROUTE_PASS');await verify('integrated',true);console.log('F_SAAS_SCENE_MODULES_AND_REVOCATION_PASS')})().catch(e=>{console.error(e);process.exitCode=1});
+      - name: Compile and upload the verified refund display to WeChat development
+        env:
+          WECHAT_MINIPROGRAM_PRIVATE_KEY: ${{ secrets.WECHAT_MINIPROGRAM_PRIVATE_KEY }}
+        working-directory: ${{ runner.temp }}/f-refund-${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          sdk=( "$HOME"/.f17-intake-738aa53e-20261206/f-01369-development-49581434796-*/sdk/node_modules/miniprogram-ci )
+          test "${#sdk[@]}" = 1
+          cat > "$PWD/upload.cjs" <<'JS'
+          const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+          const os=require('node:os');
+          const processors=os.cpus().slice(0,2);
+          os.cpus=()=>processors;
+          os.availableParallelism=()=>processors.length;
+          const ci=require(process.argv[2]);
+          const projectPath=path.resolve('project');
+          const appid=require(path.join(projectPath,'project.config.json')).appid;
+          const sha=data=>crypto.createHash('sha256').update(data).digest('hex');
+          if(sha(appid)!=='d8f3512a938702c7b77f75749d485cdd3c548dfb0725adecf955b10747f6d0f2')throw Error('App mismatch');
+          const {normalizeUploadKey}=require('./community_mini_key.cjs');
+          const privateKey=normalizeUploadKey(process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY);
+          delete process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY;
+          const project=new ci.Project({appid,type:'miniProgram',projectPath,privateKey,ignores:['**/*.test.cjs','node_modules/**/*']});
+          const files=fs.readdirSync(projectPath,{recursive:true}).filter(f=>fs.statSync(path.join(projectPath,f)).isFile()).sort();
+          const tree=sha(JSON.stringify(Object.fromEntries(files.map(f=>[f,sha(fs.readFileSync(path.join(projectPath,f)))]))));
+
+          if(require(path.join(process.argv[2],'package.json')).version!=='2.1.31')throw Error('CI version changed');
+          const {execFileSync}=require('node:child_process');
+          const dest=fs.mkdtempSync(path.join(process.env.HOME,'.f17-intake-738aa53e-20261206','development-backups','f-0.13.78-'));
+          const archive=path.join(dest,'F-0.13.78-source.tar.gz');
+          fs.writeFileSync('target-tree.txt',tree);
+          execFileSync('tar',['-czf',archive,'project','target-tree.txt']);
+          execFileSync('tar',['-dzf',archive]);
+          const digest=sha(fs.readFileSync(archive));
+          fs.writeFileSync(archive+'.sha256',digest+'  F-0.13.78-source.tar.gz\n');
+          console.log('F78_BACKUP_VERIFIED',digest,tree);
+          const run=async()=>{
+            const keepAlive=setInterval(()=>{},15000);
+            const receipt=path.resolve('wx-upload-receipt.txt');
+            const execution={project,setting:{es6:true,es7:true,minify:true},threads:1,robot:1,onProgressUpdate:()=>{}};
+            const compiled=await ci.getCompiledResult(execution);
+            if(!compiled||!Object.keys(compiled).some(name=>name.endsWith('app.js')))throw Error('Missing compiled app');
+            console.log('F_REJECTION_OFFICIAL_COMPILE_PASS');
+            const uploaded=await ci.upload({...execution,version:'0.13.78',desc:'顾客退款进度和退货指引，商家订单已核实退款状态，保护相同订单的刷新版本'});
+            if(!uploaded||(uploaded.errCode!=null&&Number(uploaded.errCode)!==0))throw Error('WeChat development upload rejected');
+            fs.writeFileSync(receipt,tree,{flag:'wx'});
+            clearInterval(keepAlive);
+          };
+          run().then(()=>process.exit(0)).catch(error=>{console.log('F_REJECTION_COMPILE_FAILED',error.name,error.code||error.errCode||'unknown');process.exit(1);});
           JS
-          node --check integrated/pages/merchant-join/index.js
-          node <<'JS'
-          const assert=require('node:assert/strict'),fs=require('node:fs');
-          const auth=require('./integrated/customer-auth');
-          const moves=[];
-          const app={globalData:{scene:'shop1'}};
-          global.getApp=()=>app;
-          global.wx={redirectTo:({url})=>moves.push(url)};
-          let def;
-          global.Page=x=>{def=x};
-          require('./integrated/pages/merchant-join/index.js');
-          const page=()=>({...def,data:{...def.data},setData(p,fn){Object.assign(this.data,p);if(fn)fn();}});
-          const markup=fs.readFileSync('integrated/pages/merchant-join/index.wxml','utf8');
-          const binding=markup.match(/data-section="(saas-resume)" bindtap="(navigateSection)"[^>]*>继续填写草稿/);
-          assert(binding);
-          (async()=>{
-            const blank=page();await blank.onLoad({flow:'resume'});
-            assert(!blank.data.saasResumeEntry&&blank.sceneInvalid);
-            const ready=page();
-            Object.assign(ready,{epoch:auth.current(),scene:'shop1',session:{isAuthenticated:()=>true}});
-            Object.assign(ready.data,{saasResumeEntry:true,pending:false,dirty:true,ready:true,authenticated:true,application:null});
-            const tap=()=>ready[binding[2]]({currentTarget:{dataset:{section:binding[1]}}});
-            tap();assert(ready.data.leavePrompt);assert.equal(moves.length,0);
-            ready.cancelLeave();assert(ready.data.dirty);assert.equal(moves.length,0);
-            tap();ready.leaveWithoutSaving();
-            assert.deepEqual(moves,['/pages/merchant-join/index?scene=shop1&flow=resume']);
-            app.globalData.scene='shop2';ready.navigateToSection('saas-resume');assert.equal(moves.length,1);
-            assert(!fs.readFileSync('project/pages/merchant-join/index.wxml','utf8').includes('saas-resume'));
-            console.log('F_INTEGRATED_DRAFT_CLICK_SCENE_AND_LEAVE_GUARD_PASS');
-          })().catch(e=>{console.error(e);process.exitCode=1});
-          JS
+          export UV_THREADPOOL_SIZE=2
+          cpus=$(python3 -c "import os; print(','.join(map(str, sorted(os.sched_getaffinity(0))[:2])))")
+          taskset -c "$cpus" "$HOME/actions-runner/externals/node20/bin/node" "$PWD/upload.cjs" "${sdk[0]}"
+          python3 -IB - <<'PY'
+          import pathlib,re
+          receipt=pathlib.Path("wx-upload-receipt.txt").read_text()
+          assert re.fullmatch("[0-9a-f]{64}",receipt)
+          assert receipt==pathlib.Path("target-tree.txt").read_text()
+          PY
+          echo F78_DEVELOPMENT_UPLOAD_VERIFIED
