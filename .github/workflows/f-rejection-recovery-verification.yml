@@ -54,6 +54,17 @@ jobs:
                   output.write_bytes(archive.extractfile(entry).read())
           assert max(versions)==77,'RECHECK_CURRENT_BACKUP'
           PY
+          python3 -IB - <<'PY'
+          from pathlib import Path
+          for path in ['pages/checkout/page.js','pages/checkout/index.wxml','pages/merchant/index.js','pages/merchant/page.js','pages/merchant/index.wxml','pages/merchant-join/index.js','pages/merchant-join/index.wxml','session.js']:
+              p=Path('project')/path
+              if not p.is_file():
+                  print('F_PACKAGE_ABSENT',path)
+                  continue
+              s=p.read_text()
+              markers=['refundCurrent','provider_refund_status','refund_application','ORDER_STATE_ZH','detailDisplay','stateLabel','refund_current','refundStatus','EXECUTION_RESERVED','refund_apply','applicationProgressEntry','opensExisting','freshDraft','resumeOwnStoreDraft','community_catalog','我的申请','入驻进度','申请入驻','草稿']
+              print('F_PACKAGE',path,[(m,s.count(m)) for m in markers if m in s])
+          PY
           node verify.cjs
           node public-info/apply-public-info.cjs project --check
           node public-info/apply-merchant-disclosure.cjs project --check
