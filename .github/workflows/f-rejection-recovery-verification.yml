@@ -1,4 +1,4 @@
-name: F verify 0.13.79 development archive and upload receipt without resubmission
+name: F verify original recommendation rejection on uploaded 0.13.79
 on:
   push:
     branches: [codex/f-directory-search-stage]
@@ -146,6 +146,23 @@ jobs:
               assert proof.is_file() and proof.resolve()==proof and proof.read_text()=='1eb71cfeb3862760cf2907a167e35f23b80f2b6ebd1ff5f0e89340412b2c94ab'
           print('F79_ARCHIVE_VERIFIED_AGAINST_RECEIPT')
           PY
+          node <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+          for(const route of ['checkout','recommendations']){
+            const xml=fs.readFileSync('project/pages/'+route+'/index.wxml','utf8');
+            const match=[...xml.matchAll(/wx:if="\{\{([^"]*detailState[^"]*)\}\}"/g)].filter(x=>x[1].includes("detailState==='FAILED'"));
+            assert.equal(match.length,1,route);
+            const show=(localShowcaseDetail,localShowcase,detailState)=>vm.runInNewContext(match[0][1],{localShowcaseDetail,localShowcase,detailState});
+            for(const status of ['FAILED','NOT_QUERIED']){
+              assert.equal(show(true,{},status),false);
+              assert.equal(show(false,{},status),true);
+              assert.equal(show(true,null,status),true);
+            }
+            assert.equal(show(false,null,'READY'),false);
+            assert.match(xml,/bindtap="openLocalShowcase"/);
+          }
+          console.log('F79_ORIGINAL_RECOMMENDATION_FAILURE_BRANCH_VERIFIED');
+          JS
           mv project independent79
           mv original78 project
           node public-info/apply-public-info.cjs project --check
