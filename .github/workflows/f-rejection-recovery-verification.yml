@@ -1,4 +1,4 @@
-name: F storefront public information isolated integration
+name: F merchant modules and original scene routing, isolated
 on:
   push:
     branches: [codex/f-directory-search-stage]
@@ -117,4 +117,52 @@ jobs:
             assert.equal(seen.length,3);
             console.log('F_SEARCH_STALE_DETAIL_DENIED');
           })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+          cp -a project integrated
+          python3 -IB - <<'PY'
+          from pathlib import Path
+          p=Path("integrated/session.js")
+          source=p.read_text()
+          anchor="      const reply=await request('/mini/merchant',{operation,params},token,scene);"
+          assert source.count(anchor)==1
+          fragment="""      let module;
+                if(scene){
+                  if(operation==='onboarding'||operation==='ocr')module='merchant-onboarding';
+                  else if(['workspaces','read','write','storefront_info'].includes(operation))module='community-merchant';
+                }
+                const reply=await request('/mini/merchant',module?{operation,params,module}:{operation,params},token,scene);"""
+          p.write_text(source.replace(anchor,fragment))
+          assert all((Path('integrated')/x.relative_to('project')).read_bytes()==x.read_bytes() for x in Path('project').rglob('*') if x.is_file() and x.name!='session.js')
+          PY
+          node --check integrated/session.js
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          async function verify(dir,enabled){
+            const {createSession}=require('./'+dir+'/session.js');
+            const sent=[];
+            let deny=false;
+            const wx={login:x=>x.success({code:'fixture'}),request(x){
+              if(x.url.endsWith('/mini/login'))return x.success({statusCode:200,data:{payment_enabled:false,result:{session_token:'X'.repeat(40),expires_at:1200,payment_enabled:false,provider:'WECHAT_MINIPROGRAM'}}});
+              assert(x.url.endsWith('/mini/merchant'));
+              sent.push([x.data.operation,x.data.module,x.header['X-Community-Scene']]);
+              x.success(deny?{statusCode:403,data:{error:'DENIED'}}:{statusCode:200,data:{payment_enabled:false,result:{ok:true}}});
+            }};
+            const s=createSession(wx,'http://127.0.0.1:5500',()=>1000);
+            await s.login();
+            for(const [op,p] of [['onboarding',{operation:'mine',params:{}}],['ocr',{action:'read'}],
+              ['workspaces',{}],['read',{operation:'community.orders',workspace:'merchant',params:{}}],
+              ['storefront_info',{action:'list'}]]){
+              await s.merchant('shop1',op,p);
+              assert.deepEqual(sent.at(-1),[op,enabled?(['ocr','onboarding'].includes(op)?'merchant-onboarding':'community-merchant'):undefined,'shop1']);
+            }
+            await s.merchant('','onboarding',{operation:'mine',params:{}});
+            assert.deepEqual(sent.at(-1),['onboarding',undefined,undefined]);
+            deny=true;
+            await assert.rejects(s.merchant('shop1','workspaces',{}));
+            assert.equal(sent.length,7);
+            assert.equal(s.isAuthenticated(),false);
+            await assert.rejects(s.merchant('shop1','workspaces',{}));
+            assert.equal(sent.length,7);
+          }
+          (async()=>{await verify('project',false);console.log('F_ORIGINAL_MERCHANT_ROUTE_PASS');await verify('integrated',true);console.log('F_SAAS_SCENE_MODULES_AND_REVOCATION_PASS')})().catch(e=>{console.error(e);process.exitCode=1});
           JS
