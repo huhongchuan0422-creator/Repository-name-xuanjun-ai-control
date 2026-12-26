@@ -19,7 +19,7 @@ scope = dict(re=re, json=json, hashlib=hashlib, canonical=lambda value: json.dum
              text=lambda value, _limit: value.strip())
 scope['secrets']=secrets
 helpers=[n for n in ast.parse(source.read_bytes()).body if isinstance(n,ast.FunctionDef) and n.name in ('text','community_description','community_contact_fields')]
-assert len(helpers)==3
+assert {n.name for n in helpers}=={'text','community_contact_fields'}
 exec(compile(ast.Module(body=helpers+[implementation], type_ignores=[]), str(source), 'exec'), scope)
 
 reference = 'co_' + 'a' * 32
@@ -108,3 +108,12 @@ grant['role']='PLATFORM_REVIEWER'
 assert_rejected(PermissionError,lambda:dispatch('platform_save',**dict(params,name='其他')))
 assert len(records)==2
 print('DIRECTORY_ISOLATED_PROOF')
+
+grant['role']='PLATFORM_OWNER'
+try:
+    result=dispatch('platform_save',**dict(params,name='多行介绍',description='第1行\n第2行'))
+    assert result.get('description')=='第1行\n第2行'
+    print('DESCRIPTION_LF_OK')
+except ValueError as e:
+    if str(e)!='INVALID_COMMUNITY_TEXT':raise
+    print('DESCRIPTION_LF_REJECTED')
