@@ -1,4 +1,4 @@
-name: F uploaded search to mini session verification
+name: F storefront public information isolated integration
 on:
   push:
     branches: [codex/f-directory-search-stage]
@@ -55,6 +55,14 @@ jobs:
           assert max(versions)==77,'RECHECK_CURRENT_BACKUP'
           PY
           node verify.cjs
+          node public-info/apply-public-info.cjs project --check
+          node public-info/apply-merchant-disclosure.cjs project --check
+          node public-info/apply-public-info.cjs project --apply
+          node public-info/apply-merchant-disclosure.cjs project --apply
+          node --check project/pages/merchant/index.js
+          node --check project/pages/checkout/page.js
+          node --check project/session.js
+          echo F_STOREFRONT_COMBINED_SYNTAX_PASS
           node <<'JS'
           const assert=require('node:assert/strict');
           const path=require('node:path');
