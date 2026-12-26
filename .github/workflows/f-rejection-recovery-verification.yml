@@ -1,4 +1,4 @@
-name: F uploaded package and independent merchant draft recovery
+name: F refund progress and merchant results on archived development source
 on:
   push:
     branches: [codex/f-directory-search-stage]
@@ -16,6 +16,14 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: f-rejection-ci
+      - uses: actions/checkout@v4
+        with:
+          ref: bcc107907e91043419dea0bd19790a5a1227f7a8
+          persist-credentials: false
+          path: review
+          sparse-checkout: f-admin-ci/f_refund_display.json
+          sparse-checkout-cone-mode: false
+      - run: cp review/f-admin-ci/f_refund_display.json f-rejection-ci/
       - uses: actions/upload-artifact@v4
         with:
           name: buyer-source-only
@@ -55,6 +63,24 @@ jobs:
           assert max(versions)==77,'RECHECK_CURRENT_BACKUP'
           PY
           node verify.cjs
+          python3 -IB - <<'PY'
+          from pathlib import Path
+          import hashlib,json
+          files=json.loads(Path('f_refund_display.json').read_text())
+          expected={'refund-status.js':'6dcd35ccd171972c4092087393f68f329b94cb26dce85d2bacf0a680b641e221',
+                    'apply-refund-status.cjs':'4a93d07a244396ab76f93a2cefad0de70e751a5b4458c8e2f7b53abfcd808baa',
+                    'refund-status.test.cjs':'25d9be1e3732dab5fea73d4b24d2795119c07df6ab4592e62b5f263f7e162435'}
+          assert set(files)==set(expected)
+          for name,code in files.items():
+              assert hashlib.sha256(code.encode()).hexdigest()==expected[name],name
+              with Path(name).open('x') as f:f.write(code)
+          PY
+          F_REFUND_TEST_PROJECT="$PWD/project" node --test refund-status.test.cjs
+          node apply-refund-status.cjs project --check
+          node apply-refund-status.cjs project --apply
+          node --check project/pages/checkout/page.js
+          node --check project/pages/merchant/index.js
+          echo F_REFUND_DISPLAY_INTEGRATED
           node public-info/apply-public-info.cjs project --check
           node public-info/apply-merchant-disclosure.cjs project --check
           node public-info/apply-public-info.cjs project --apply
