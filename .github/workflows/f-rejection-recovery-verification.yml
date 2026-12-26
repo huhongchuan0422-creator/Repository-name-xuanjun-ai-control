@@ -1,4 +1,4 @@
-name: F verify update guard on both original home routes before integration
+name: F verify 0.13.79 development archive and upload receipt without resubmission
 on:
   push:
     branches: [codex/f-directory-search-stage]
@@ -60,7 +60,7 @@ jobs:
                   output=pathlib.Path(entry.name)
                   output.parent.mkdir(parents=True,exist_ok=True)
                   output.write_bytes(archive.extractfile(entry).read())
-          assert max(versions)==78,'RECHECK_CURRENT_BACKUP'
+          assert max(versions)==79,'RECHECK_CURRENT_BACKUP'
           PY
           node verify.cjs
           python3 -IB - <<'PY'
@@ -130,6 +130,21 @@ jobs:
           changed={n for n in before.keys()|after.keys() if before.get(n)!=after.get(n)}
           assert changed=={'project/app.js','project/safe-updates.js','project/pages/checkout/page.js'}
           for n in sorted(changed):print('F79_CHANGED',n,hashlib.sha256(after[n]).hexdigest())
+          PY
+          python3 -IB - <<'PY'
+          import hashlib,pathlib,tarfile
+          home=pathlib.Path.home()/'.f17-intake-738aa53e-20261206/development-backups'
+          backup,=home.glob('f-0.13.79-*/F-0.13.79-source.tar.gz')
+          assert backup.resolve()==backup and hashlib.sha256(backup.read_bytes()).hexdigest()=='67dc1de0e055b49d43b5d304222599280a7dd12c99e2445e7f654a7e2f53c1f0'
+          with tarfile.open(backup) as z:
+              items=[m for m in z if m.isfile() and m.name.startswith('project/')]
+              tree={m.name:z.extractfile(m).read() for m in items}
+              assert len(tree)==len(items) and z.extractfile('target-tree.txt').read().decode()=='1eb71cfeb3862760cf2907a167e35f23b80f2b6ebd1ff5f0e89340412b2c94ab'
+          assert tree=={str(p):p.read_bytes() for p in pathlib.Path('project').rglob('*') if p.is_file()}
+          for marker in ('upload-started','upload-verified'):
+              proof=backup.parent/marker
+              assert proof.is_file() and proof.resolve()==proof and proof.read_text()=='1eb71cfeb3862760cf2907a167e35f23b80f2b6ebd1ff5f0e89340412b2c94ab'
+          print('F79_ARCHIVE_VERIFIED_AGAINST_RECEIPT')
           PY
           mv project independent79
           mv original78 project
