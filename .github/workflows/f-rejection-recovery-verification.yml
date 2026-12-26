@@ -1,4 +1,4 @@
-name: F read protected Android preview result
+name: F 0.13.79 seal existing Android preview for the original recipient
 on:
   push:
     branches: [codex/f-directory-search-stage]
@@ -176,6 +176,22 @@ jobs:
           assert kind!='unknown' and len(b)>48
           p.chmod(0o600)
           PY
+          node <<'JS'
+          const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+          const vault=path.join(process.env.HOME,'.f17-intake-738aa53e-20261206','development-backups');
+          const matches=fs.readdirSync(vault).filter(n=>n.startsWith('f-0.13.79-preview-')&&fs.existsSync(path.join(vault,n,'preview.png')));
+          if(matches.length!==1)throw Error('Preview count mismatch');
+          const data=fs.readFileSync(path.join(vault,matches[0],'preview.png'));
+          if(crypto.createHash('sha256').update(data).digest('hex')!=='e0ee7fa9e6287899a54d322519d4d132e4b2f2eeeb6416e86c7e3419c58b7a2a')throw Error('Preview digest mismatch');
+          const recipient=crypto.createPublicKey({key:Buffer.from('MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAvsKxtIb7rek8obLL/pXT8Ay0djuEFrO/+OS/LM4v0Muc1IQz+lJt1kRqmyKzZv6kJyluZN51F1CoQe9oX3JQkKVsx22wQT218z5O8vja4vbcFX+Ke2XXX9dyunUfxdiaNGeKww3oUUlynKTqlwpYpZL+WuOIvA4ExcibivrJZmppX4cu2UNpcefH9UlWcflrI1LXE5eRnftTZLJGsvDZaMBlf5rnfzfwh3ECzZI4ph4tnYEsZj4FyzccI3lhBSz+3q7Aa2nBwXFzlzw6t/X9ZRRA2Y4fWT0rWbZq4In892qMAt1jmm9ICQ/eRHwKQhhP8O68lrRS+Z7j0Yvro43XaYR1SEg05PWI1dARP4W14QMssdl7R5zZw9AQbMd7ayHCJ/BT3NWJdvG+BmHUu5g0rGnVgEFgeHbzUkzz3c1sV59tJUMHwgF+fOQtpkRABeY7bqDz0ZyKHzlC3Fjdqp5woX4Z1ykVvQq2BSoMXxVB6DcW+eKOoyEU37laPw+jhFxHAgMBAAE=','base64'),format:'der',type:'spki'});
+          const key=crypto.randomBytes(32),nonce=crypto.randomBytes(12);
+          const cipher=crypto.createCipheriv('aes-256-gcm',key,nonce);
+          const sealed=Buffer.concat([cipher.update(data),cipher.final(),cipher.getAuthTag()]);
+          const envelope={key:crypto.publicEncrypt({key:recipient,oaepHash:'sha256'},key).toString('base64'),
+            nonce:nonce.toString('base64'),sealed:sealed.toString('base64')};
+          fs.writeFileSync('f79-preview-sealed.json',JSON.stringify(envelope),{flag:'wx',mode:0o600});
+          console.log('F79_PREVIEW_SEALED_FOR_ORIGINAL_RECIPIENT');
+          JS
           mv project independent79
           mv original78 project
           node public-info/apply-public-info.cjs project --check
@@ -406,3 +422,9 @@ jobs:
             console.log('F_INTEGRATED_DRAFT_CLICK_SCENE_AND_LEAVE_GUARD_PASS');
           })().catch(e=>{console.error(e);process.exitCode=1});
           JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: f79-preview-sealed
+          path: ${{ runner.temp }}/f-refund-${{ github.run_id }}/f79-preview-sealed.json
+          if-no-files-found: error
+          retention-days: 1
