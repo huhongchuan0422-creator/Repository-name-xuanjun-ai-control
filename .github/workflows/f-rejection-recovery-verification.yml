@@ -138,16 +138,16 @@ jobs:
           node <<'JS'
           const assert=require('node:assert/strict');
           async function verify(dir,enabled){
-            const {createSession}=require('./'+dir+'/session.js');
+            const {getSharedSession}=require('./'+dir+'/session.js');
             const sent=[];
             let deny=false;
             const wx={login:x=>x.success({code:'fixture'}),request(x){
               if(x.url.endsWith('/mini/login'))return x.success({statusCode:200,data:{payment_enabled:false,result:{session_token:'X'.repeat(40),expires_at:1200,payment_enabled:false,provider:'WECHAT_MINIPROGRAM'}}});
               assert(x.url.endsWith('/mini/merchant'));
               sent.push([x.data.operation,x.data.module,x.header['X-Community-Scene']]);
-              x.success(deny?{statusCode:403,data:{error:'DENIED'}}:{statusCode:200,data:{payment_enabled:false,result:{ok:true}}});
+              x.success(deny?{statusCode:403,data:{error:'ACCESS_DENIED'}}:{statusCode:200,data:{payment_enabled:false,result:{ok:true}}});
             }};
-            const s=createSession(wx,'http://127.0.0.1:5500',()=>1000);
+            const s=getSharedSession(wx,{baseUrl:'http://127.0.0.1:5500',mode:'CONNECTED',commerce:true,payments:false},()=>1000);
             await s.login();
             for(const [op,p] of [['onboarding',{operation:'mine',params:{}}],['ocr',{action:'read'}],
               ['workspaces',{}],['read',{operation:'community.orders',workspace:'merchant',params:{}}],
@@ -160,9 +160,19 @@ jobs:
             deny=true;
             await assert.rejects(s.merchant('shop1','workspaces',{}));
             assert.equal(sent.length,7);
+            // Access denial on workspace discovery must not cause a standalone retry.
+            if(!s.isAuthenticated())await s.ensureLogin({});
+            const read=()=>s.merchant('shop1','read',{workspace:'other',operation:'community.summary',params:{}});
+            await assert.rejects(read,{code:'ACCESS_DENIED'});
+            assert.equal(sent.length,8);
             assert.equal(s.isAuthenticated(),false);
-            await assert.rejects(s.merchant('shop1','workspaces',{}));
-            assert.equal(sent.length,7);
+            await assert.rejects(read);
+            assert.equal(sent.length,8);
+            await s.ensureLogin({});
+            await assert.rejects(s.merchant('shop1','onboarding',{operation:'mine',params:{}}),{code:'ACCESS_DENIED'});
+            assert.equal(s.isAuthenticated(),false);
+            assert.equal(sent.length,9);
+            assert.equal(sent.at(-1)[1],enabled?'merchant-onboarding':undefined);
           }
           (async()=>{await verify('project',false);console.log('F_ORIGINAL_MERCHANT_ROUTE_PASS');await verify('integrated',true);console.log('F_SAAS_SCENE_MODULES_AND_REVOCATION_PASS')})().catch(e=>{console.error(e);process.exitCode=1});
           JS
