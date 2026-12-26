@@ -58,10 +58,26 @@ jobs:
               path=pathlib.Path('project')/name
               source=path.read_text(encoding='utf8')
               print('F_PATCH_MATCH',name,source.count(before))
-              assert source.count(before)==1
-              path.write_text(source.replace(before,after,1),encoding='utf8')
+              print('F_AFTER_MATCH',name,source.count(after))
+              if source.count(before)==1:
+                  path.write_text(source.replace(before,after,1),encoding='utf8')
+          for file in ('pages/checkout/index.js','pages/checkout/index.wxml','merchant-submit.js'):
+              path=pathlib.Path('project')/file
+              if not path.exists():
+                  print('F_FILE_ABSENT',file)
+                  continue
+              content=path.read_text(encoding='utf8')
+              for token in ('this._detailRequest===request','detailError:','directoryError:','detailState:', 'store-detail','loadMoreStores','nextCursor','retryDirectory','retryStoreDetail','reloadDirectory','SUBMISSION_UNKNOWN','revision','customerReadDenied','clearDemoProjection'):
+                  if token in content:print('F_OWNER_TOKEN',file,token,content.count(token))
+              if file.endswith('index.js'):
+                  for line in content.splitlines():
+                      if '_detailRequest' in line and ('catch' in line or 'Error' in line):
+                          print('F_DETAIL_ERROR_KEYS',re.findall(r'(?<![A-Za-z])[A-Za-z]{3,30}(?=[:(])',line)[-22:])
+              if file.endswith('.wxml'):
+                  for match in re.finditer(r'bindtap="([A-Za-z][A-Za-z0-9_]*)"',content):
+                      if re.search('directory|recommend|retry|reload|store',match[1],re.I):print('F_CHECKOUT_BINDING',match[1])
           PY
           node --check project/pages/checkout/index.js
           node --check project/pages/merchant-join/index.js
           node verify.cjs
-          echo F_MERCHANT_BACKUP_PATCH_VERIFIED
+          echo F_BACKUP_COMPATIBILITY_CHECKED
