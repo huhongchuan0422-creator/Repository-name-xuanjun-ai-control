@@ -54,6 +54,14 @@ jobs:
                   output.write_bytes(archive.extractfile(entry).read())
           assert max(versions)==75,'RECHECK_CURRENT_BACKUP'
           PY
+          python3 -IB - <<'PY'
+          import pathlib,re
+          source=pathlib.Path('project/pages/checkout/page.js').read_text()
+          for method in ('openRecommendation','chooseCategory','onShow','onUnload','customerSessionRevoked','directoryVisible'):
+              for match in re.finditer(r'(?m)^\s*(?:async )?'+method+r'\s*\([^)]*\)\s*\{',source):
+                  excerpt=source[match.start():match.end()+220]
+                  print('F_SOURCE_METHOD',re.sub(r"""['"][^'"\n]*['"]""","''",excerpt).replace('\n',' ')[:245])
+          PY
           node search/apply-search.cjs project --check
           node search/apply-search.cjs project
           node --check project/pages/checkout/page.js
