@@ -35,11 +35,11 @@ function adapt(source, template) {
   if (source.includes('./search-page-methods')) throw Error('已适配，无需重复应用');
   source = replaceOnce(source, /\bdata\s*:\s*\{(?=\s*nativeCollectionEntry)/g,
     match => match + "...require('./search-page-methods').data,", '页面数据');
-  source = replaceOnce(source, /\bopenRecommendation\s*\(e\)\s*\{\s*const id=e&&e\.currentTarget\.dataset\.id,listed=this\.data\.directory\.find\(r=>r\.id===id\)/g,
+  source = replaceOnce(source, /\bopenRecommendation\s*\(e(?:,verifiedHomeRecord)?\)\s*\{\s*const id=e&&e\.currentTarget\.dataset\.id,listed=(?:verifiedHomeRecord\|\|)?this\.data\.directory\.find\(r=>r\.id===id\)/g,
     match => match + '||this.findMerchantSearchRow(id)', '详情入口');
-  source = replaceOnce(source, /\basync openRecommendation\s*\(e\)/g,
+  source = replaceOnce(source, /\basync openRecommendation\s*\(e(?:,verifiedHomeRecord)?\)/g,
     match => "...require('./search-page-methods').methods,\n  " + match, '页面方法');
-  source = replaceOnce(source, /\bchooseCategory\(e\)\{const id=e\.currentTarget\.dataset\.id;if\(id!==''&&!this\.data\.categories\.some\(c=>c\.id===id\)\)return;/g,
+  source = replaceOnce(source, /\bchooseCategory\(e\)\{\s*const id=e\.currentTarget\.dataset\.id;\s*if\(id!==''&&!this\.data\.categories\.some\(c=>c\.id===id\)\)return;/g,
     match => match + 'this.cancelMerchantSearch();', '切换分类');
   source = replaceOnce(source, /^[ \t]*customerSessionRevoked\([^\n]*\)\s*\{/gm,
     match => match + 'this.cancelMerchantSearch();', '会话撤销');
