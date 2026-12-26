@@ -1,4 +1,4 @@
-name: F 0.13.78 customer and merchant refund status development upload
+name: F 0.13.78 resume official compilation from exact verified backup
 on:
   push:
     branches: [codex/f-storefront-upload-078]
@@ -41,7 +41,7 @@ jobs:
     if: github.run_attempt == 1
     needs: carrier
     runs-on: [self-hosted, Linux, X64, xuanjun-domestic-ops]
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -68,7 +68,7 @@ jobs:
                   output=pathlib.Path(entry.name)
                   output.parent.mkdir(parents=True,exist_ok=True)
                   output.write_bytes(archive.extractfile(entry).read())
-          assert max(versions)==77,'RECHECK_CURRENT_BACKUP'
+          assert max(versions)==78,'RECHECK_CURRENT_BACKUP'
           PY
           node verify.cjs
           python3 -IB - <<'PY'
@@ -183,24 +183,25 @@ jobs:
           const tree=sha(JSON.stringify(Object.fromEntries(files.map(f=>[f,sha(fs.readFileSync(path.join(projectPath,f)))]))));
 
           if(require(path.join(process.argv[2],'package.json')).version!=='2.1.31')throw Error('CI version changed');
-          const {execFileSync}=require('node:child_process');
-          const dest=fs.mkdtempSync(path.join(process.env.HOME,'.f17-intake-738aa53e-20261206','development-backups','f-0.13.78-'));
-          const archive=path.join(dest,'F-0.13.78-source.tar.gz');
-          fs.writeFileSync('target-tree.txt',tree);
-          execFileSync('tar',['-czf',archive,'project','target-tree.txt']);
-          execFileSync('tar',['-dzf',archive]);
-          const digest=sha(fs.readFileSync(archive));
-          fs.writeFileSync(archive+'.sha256',digest+'  F-0.13.78-source.tar.gz\n');
-          console.log('F78_BACKUP_VERIFIED',digest,tree);
+          const vault=path.join(process.env.HOME,'.f17-intake-738aa53e-20261206','development-backups');
+          const backups=fs.readdirSync(vault).filter(f=>f.startsWith('f-0.13.78-')).map(f=>path.join(vault,f,'F-0.13.78-source.tar.gz')).filter(p=>fs.existsSync(p)&&sha(fs.readFileSync(p))==='8872dbad0b86a23314059cc145d0d495ffb509fef3c7576094126d5409037635');
+          if(backups.length!==1||tree!=='2b2c6ea8b5e3f5d3b045b0a414ef732dd10bac287ed570feade1266264a6465b')throw Error('Archive or source changed');
+          const dest=path.dirname(backups[0]);
+          if(fs.existsSync(path.join(dest,'upload-started'))||fs.existsSync(path.join(dest,'upload-verified')))throw Error('Check previous submission');
+          fs.writeFileSync('target-tree.txt',tree,{flag:'wx'});
+          console.log('F78_REUSED_VERIFIED_ARCHIVE',tree);
           const run=async()=>{
-            const keepAlive=setInterval(()=>{},15000);
+            const start=Date.now();
+            const keepAlive=setInterval(()=>console.log('F78_SDK_ACTIVE_SECONDS',Math.floor((Date.now()-start)/1000)),60000);
             const receipt=path.resolve('wx-upload-receipt.txt');
             const execution={project,setting:{es6:true,es7:true,minify:true},threads:1,robot:1,onProgressUpdate:()=>{}};
             const compiled=await ci.getCompiledResult(execution);
             if(!compiled||!Object.keys(compiled).some(name=>name.endsWith('app.js')))throw Error('Missing compiled app');
             console.log('F_REJECTION_OFFICIAL_COMPILE_PASS');
+            fs.writeFileSync(path.join(dest,'upload-started'),tree,{flag:'wx',mode:0o600});
             const uploaded=await ci.upload({...execution,version:'0.13.78',desc:'顾客退款进度和退货指引，商家订单已核实退款状态，保护相同订单的刷新版本'});
             if(!uploaded||(uploaded.errCode!=null&&Number(uploaded.errCode)!==0))throw Error('WeChat development upload rejected');
+            fs.writeFileSync(path.join(dest,'upload-verified'),tree,{flag:'wx',mode:0o600});
             fs.writeFileSync(receipt,tree,{flag:'wx'});
             clearInterval(keepAlive);
           };
