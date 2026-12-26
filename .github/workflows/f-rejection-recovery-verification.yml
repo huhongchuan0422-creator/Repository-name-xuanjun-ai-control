@@ -43,7 +43,7 @@ jobs:
           print('F_NEWER_DEVELOPMENT_BACKUP',max(versions,default=0))
           archives=[p for p in home.glob('f-0.13.76-*/F-0.13.76-source.tar.gz')
                     if hashlib.sha256(p.read_bytes()).hexdigest()=='4f164e8541d32b0158b00f0d4101380ad14af738c86b5da9745e6ca744ec76c5']
-          assert len(archives)==1,'F75_APPROVED_BACKUP_REQUIRED'
+          assert len(archives)==1,'F76_APPROVED_BACKUP_REQUIRED'
           with tarfile.open(archives[0]) as archive:
               for entry in archive:
                   relative=pathlib.PurePosixPath(entry.name)
@@ -53,19 +53,37 @@ jobs:
                   output.parent.mkdir(parents=True,exist_ok=True)
                   output.write_bytes(archive.extractfile(entry).read())
           assert max(versions)==76,'RECHECK_CURRENT_BACKUP'
-          for name in ('pages/checkout/page.js','client.js','customer-auth.js','pages/checkout/index.wxml','pages/checkout/search-page-methods.js'):
-              path=pathlib.Path('project')/name
-              if not path.is_file(): continue
-              source=path.read_text()
-              for token in ('storefront_media','jpeg-v1','storefront_photo','photo_state','category_id','directoryMore','loadDirectory','visibleDirectoryCount','merchantSearchRows','merchantSearchInput'):
-                  if token in source:print('F_SOURCE_FIELD',name,token,source.count(token))
-              if name.endswith('page.js'):
-                  for method in ['async loadDirectory','validPublicStore','async openRecommendation']:
-                      index=source.find(method+'(')
-                      if index<0:continue
-                      segment=source[index:index+2300]
-                      print('F_METHOD_FLAGS',method,[(k,segment.count(k)) for k in ['storefront_media','jpeg-v1','category_id','photo_state','platform_showcase','detailError']])
-                      for match in re.finditer(r"(?:storefront_media|after_id|category_id)\s*[:=]\s*['A-Za-z0-9.:-]+",segment):
-                          print('F_DIRECTORY_ARG',match[0][:60])
+          checkout=pathlib.Path('project/pages/checkout')
+          page=(checkout/'page.js').read_text()
+          assert len(re.findall(r"""storefront_media\s*:\s*['"]jpeg-v1['"]""",page))>=2
+          path=checkout/'directory-search.js'
+          source=path.read_text()
+          assert source.count('const params = {};')==1
+          path.write_text(source.replace('const params = {};',"const params = {storefront_media: 'jpeg-v1'};"))
           PY
-          echo F_SEARCH_INPUTS_INSPECTED
+          node --check project/pages/checkout/directory-search.js
+          node verify.cjs
+          node <<'JS'
+          const {findStores,MAX_PAGES}=require('./project/pages/checkout/directory-search.js');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            for(const category of ['FOOD','local:tea','']){
+              let calls=0;
+              const cursor=n=>n.toString(16).padStart(64,'0');
+              const args={keyword:'茶',category,accepts:()=>true,inCategory:()=>true,isCurrent:()=>true,
+                read:async p=>{
+                  assert.deepEqual(p,{storefront_media:'jpeg-v1',...(category==='FOOD'?{category_id:category}:{}),...(calls?{after_id:cursor(calls)}:{})});
+                  calls++;
+                  if(calls<=MAX_PAGES)return {records:[],has_more:true,next_cursor:cursor(calls)};
+                  return {records:[{id:cursor(100),name:'茶店',contact:'private',storefront_photo:'private'}],has_more:false,next_cursor:null};
+                }};
+              const first=await findStores(args);
+              assert(first.limited&&first.continuation);
+              const second=await findStores({...args,continuation:first.continuation});
+              assert.equal(second.records.length,1);
+              assert.equal(second.records[0].name,'茶店');
+              assert(!JSON.stringify(second).includes('private'));
+            }
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+          echo F_SEARCH_MEDIA_VERIFIED
