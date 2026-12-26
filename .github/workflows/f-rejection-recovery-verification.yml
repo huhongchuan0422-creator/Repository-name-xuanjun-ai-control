@@ -1,4 +1,4 @@
-name: F merchant modules and original scene routing, isolated
+name: F uploaded package and independent merchant draft recovery
 on:
   push:
     branches: [codex/f-directory-search-stage]
@@ -53,17 +53,6 @@ jobs:
                   output.parent.mkdir(parents=True,exist_ok=True)
                   output.write_bytes(archive.extractfile(entry).read())
           assert max(versions)==77,'RECHECK_CURRENT_BACKUP'
-          PY
-          python3 -IB - <<'PY'
-          from pathlib import Path
-          for path in ['pages/checkout/page.js','pages/checkout/index.wxml','pages/merchant/index.js','pages/merchant/page.js','pages/merchant/index.wxml','pages/merchant-join/index.js','pages/merchant-join/index.wxml','session.js']:
-              p=Path('project')/path
-              if not p.is_file():
-                  print('F_PACKAGE_ABSENT',path)
-                  continue
-              s=p.read_text()
-              markers=['refundCurrent','provider_refund_status','refund_application','ORDER_STATE_ZH','detailDisplay','stateLabel','refund_current','refundStatus','EXECUTION_RESERVED','refund_apply','applicationProgressEntry','opensExisting','freshDraft','resumeOwnStoreDraft','community_catalog','我的申请','入驻进度','申请入驻','草稿']
-              print('F_PACKAGE',path,[(m,s.count(m)) for m in markers if m in s])
           PY
           node verify.cjs
           node public-info/apply-public-info.cjs project --check
@@ -144,6 +133,81 @@ jobs:
                 const reply=await request('/mini/merchant',module?{operation,params,module}:{operation,params},token,scene);"""
           p.write_text(source.replace(anchor,fragment))
           assert all((Path('integrated')/x.relative_to('project')).read_bytes()==x.read_bytes() for x in Path('project').rglob('*') if x.is_file() and x.name!='session.js')
+          def replace(source,before,after):
+              if source.count(before)!=1:
+                  raise ValueError('HOST_SOURCE_MISMATCH '+before[:32])
+              return source.replace(before,after,1)
+          def application_source(source,*,integrated):
+              if not integrated:
+                  return source
+              # Only explicit integrated launches enter this branch. Do not infer a
+              # previous scene from app-global state or assume a submitted application.
+              source=replace(source,"this.applicationProgressEntry=options?.flow==='progress';",
+                  """this.resumeOwnStoreDraft=options?.flow==='resume';
+           this.setData({saasResumeEntry:!!options?.scene&&!this.resumeOwnStoreDraft&&!options?.flow&&!options?.freshDraft,
+                         saasResumeNotice:''});
+           if(this.resumeOwnStoreDraft&&(!options.scene||options.freshDraft==='1')){
+             this.sceneInvalid=true;
+             this.setData({ready:false,authenticated:false,saasResumeNotice:'请从已授权门店重新打开草稿。'});
+             return;
+           }
+           this.applicationProgressEntry=options?.flow==='progress'||this.resumeOwnStoreDraft;""")
+              source=replace(source,"navigateToSection(section){return auth.navigate(",
+                  """navigateToSection(section){
+           if(section==='saas-resume'){
+             if(!this.data.saasResumeEntry||this.data.pending||this.data.dirty||this.data.application||
+                !this.data.authenticated||!this.data.ready||!this.current()||!this.session?.isAuthenticated()||
+                !this.scene||this.scene!==getApp().globalData.scene||this.sceneInvalid||this.sceneStale)return;
+             this.setData({saasResumeOpening:true,saasResumeNotice:''});
+             wx.redirectTo({url:'/pages/merchant-join/index?scene='+encodeURIComponent(this.scene)+'&flow=resume',
+               fail:()=>{if(this.current())this.setData({saasResumeOpening:false,saasResumeNotice:'暂时无法打开草稿，请重试。'});}});
+             return;
+           }
+           return auth.navigate(""")
+              source=replace(source,"const result=opensExisting?await this.request('mine',{}):{applications:[]};",
+                  """let result;
+           if(this.resumeOwnStoreDraft){
+             const session=this.session,scene=this.scene,generation=session.getGeneration(),epoch=this.epoch;
+             const drafts=[];
+             let cursor='';
+             do {
+               const next=await this.request('mine',{status:'DRAFT',...(cursor?{cursor}:{})});
+               if(!this.current()||this.epoch!==epoch||this.session!==session||this.scene!==scene||
+                  !session.isAuthenticated()||session.getGeneration()!==generation)return;
+               if(!Array.isArray(next.applications)||next.applications.length>50)throw Error('INVALID_DRAFT_PAGE');
+               let last=cursor;
+               for(const item of next.applications){
+                 if(!item||item.status!=='DRAFT'||!/^ma_[0-9a-f]{32}$/.test(item.application)||item.application<=last)
+                   throw Error('INVALID_DRAFT_SCOPE');
+                 last=item.application;
+                 drafts.push(item);
+               }
+               if(next.next_cursor!==null&&(next.next_cursor!==last||last===cursor))throw Error('INVALID_DRAFT_CURSOR');
+               cursor=next.next_cursor;
+             }while(cursor);
+             if(!drafts.length){
+               this.setData({authenticated:true,ready:false,readState:'READY',readError:'',canEditPlatform:false,
+                 canEditWechat:false,applications:[],saasResumeNotice:'此门店没有可恢复的本人草稿。',status:''});
+               return;
+             }
+             result={applications:drafts};
+           }else result=opensExisting?await this.request('mine',{}):{applications:[]};""")
+              return replace(source,"const progress=applications.filter(auth.hasOnboardingProgress);",
+                  "const progress=this.resumeOwnStoreDraft?applications:applications.filter(auth.hasOnboardingProgress);")
+          def application_template(source,*,integrated):
+              if not integrated:
+                  return source
+              anchor='<view wx:if="{{leavePrompt}}"'
+              return replace(source,anchor,
+                  """<button class="text-link" wx:if="{{saasResumeEntry&&authenticated&&ready&&!application&&!needsScene&&!leavePrompt}}" data-section="saas-resume" bindtap="navigateSection" disabled="{{pending||saasResumeOpening}}">继续填写草稿</button>
+          <view class="card" wx:if="{{saasResumeNotice}}"><text>{{saasResumeNotice}}</text><button class="text-link" data-section="back" bindtap="navigateSection">返回</button></view>
+          """+anchor)
+          for suffix,transform in [('js',application_source),('wxml',application_template)]:
+              target=Path('integrated/pages/merchant-join/index.'+suffix)
+              source=target.read_text()
+              assert transform(source,integrated=False)==source
+              target.write_text(transform(source,integrated=True))
+          print('F_INTEGRATED_DRAFT_SOURCE_PASS')
           PY
           node --check integrated/session.js
           node <<'JS'
@@ -186,4 +250,35 @@ jobs:
             assert.equal(sent.at(-1)[1],enabled?'merchant-onboarding':undefined);
           }
           (async()=>{await verify('project',false);console.log('F_ORIGINAL_MERCHANT_ROUTE_PASS');await verify('integrated',true);console.log('F_SAAS_SCENE_MODULES_AND_REVOCATION_PASS')})().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+          node --check integrated/pages/merchant-join/index.js
+          node <<'JS'
+          const assert=require('node:assert/strict'),fs=require('node:fs');
+          const auth=require('./integrated/customer-auth');
+          const moves=[];
+          const app={globalData:{scene:'shop1'}};
+          global.getApp=()=>app;
+          global.wx={redirectTo:({url})=>moves.push(url)};
+          let def;
+          global.Page=x=>{def=x};
+          require('./integrated/pages/merchant-join/index.js');
+          const page=()=>({...def,data:{...def.data},setData(p,fn){Object.assign(this.data,p);if(fn)fn();}});
+          const markup=fs.readFileSync('integrated/pages/merchant-join/index.wxml','utf8');
+          const binding=markup.match(/data-section="(saas-resume)" bindtap="(navigateSection)"[^>]*>继续填写草稿/);
+          assert(binding);
+          (async()=>{
+            const blank=page();await blank.onLoad({flow:'resume'});
+            assert(!blank.data.saasResumeEntry&&blank.sceneInvalid);
+            const ready=page();
+            Object.assign(ready,{epoch:auth.current(),scene:'shop1',session:{isAuthenticated:()=>true}});
+            Object.assign(ready.data,{saasResumeEntry:true,pending:false,dirty:true,ready:true,authenticated:true,application:null});
+            const tap=()=>ready[binding[2]]({currentTarget:{dataset:{section:binding[1]}}});
+            tap();assert(ready.data.leavePrompt);assert.equal(moves.length,0);
+            ready.cancelLeave();assert(ready.data.dirty);assert.equal(moves.length,0);
+            tap();ready.leaveWithoutSaving();
+            assert.deepEqual(moves,['/pages/merchant-join/index?scene=shop1&flow=resume']);
+            app.globalData.scene='shop2';ready.navigateToSection('saas-resume');assert.equal(moves.length,1);
+            assert(!fs.readFileSync('project/pages/merchant-join/index.wxml','utf8').includes('saas-resume'));
+            console.log('F_INTEGRATED_DRAFT_CLICK_SCENE_AND_LEAVE_GUARD_PASS');
+          })().catch(e=>{console.error(e);process.exitCode=1});
           JS
