@@ -186,8 +186,9 @@ jobs:
           const recipient=crypto.createPublicKey({key:Buffer.from('MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAvsKxtIb7rek8obLL/pXT8Ay0djuEFrO/+OS/LM4v0Muc1IQz+lJt1kRqmyKzZv6kJyluZN51F1CoQe9oX3JQkKVsx22wQT218z5O8vja4vbcFX+Ke2XXX9dyunUfxdiaNGeKww3oUUlynKTqlwpYpZL+WuOIvA4ExcibivrJZmppX4cu2UNpcefH9UlWcflrI1LXE5eRnftTZLJGsvDZaMBlf5rnfzfwh3ECzZI4ph4tnYEsZj4FyzccI3lhBSz+3q7Aa2nBwXFzlzw6t/X9ZRRA2Y4fWT0rWbZq4In892qMAt1jmm9ICQ/eRHwKQhhP8O68lrRS+Z7j0Yvro43XaYR1SEg05PWI1dARP4W14QMssdl7R5zZw9AQbMd7ayHCJ/BT3NWJdvG+BmHUu5g0rGnVgEFgeHbzUkzz3c1sV59tJUMHwgF+fOQtpkRABeY7bqDz0ZyKHzlC3Fjdqp5woX4Z1ykVvQq2BSoMXxVB6DcW+eKOoyEU37laPw+jhFxHAgMBAAE=','base64'),format:'der',type:'spki'});
           const key=crypto.randomBytes(32),nonce=crypto.randomBytes(12);
           const cipher=crypto.createCipheriv('aes-256-gcm',key,nonce);
+          cipher.setAAD(Buffer.from('F-R4-shanghai-v1-preview'));
           const sealed=Buffer.concat([cipher.update(data),cipher.final(),cipher.getAuthTag()]);
-          const envelope={key:crypto.publicEncrypt({key:recipient,oaepHash:'sha256'},key).toString('base64'),
+          const envelope={version:1,key:crypto.publicEncrypt({key:recipient,oaepHash:'sha256'},key).toString('base64'),
             nonce:nonce.toString('base64'),sealed:sealed.toString('base64')};
           fs.writeFileSync('f79-preview-sealed.json',JSON.stringify(envelope),{flag:'wx',mode:0o600});
           console.log('F79_PREVIEW_SEALED_FOR_ORIGINAL_RECIPIENT');
