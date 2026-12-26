@@ -1,4 +1,4 @@
-name: F verify original recommendation rejection on uploaded 0.13.79
+name: F read protected Android preview result
 on:
   push:
     branches: [codex/f-directory-search-stage]
@@ -163,6 +163,19 @@ jobs:
           }
           console.log('F79_ORIGINAL_RECOMMENDATION_FAILURE_BRANCH_VERIFIED');
           JS
+          python3 -IB - <<'PY'
+          import pathlib,hashlib,stat
+          root=pathlib.Path.home()/'.f17-intake-738aa53e-20261206/development-backups'
+          files=list(root.glob('f-0.13.79-preview-*/preview.png'))
+          assert len(files)==1
+          p=files[0]
+          assert p.resolve()==p and stat.S_IMODE(p.parent.stat().st_mode)==0o700
+          b=p.read_bytes()
+          kind='png' if b.startswith(bytes.fromhex('89504e470d0a1a0a')) else 'jpeg' if b.startswith(bytes.fromhex('ffd8ff')) else 'gif' if b.startswith(b'GIF8') else 'unknown'
+          print('F79_PREVIEW_FORMAT',kind,len(b),hashlib.sha256(b).hexdigest())
+          assert kind!='unknown' and len(b)>48
+          p.chmod(0o600)
+          PY
           mv project independent79
           mv original78 project
           node public-info/apply-public-info.cjs project --check
