@@ -1,4 +1,4 @@
-name: F 0.13.79 merchant search return and protected update development upload
+name: F 0.13.79 Android preview from the verified development archive
 on:
   push:
     branches: [codex/f-storefront-upload-079]
@@ -68,7 +68,7 @@ jobs:
                   output=pathlib.Path(entry.name)
                   output.parent.mkdir(parents=True,exist_ok=True)
                   output.write_bytes(archive.extractfile(entry).read())
-          assert max(versions)==78,'RECHECK_CURRENT_BACKUP'
+          assert max(versions)==79,'RECHECK_CURRENT_BACKUP'
           PY
           node verify.cjs
           python3 -IB - <<'PY'
@@ -194,7 +194,7 @@ jobs:
             console.log('F_SEARCH_STALE_DETAIL_DENIED');
           })().catch(e=>{console.error(e);process.exitCode=1;});
           JS
-      - name: Compile and upload the verified merchant directory to WeChat development
+      - name: Generate authorized device preview without submitting a version
         env:
           WECHAT_MINIPROGRAM_PRIVATE_KEY: ${{ secrets.WECHAT_MINIPROGRAM_PRIVATE_KEY }}
         working-directory: ${{ runner.temp }}/f-refund-${{ github.run_id }}
@@ -222,29 +222,22 @@ jobs:
 
           if(require(path.join(process.argv[2],'package.json')).version!=='2.1.31')throw Error('CI version changed');
           const vault=path.join(process.env.HOME,'.f17-intake-738aa53e-20261206','development-backups');
-          const {execFileSync}=require('node:child_process');
-          if(fs.readdirSync(vault).some(f=>/^f-0[.]13[.](\d+)-/.test(f)&&Number(f.split('-')[1].split('.')[2])>=79))throw Error('Check previous version');
-          const dest=fs.mkdtempSync(path.join(vault,'f-0.13.79-'));
-          const archive=path.join(dest,'F-0.13.79-source.tar.gz');
-          fs.writeFileSync('target-tree.txt',tree,{flag:'wx'});
-          execFileSync('tar',['-czf',archive,'project','target-tree.txt']);
-          execFileSync('tar',['-dzf',archive]);
-          const digest=sha(fs.readFileSync(archive));
-          fs.writeFileSync(archive+'.sha256',digest+'  F-0.13.79-source.tar.gz\n',{flag:'wx'});
-          console.log('F79_BACKUP_VERIFIED',digest,tree);
+          if(tree!=='1eb71cfeb3862760cf2907a167e35f23b80f2b6ebd1ff5f0e89340412b2c94ab')throw Error('Source mismatch');
+          const dest=fs.mkdtempSync(path.join(vault,'f-0.13.79-preview-'));
+          fs.chmodSync(dest,0o700);
           const run=async()=>{
             const start=Date.now();
             const keepAlive=setInterval(()=>console.log('F79_SDK_ACTIVE_SECONDS',Math.floor((Date.now()-start)/1000)),60000);
             const receipt=path.resolve('wx-upload-receipt.txt');
             const execution={project,setting:{es6:true,es7:true,minify:true},threads:1,robot:1,onProgressUpdate:()=>{}};
-            const compiled=await ci.getCompiledResult(execution);
-            if(!compiled||!Object.keys(compiled).some(name=>name.endsWith('app.js')))throw Error('Missing compiled app');
-            console.log('F_REJECTION_OFFICIAL_COMPILE_PASS');
-            fs.writeFileSync(path.join(dest,'upload-started'),tree,{flag:'wx',mode:0o600});
-            const uploaded=await ci.upload({...execution,version:'0.13.79',desc:'商家搜索保留分类和关键词，返回时复核展示信息，首页空闲时安全应用更新'});
-            if(!uploaded||(uploaded.errCode!=null&&Number(uploaded.errCode)!==0))throw Error('WeChat development upload rejected');
-            fs.writeFileSync(path.join(dest,'upload-verified'),tree,{flag:'wx',mode:0o600});
+            const card=path.join(dest,'preview.png');
+            await ci.preview({...execution,desc:'F 0.13.79 Android recommendation verification',pagePath:'pages/home/index',qrcodeFormat:'image',qrcodeOutputDest:card});
+            const bytes=fs.readFileSync(card);
+            if(bytes.length<48||bytes.subarray(0,8).toString('hex')!=='89504e470d0a1a0a')throw Error('Preview missing');
+            fs.chmodSync(card,0o600);
+            fs.writeFileSync('target-tree.txt',tree,{flag:'wx'});
             fs.writeFileSync(receipt,tree,{flag:'wx'});
+            console.log('F79_PREVIEW_ARTIFACT_VERIFIED',sha(bytes),tree);
             clearInterval(keepAlive);
           };
           run().then(()=>process.exit(0)).catch(error=>{console.log('F_REJECTION_COMPILE_FAILED',error.name,error.code||error.errCode||'unknown');process.exit(1);});
@@ -258,4 +251,4 @@ jobs:
           assert re.fullmatch("[0-9a-f]{64}",receipt)
           assert receipt==pathlib.Path("target-tree.txt").read_text()
           PY
-          echo F79_DEVELOPMENT_UPLOAD_VERIFIED
+          echo F79_PREVIEW_COMPLETE
