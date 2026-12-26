@@ -1,4 +1,4 @@
-name: F merchant search integration on verified development archive
+name: F uploaded search to mini session verification
 on:
   push:
     branches: [codex/f-directory-search-stage]
@@ -41,9 +41,9 @@ jobs:
           versions=[int(m.group(1)) for path in home.glob('f-0.13.*/F-0.13.*-source.tar.gz')
                     if (m:=re.fullmatch(r'F-0[.]13[.]([0-9]+)-source[.]tar[.]gz',path.name))]
           print('F_NEWER_DEVELOPMENT_BACKUP',max(versions,default=0))
-          archives=[p for p in home.glob('f-0.13.76-*/F-0.13.76-source.tar.gz')
-                    if hashlib.sha256(p.read_bytes()).hexdigest()=='4f164e8541d32b0158b00f0d4101380ad14af738c86b5da9745e6ca744ec76c5']
-          assert len(archives)==1,'F76_APPROVED_BACKUP_REQUIRED'
+          archives=[p for p in home.glob('f-0.13.77-*/F-0.13.77-source.tar.gz')
+                    if hashlib.sha256(p.read_bytes()).hexdigest()=='ad6850fbd611e786d0efa8ec75bebc1fd5b8566f169fc4602e43cbfddd363d0a']
+          assert len(archives)==1,'F77_APPROVED_BACKUP_REQUIRED'
           with tarfile.open(archives[0]) as archive:
               for entry in archive:
                   relative=pathlib.PurePosixPath(entry.name)
@@ -52,38 +52,61 @@ jobs:
                   output=pathlib.Path(entry.name)
                   output.parent.mkdir(parents=True,exist_ok=True)
                   output.write_bytes(archive.extractfile(entry).read())
-          assert max(versions)==76,'RECHECK_CURRENT_BACKUP'
-          checkout=pathlib.Path('project/pages/checkout')
-          page=(checkout/'page.js').read_text()
-          assert len(re.findall(r"""storefront_media\s*:\s*['"]jpeg-v1['"]""",page))>=2
-          path=checkout/'directory-search.js'
-          source=path.read_text()
-          assert source.count('const params = {};')==1
-          path.write_text(source.replace('const params = {};',"const params = {storefront_media: 'jpeg-v1'};"))
+          assert max(versions)==77,'RECHECK_CURRENT_BACKUP'
           PY
-          node --check project/pages/checkout/directory-search.js
           node verify.cjs
           node <<'JS'
-          const {findStores,MAX_PAGES}=require('./project/pages/checkout/directory-search.js');
           const assert=require('node:assert/strict');
-          (async()=>{
-            for(const category of ['FOOD','local:tea','']){
-              let calls=0;
-              const cursor=n=>n.toString(16).padStart(64,'0');
-              const args={keyword:'茶',category,accepts:()=>true,inCategory:()=>true,isCurrent:()=>true,
-                read:async p=>{
-                  assert.deepEqual(p,{storefront_media:'jpeg-v1',...(category==='FOOD'?{category_id:category}:{}),...(calls?{after_id:cursor(calls)}:{})});
-                  calls++;
-                  if(calls<=MAX_PAGES)return {records:[],has_more:true,next_cursor:cursor(calls)};
-                  return {records:[{id:cursor(100),name:'茶店',contact:'private',storefront_photo:'private'}],has_more:false,next_cursor:null};
-                }};
-              const first=await findStores(args);
-              assert(first.limited&&first.continuation);
-              const second=await findStores({...args,continuation:first.continuation});
-              assert.equal(second.records.length,1);
-              assert.equal(second.records[0].name,'茶店');
-              assert(!JSON.stringify(second).includes('private'));
+          const path=require('node:path');
+          const root=path.resolve(process.argv[2]||'project');
+          const {createSession}=require(path.join(root,'session.js'));
+          const auth=require(path.join(root,'customer-auth.js'));
+          const checkout=require(path.join(root,'pages/checkout/page.js'));
+          const id='a'.repeat(64),after='b'.repeat(64);
+          const row={id,name:'授权茶店',description:'门店介绍',category_id:'FOOD',category_name:'餐饮',storefront_photo:null,photo_state:'NOT_CONNECTED',version:1};
+          const seen=[];
+          const session=createSession({
+            login({success}){success({code:'fixture-demo-login'});},
+            request({url,data,success}){
+              let result;
+              if(url.endsWith('/mini/login'))result={session_token:'T'.repeat(40),expires_at:1600,provider:'WECHAT_MINIPROGRAM',payment_enabled:false};
+              else{
+                assert(url.endsWith('/mini/api'));
+                if(data.operation==='customer.store'){
+                  assert.deepEqual(data.params,{id,storefront_media:'jpeg-v1'});
+                  seen.push(data.params);
+                  return success({statusCode:200,data:{result:row,payment_enabled:false}});
+                }
+                assert.equal(data.operation,'customer.directory');
+                seen.push(data.params);
+                result={records:seen.length===1?[]:[row],categories:[{id:'FOOD',name:'餐饮'}],visibility:'CURRENT_AUTHORIZED_PROJECT_TENANT',storefront_photo_supported:true,has_more:seen.length===1,next_cursor:seen.length===1?after:null};
+              }
+              success({statusCode:200,data:{result,payment_enabled:false}});
             }
-          })().catch(e=>{console.error(e);process.exitCode=1});
+          },'http://127.0.0.1:8765',()=>1000);
+          (async()=>{
+            await session.login();
+            console.log('F_SESSION_FIXTURE_READY');
+            const page=checkout('recommendations');
+            Object.assign(page,{session,_authEpoch:auth.current(),_pageGeneration:1,setData(p){Object.assign(this.data,p)}});
+            Object.assign(page.data,{directory:[],categoryId:'FOOD',sessionReady:true,merchantSearchInput:'茶店'});
+            await page.submitMerchantSearch();
+            assert.equal(page.data.merchantSearchState,'READY');
+            assert.equal(page.data.merchantSearchRows[0].name,row.name);
+            const args={category_id:'FOOD',storefront_media:'jpeg-v1'};
+            assert.deepEqual(seen,[args,{...args,after_id:after}]);
+            await assert.rejects(()=>session.customer('directory',{storefront_media:'unsafe'}));
+            assert.equal(seen.length,2);
+            console.log('F_SEARCH_PAGE_SESSION_TRANSPORT_PASS');
+            await page.openRecommendation({currentTarget:{dataset:{id}}});
+            assert.equal(page.data.detailState,'READY');
+            assert.equal(page.data.selectedRecommendation.id,id);
+            assert.equal(seen.length,3);
+            console.log('F_SEARCH_RESULT_TO_DETAIL_PASS');
+            page._pageGeneration++;
+            assert.equal(page.findMerchantSearchRow(id),null);
+            await page.openRecommendation({currentTarget:{dataset:{id}}});
+            assert.equal(seen.length,3);
+            console.log('F_SEARCH_STALE_DETAIL_DENIED');
+          })().catch(e=>{console.error(e);process.exitCode=1;});
           JS
-          echo F_SEARCH_MEDIA_VERIFIED
