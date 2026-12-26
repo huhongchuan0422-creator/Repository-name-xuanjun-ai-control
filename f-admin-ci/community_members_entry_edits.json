@@ -1,0 +1,13 @@
+[
+  {
+    "path": "demos/community-stage/admin-shell.js",
+    "before": "6f5f4eb8cfe3cafaeb7611e589bda12058ff5a9429c4cf6b4641beaf7e668b8f",
+    "after": "3e8b6e32e78d4725239dd945bebcc3a29de0b3c16c7035694b652dc1a763b8df",
+    "edits": [
+      [
+        "()=>{select(memberIndex);document.getElementById('queryMerchantMembers').click();}",
+        "()=>select(memberIndex)"
+      ]
+    ]
+  }
+]
