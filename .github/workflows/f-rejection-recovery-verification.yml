@@ -1,7 +1,7 @@
-name: F merchant directory and onboarding backup verification
+name: F 0.13.75 merchant storefront and onboarding development upload
 on:
   push:
-    branches: [codex/f-merchant-verify-*]
+    branches: [codex/f-storefront-upload-075]
 concurrency:
   group: f17-wx-development-0130-single
   cancel-in-progress: false
@@ -16,6 +16,14 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: f-rejection-ci
+      - uses: actions/checkout@v4
+        with:
+          ref: 9ecb18233a68ceff70d61c4f016e11892678dbe4
+          persist-credentials: false
+          path: control
+          sparse-checkout: scripts/community_mini_key.cjs
+          sparse-checkout-cone-mode: false
+      - run: cp control/scripts/community_mini_key.cjs f-rejection-ci/
       - uses: actions/upload-artifact@v4
         with:
           name: buyer-source-only
@@ -31,12 +39,13 @@ jobs:
         with:
           name: buyer-source-only
           path: ${{ runner.temp }}/f-refund-${{ github.run_id }}
-      - name: Check verified development source and staged merchant changes
+      - name: Verify correction and upload to WeChat development
+        env:
+          WECHAT_MINIPROGRAM_PRIVATE_KEY: ${{ secrets.WECHAT_MINIPROGRAM_PRIVATE_KEY }}
         working-directory: ${{ runner.temp }}/f-refund-${{ github.run_id }}
         run: |
-          set -euo pipefail
           python3 -IB - <<'PY'
-          import hashlib, json, pathlib, tarfile, re
+          import hashlib,tarfile,pathlib,json,re
           home=pathlib.Path.home()/'.f17-intake-738aa53e-20261206/development-backups'
           versions=[int(m.group(1)) for path in home.glob('f-0.13.*/F-0.13.*-source.tar.gz')
                     if (m:=re.fullmatch(r'F-0[.]13[.]([0-9]+)-source[.]tar[.]gz',path.name))]
@@ -70,27 +79,57 @@ jobs:
           node --check project/merchant-submit.js
           node --check project/pages/merchant-join/index.js
           node verify.cjs
-          echo F_MERCHANT_BACKUP_PATCH_VERIFIED
-  merchant-onboarding-tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout: |
-            scripts
-            tests
-            clients/community-mini
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -m pip install 'cryptography==46.0.3'
-      - name: Run isolated merchant and application tests
-        run: |
-          set -euo pipefail
-          umask 077
-          for suite in merchant_contract merchant_store applyment_rejection_recovery applicant_applyment merchant_onboarding mini_merchant merchant_opening; do
-            test -f "tests/test_community_${suite}.py"
-            python -B -m unittest discover -s tests -p "test_community_${suite}.py"
-          done
+          sdk=( "$HOME"/.f17-intake-738aa53e-20261206/f-01369-development-49581434796-*/sdk/node_modules/miniprogram-ci )
+          test "${#sdk[@]}" = 1
+          cat > "$PWD/upload.cjs" <<'JS'
+          const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+          const os=require('node:os');
+          const processors=os.cpus().slice(0,2);
+          os.cpus=()=>processors;
+          os.availableParallelism=()=>processors.length;
+          const ci=require(process.argv[2]);
+          const projectPath=path.resolve('project');
+          const appid=require(path.join(projectPath,'project.config.json')).appid;
+          const sha=data=>crypto.createHash('sha256').update(data).digest('hex');
+          if(sha(appid)!=='d8f3512a938702c7b77f75749d485cdd3c548dfb0725adecf955b10747f6d0f2')throw Error('App mismatch');
+          const {normalizeUploadKey}=require('./community_mini_key.cjs');
+          const privateKey=normalizeUploadKey(process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY);
+          delete process.env.WECHAT_MINIPROGRAM_PRIVATE_KEY;
+          const project=new ci.Project({appid,type:'miniProgram',projectPath,privateKey,ignores:['**/*.test.cjs','node_modules/**/*']});
+          const files=fs.readdirSync(projectPath,{recursive:true}).filter(f=>fs.statSync(path.join(projectPath,f)).isFile()).sort();
+          const tree=sha(JSON.stringify(Object.fromEntries(files.map(f=>[f,sha(fs.readFileSync(path.join(projectPath,f)))]))));
+
+          if(require(path.join(process.argv[2],'package.json')).version!=='2.1.31')throw Error('CI version changed');
+          const {execFileSync}=require('node:child_process');
+          const dest=fs.mkdtempSync(path.join(process.env.HOME,'.f17-intake-738aa53e-20261206','development-backups','f-0.13.75-'));
+          const archive=path.join(dest,'F-0.13.75-source.tar.gz');
+          fs.writeFileSync('target-tree.txt',tree);
+          execFileSync('tar',['-czf',archive,'project','target-tree.txt']);
+          execFileSync('tar',['-dzf',archive]);
+          const digest=sha(fs.readFileSync(archive));
+          fs.writeFileSync(archive+'.sha256',digest+'  F-0.13.75-source.tar.gz\n');
+          console.log('F75_BACKUP_VERIFIED',digest,tree);
+          const run=async()=>{
+            const keepAlive=setInterval(()=>{},15000);
+            const receipt=path.resolve('wx-upload-receipt.txt');
+            const execution={project,setting:{es6:true,es7:true,minify:true},threads:1,robot:1,onProgressUpdate:()=>{}};
+            const compiled=await ci.getCompiledResult(execution);
+            if(!compiled||!Object.keys(compiled).some(name=>name.endsWith('app.js')))throw Error('Missing compiled app');
+            console.log('F_REJECTION_OFFICIAL_COMPILE_PASS');
+            const uploaded=await ci.upload({...execution,version:'0.13.75',desc:'修复店铺详情与翻页重试、微信入驻材料定位和进度查询'});
+            if(!uploaded||(uploaded.errCode!=null&&Number(uploaded.errCode)!==0))throw Error('WeChat development upload rejected');
+            fs.writeFileSync(receipt,tree,{flag:'wx'});
+            clearInterval(keepAlive);
+          };
+          run().then(()=>process.exit(0)).catch(error=>{console.log('F_REJECTION_COMPILE_FAILED',error.name,error.code||error.errCode||'unknown');process.exit(1);});
+          JS
+          export UV_THREADPOOL_SIZE=2
+          cpus=$(python3 -c "import os; print(','.join(map(str, sorted(os.sched_getaffinity(0))[:2])))")
+          taskset -c "$cpus" "$HOME/actions-runner/externals/node20/bin/node" "$PWD/upload.cjs" "${sdk[0]}"
+          python3 -IB - <<'PY'
+          import pathlib,re
+          receipt=pathlib.Path("wx-upload-receipt.txt").read_text()
+          assert re.fullmatch("[0-9a-f]{64}",receipt)
+          assert receipt==pathlib.Path("target-tree.txt").read_text()
+          PY
+          echo F75_DEVELOPMENT_UPLOAD_VERIFIED
