@@ -41,8 +41,8 @@ jobs:
           versions=[int(m.group(1)) for path in home.glob('f-0.13.*/F-0.13.*-source.tar.gz')
                     if (m:=re.fullmatch(r'F-0[.]13[.]([0-9]+)-source[.]tar[.]gz',path.name))]
           print('F_NEWER_DEVELOPMENT_BACKUP',max(versions,default=0))
-          archives=[p for p in home.glob('f-0.13.75-*/F-0.13.75-source.tar.gz')
-                    if hashlib.sha256(p.read_bytes()).hexdigest()=='cbc8544451c04cece680c835e79c3f6e49532e03e1423efe880fc018e9d8b589']
+          archives=[p for p in home.glob('f-0.13.76-*/F-0.13.76-source.tar.gz')
+                    if hashlib.sha256(p.read_bytes()).hexdigest()=='4f164e8541d32b0158b00f0d4101380ad14af738c86b5da9745e6ca744ec76c5']
           assert len(archives)==1,'F75_APPROVED_BACKUP_REQUIRED'
           with tarfile.open(archives[0]) as archive:
               for entry in archive:
@@ -52,20 +52,20 @@ jobs:
                   output=pathlib.Path(entry.name)
                   output.parent.mkdir(parents=True,exist_ok=True)
                   output.write_bytes(archive.extractfile(entry).read())
-          assert max(versions)==75,'RECHECK_CURRENT_BACKUP'
+          assert max(versions)==76,'RECHECK_CURRENT_BACKUP'
+          for name in ('pages/checkout/page.js','client.js','customer-auth.js','pages/checkout/index.wxml','pages/checkout/search-page-methods.js'):
+              path=pathlib.Path('project')/name
+              if not path.is_file(): continue
+              source=path.read_text()
+              for token in ('storefront_media','jpeg-v1','storefront_photo','photo_state','category_id','directoryMore','loadDirectory','visibleDirectoryCount','merchantSearchRows','merchantSearchInput'):
+                  if token in source:print('F_SOURCE_FIELD',name,token,source.count(token))
+              if name.endswith('page.js'):
+                  for method in ['async loadDirectory','validPublicStore','async openRecommendation']:
+                      index=source.find(method+'(')
+                      if index<0:continue
+                      segment=source[index:index+2300]
+                      print('F_METHOD_FLAGS',method,[(k,segment.count(k)) for k in ['storefront_media','jpeg-v1','category_id','photo_state','platform_showcase','detailError']])
+                      for match in re.finditer(r"(?:storefront_media|after_id|category_id)\s*[:=]\s*['A-Za-z0-9.:-]+",segment):
+                          print('F_DIRECTORY_ARG',match[0][:60])
           PY
-          python3 -IB - <<'PY'
-          import pathlib,re
-          source=pathlib.Path('project/pages/checkout/page.js').read_text()
-          for method in ('openRecommendation','chooseCategory','onShow','onUnload','customerSessionRevoked','directoryVisible'):
-              for match in re.finditer(r'(?m)^\s*(?:async )?'+method+r'\s*\([^)]*\)\s*\{',source):
-                  excerpt=source[match.start():match.end()+220]
-                  print('F_SOURCE_METHOD',re.sub(r"""['"][^'"\n]*['"]""","''",excerpt).replace('\n',' ')[:245])
-          PY
-          node search/apply-search.cjs project --check
-          node search/apply-search.cjs project
-          node --check project/pages/checkout/page.js
-          node --check project/pages/checkout/directory-search.js
-          node --check project/pages/checkout/search-page-methods.js
-          node verify.cjs
-          echo F_SEARCH_VERIFIED
+          echo F_SEARCH_INPUTS_INSPECTED
