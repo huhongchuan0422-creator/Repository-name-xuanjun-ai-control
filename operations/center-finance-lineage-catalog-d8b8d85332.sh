@@ -1,0 +1,60 @@
+#!/bin/bash
+set -eu
+/usr/bin/python3 -IB - <<'PY'
+import io,json,zipfile,subprocess
+from pathlib import Path
+from hashlib import sha256
+pin='7e2396a89ccef0fb757c1aef4526db5a0b193ed7b39059861f02344256db67a2'
+app=Path('/usr/local/lib/xuanjun-customer-center')
+state=Path('/var/lib/xj-cloud-release-intake/center-account-8-1219')/('admin-'+pin)
+raw=(Path('/srv/xj-shanghai-publish/registered-incoming')/('ops-'+pin+'.zip')).read_bytes()
+if sha256(raw).hexdigest()!=pin or (state/'pending').exists():raise SystemExit(121)
+plan=json.loads((state/'plan').read_bytes())
+if plan['pin']!=pin:raise SystemExit(122)
+with zipfile.ZipFile(io.BytesIO(raw)) as z:
+    def load(name):
+        ns={'switch_guard_version':1,'__name__':name}
+        exec(compile(z.read(name+'.py'),name,'exec'),ns)
+        return ns,json.loads(z.read(name+'.json'))
+    backend,bp=load('backend')
+    front,fp=load('frontend')
+def read(k):
+    p=app/k
+    if p.resolve()!=p or sha256(p.read_bytes()).hexdigest()!=plan['before'][k]:raise SystemExit(123)
+    return p.read_bytes()
+def verify(k,data):
+    if sha256(data).hexdigest()!=plan['after'][k]:raise SystemExit(124)
+web='deploy/pr122-customer-center/ui/management/'
+before={n:read(web+n) for n in fp}
+after=front['apply_upgrade'](before,fp)
+if after!=front['apply_upgrade'](after,fp):raise SystemExit(125)
+for n,data in after.items():verify(web+n,data)
+srv=backend['apply_upgrade']({k:read(k) for k in backend['REQUIRED']},bp)
+for n,data in srv.items():verify(n,data)
+if srv!=backend['apply_upgrade'](srv,bp):raise SystemExit(126)
+http='scripts/pr122_customer_http.py'
+def remove_binding(data):
+    lines=data.splitlines(keepends=True)
+    pos=[i for i,l in enumerate(lines) if l.strip().startswith(b'center.management_workspace=')]
+    if len(pos)!=1 or b"app.workspace_sources.get('capabilities')" not in lines[pos[0]+1]:raise SystemExit(119)
+    return b''.join(lines[:pos[0]]+lines[pos[0]+2:])
+if remove_binding(srv[http])!=read(http):raise SystemExit(118)
+def modules(data):
+    return data.split(b'/*modules*/',1)[1].split(b'/*endModules*/',1)[0]
+catalog=modules(after['app.js'])
+keys=[v['key'] for v in json.loads(catalog)]
+if catalog!=modules(before['app.js']) or len(keys)!=len(set(keys)):raise SystemExit(117)
+retired={'shot-analysis','subtitle-editor','parallel-translation'}
+active=set(keys)-retired
+expected='bc494f9a15740df08fd2009d7bf8ebda958056c4f5acdfca1fb946b311e8a25c'
+if len(active)!=29 or sha256(chr(10).join(sorted(active)).encode()).hexdigest()!=expected:raise SystemExit(112)
+if len(keys)!=32 or not retired<=set(keys):raise SystemExit(111)
+if subprocess.run(['node','--check'],input=after['app.js'],capture_output=True,timeout=20).returncode:raise SystemExit(116)
+if len(fp['app.css'])!=1:raise SystemExit(115)
+old,new=fp['app.css'][0]
+if not new.startswith(old):raise SystemExit(114)
+extra=new[len(old):].encode()
+css=after['app.css']
+if not any(css.count(v)==1 and css.replace(v,b'',1)==before['app.css'] for v in (extra,extra.replace(b'\n',b'\r\n'))):raise SystemExit(113)
+raise SystemExit(0)
+PY
