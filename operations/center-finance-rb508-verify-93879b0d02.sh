@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+/usr/local/lib/xuanjun-customer-runtime/venv/bin/python -IB - 508bacd4582879a7ee661e9c28cd944034785e3c69af8dff4800e6e1dc74c04a verify <<'PY'
+from pathlib import Path
+from hashlib import sha256
+import io,json,sys,zipfile,stat
+pin,mode=sys.argv[1:]
+try:
+    path=Path('/srv/xj-shanghai-publish/registered-incoming')/('ops-'+pin+'.zip')
+    if path.resolve()!=path or not path.is_file() or path.stat().st_mode&2 or path.stat().st_size>65536:
+        sys.exit(80)
+    raw=path.read_bytes()
+    if sha256(raw).hexdigest()!=pin:sys.exit(81)
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        entries=z.infolist()
+        if (len(entries)!=3 or z.comment or set(z.namelist())!={'bank_role_three.py','role.json','manifest.json'}
+                or sum(e.file_size for e in entries)>65536
+                or not all(e.filename==e.orig_filename and stat.S_ISREG(e.external_attr>>16)
+                    and e.compress_type==8 and not (e.flag_bits or e.comment or e.extra) for e in entries)):
+            sys.exit(82)
+        parts={k:z.read(k) for k in ('bank_role_three.py','role.json')}
+        manifest={k:{'sha256':sha256(v).hexdigest(),'size':len(v)} for k,v in parts.items()}
+        if json.loads(z.read('manifest.json'))!=dict(format='xj-center-bank-three-v1',files=manifest):sys.exit(83)
+    ns={'__name__':'private_role'}
+    exec(compile(parts['bank_role_three.py'],'role-operation','exec'),ns)
+    ns['main'](json.loads(parts['role.json']),mode)
+except Exception:
+    sys.exit(84)
+PY
