@@ -53,14 +53,6 @@ route='/api/public/task-center/issued/v1'
 ca=next(str(x) for x in [Path('/etc/pki/tls/certs/ca-bundle.crt'),Path('/etc/ssl/certs/ca-certificates.crt')] if x.is_file())
 pub=json.loads(subprocess.check_output(['/usr/bin/curl','--noproxy','*','-fsS','--max-time','10','https://task-center.xuanjunai.xin'+route]))
 assert pub.get('scope')=='issued-tickets' and pub['coverageVerified'] is False and pub['schemaVersion']==1
-+ca+""";
-        proxy_ssl_verify on;
-        proxy_ssl_verify_depth 4;
-        proxy_connect_timeout 4s;
-        proxy_read_timeout 7s;
-        proxy_pass https://task-center.xuanjunai.xin;
-    }
-    """
 after=cfg[:m.start(1)]+m[1].replace(str(prefix),str(area))+cfg[m.end(1):]
 
 assert after.count('root '+str(area)+';')==1
