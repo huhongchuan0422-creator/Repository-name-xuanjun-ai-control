@@ -70,7 +70,7 @@ for _,server in blocks(full,r'\b(server)\s*\{'):
    d['routes'].setdefault(suffix,[]).append(row)
 d['stable']=i==pid() and s==nginx()
 # Exit 96 + bitset, from current paths only. No customer reads or credentials returned.
-runtime=json.loads(read(Path('/proc')/str(i)/'root/run/credentials/xuanjun-customer-center.service/runtime.json'))
+runtime=json.loads(read(Path('/proc')/str(i)/'root/run/credentials/xuanjun-customer-center.service/runtime.json').resolve(strict=True)))
 profile=runtime.get('deployment_profile')
 assert profile in ('FULL','ACCOUNT_GEO_TRIAL_V1')
 manifest=json.loads(read(app.parent/'CUSTOMER_MANIFEST.json'))
