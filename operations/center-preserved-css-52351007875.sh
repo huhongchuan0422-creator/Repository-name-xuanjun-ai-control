@@ -5,7 +5,7 @@ import io,json,hashlib,os,pwd,re,stat,tempfile,zipfile
 from pathlib import Path
 root=Path('/usr/local/lib/xuanjun-customer-center')
 manifest=root/'CUSTOMER_MANIFEST.json'
-name='ui/management/app.css'
+name='deploy/pr122-customer-center/ui/management/app.css'
 src=root/name
 dest=Path('/srv/xj-shanghai-publish/cloud-exports')
 def require(ok,n):
