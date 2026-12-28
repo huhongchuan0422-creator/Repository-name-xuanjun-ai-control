@@ -108,7 +108,15 @@ def read_asset(name):
 
 import signal
 import stat
+import sys
 import time
+
+phase = 60
+def failed(kind, error, trace):
+    print('ORBIT_TRANSFER_FAILED_PHASE', phase, kind.__name__, file=sys.stderr)
+    raise SystemExit(phase)
+
+sys.excepthook = failed
 
 
 def swap_config(expected, new):
@@ -154,7 +162,9 @@ def verify_before(digests):
 
 
 def verify_after(payload):
+    global phase
     for url, name in ROUTES:
+        phase = 65
         if read_asset(name) != payload[name]:
             raise ValueError('candidate asset mismatch: ' + name)
         reply = subprocess.check_output([
@@ -163,8 +173,10 @@ def verify_after(payload):
             'https://xuanjunai.xin' + url,
         ])
         head, separator, body = reply.partition(b'\r\n\r\n')
+        phase = 66
         if not separator or b'content-encoding: gzip' not in head.lower().split(b'\r\n'):
             raise ValueError('gzip header mismatch: ' + name)
+        phase = 67
         if body != payload[name+'.gz']:
             raise ValueError('gzip body mismatch: ' + name)
 
@@ -173,10 +185,12 @@ with open('/var/lib/xuanjun-pr122-site-hub/transaction.lock', 'rb') as lock:
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     if not all(path.resolve() == path for path in (conf, archive, area, receipt)):
         raise ValueError('release path changed')
+    phase = 61
     digests, payload = read_bundle(archive)
     before, after = ((receipt/name).read_bytes() for name in ('before','after'))
     if sha256(after) != (receipt/'ok').read_text() or after != prepare_routes(before.decode(),str(area)).encode():
         raise ValueError('invalid preflight configuration')
+    phase = 62
     for name, body in payload.items():
         path = area/'global-orbit'/name
         if path.resolve() != path or path.read_bytes() != body:
@@ -187,17 +201,23 @@ with open('/var/lib/xuanjun-pr122-site-hub/transaction.lock', 'rb') as lock:
     else:
         if conf.read_bytes() != before:
             raise ValueError('configuration drift')
+        phase = 60
         verify_before(digests)
         try:
+            phase = 63
             swap_config(before, after)
+            phase = 64
             reload_nginx()
             verify_after(payload)
         except BaseException:
+            original_phase = phase
+            phase = 68
             if conf.read_bytes() == after:
                 swap_config(after, before)
                 reload_nginx()
             verify_before(digests)
             print('ORBIT_TRANSFER_ROLLED_BACK', PIN)
+            phase = original_phase
             raise
         print('ORBIT_TRANSFER_ACTIVATED_AND_VERIFIED', PIN)
 PY
