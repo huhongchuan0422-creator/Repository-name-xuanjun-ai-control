@@ -31,6 +31,25 @@ app=replace(app,"  if(sendStaffSms)for(const id of added){\n   if(smsTarget(id))
   }""")
 updated={server:app.encode()}
 subprocess.run([sys.argv[1],'--input-type=module','--check','-'],input=updated[server],check=True)
+start=app.index(' function commit(c,eventKey,plan,before,after,parentReply=false){')
+end=app.index(' function summary(c){',start)
+probe="""
+const assert=(await import('node:assert/strict')).default;
+const queued=[],calls=[];
+const addSms={run:(...args)=>queued.push(args)};
+const smsTarget=(id,caseId,formal)=>{calls.push(formal);return id===4?null:id===3?'13900000000':'13800000000';};
+const sendStaffSms=true,isSmsAcceptance=()=>false,record=()=>{};
+"""+app[start:end]+"""
+const c={id:'synthetic',stage:'待回复',events:[{action:'assign'}]};
+commit(c,'step:1',null,[9],[9,1,2,3,4]);
+assert.deepEqual(queued.map(row=>row.slice(1,3)),[['assignment-sms:step:1',1],['assignment-sms:step:1',3]]);
+assert.ok(calls.every(Boolean));
+commit(c,'submit',null,[],[1]);
+commit({...c,stage:'待交办'},'step:2',null,[],[1]);
+commit({...c,events:[{action:'reply-submit'}]},'step:3',null,[],[1]);
+assert.equal(queued.length,2);
+"""
+subprocess.run([sys.argv[1],'--input-type=module','-'],input=probe.encode(),check=True)
 def write(file,data):
     info=file.stat()
     fd,name=tempfile.mkstemp(prefix='.staff-sms-',dir=root)
