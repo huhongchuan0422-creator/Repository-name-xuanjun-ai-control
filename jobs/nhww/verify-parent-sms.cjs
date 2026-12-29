@@ -26,6 +26,8 @@ const { chromium } = require('playwright');
     await page.getByLabel('手机号').fill('13800000000');
     await code.fill('539481');
     await page.locator('[data-act="family-submit"]').click();
+    await page.locator('[data-submit-receipt] h2').waitFor();
+    await page.getByRole('link', { name: '查看我的建议' }).click();
     await page.waitForURL(/P03/);
     assert.equal(submissions, 1);
     await page.getByText('提交建议', { exact: true }).first().click();
@@ -39,3 +41,4 @@ const { chromium } = require('playwright');
     await browser.close();
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });
+
