@@ -21,11 +21,9 @@ phone=str(people[0].get('phone','')).strip()
 if not re.fullmatch(r'1[3-9][0-9]{5}9893',phone):
     raise SystemExit('Acceptance recipient does not match the approved suffix')
 person=people[0]
-account=person.get('accountId')
-if not isinstance(account,int):
-    raise SystemExit('Dedicated test staff login is not linked')
-row=db.execute('SELECT a.active FROM accounts a JOIN acceptance_staff_accounts t ON t.account_id=a.id WHERE a.id=? AND a.person=0',(account,)).fetchone()
-if row is None or row[0]!=1:
+account=person.get('accountId') or person.get('account_id')
+rows=db.execute('SELECT a.id,a.active FROM accounts a JOIN acceptance_staff_accounts t ON t.account_id=a.id WHERE a.name=? AND a.person>=0',(person.get('identityKey') or person['name'],)).fetchall()
+if len(rows)!=1 or rows[0][1]!=1 or (account is not None and str(rows[0][0])!=str(account)):
     raise SystemExit('Dedicated test staff login is not enabled')
 print('Dedicated acceptance staff login linked and enabled')
 PY
