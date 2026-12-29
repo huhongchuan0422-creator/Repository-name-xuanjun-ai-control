@@ -18,3 +18,15 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node --test sms.test.mjs
+      - name: Package the SMS runtime
+        run: |
+          tar -czf nhww-sms-runtime.tgz aliyun-sms-adapter.mjs aliyun-sms-transport.mjs submission-sms.mjs package.json package-lock.json
+          sha256sum nhww-sms-runtime.tgz | tee nhww-sms-runtime.sha256
+          wc -c < nhww-sms-runtime.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nhww-sms-runtime
+          path: |
+            jobs/nhww-sms/nhww-sms-runtime.tgz
+            jobs/nhww-sms/nhww-sms-runtime.sha256
+          if-no-files-found: error
