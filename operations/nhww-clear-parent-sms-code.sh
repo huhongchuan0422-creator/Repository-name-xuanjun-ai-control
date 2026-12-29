@@ -26,7 +26,7 @@ updated = replace_once(before, '  const syncSmsPolicy=()=>{', """  function clea
    if(event.persisted)clearSubmissionSmsCode();
   });
   const syncSmsPolicy=()=>{""")
-updated = replace_once(updated, 'if(res.json.ok){const c=res.json.case;const l=myCases();', 'if(res.json.ok){clearSubmissionSmsCode();const c=res.json.case;const l=myCases();')
+updated = replace_once(updated, 'if(res.status>=200&&res.status<300&&res.json.ok===true&&id){', 'if(res.status>=200&&res.status<300&&res.json.ok===true&&id){clearSubmissionSmsCode();')
 raw = updated.encode()
 version = hashlib.sha256(raw).hexdigest()[:16]
 changes = {js: raw}
