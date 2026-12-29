@@ -2,7 +2,7 @@ name: NHWW parent SMS form acceptance
 on:
   push:
     branches: [codex/shanghai-cloud-executor-probe]
-    paths: [jobs/nhww/verify-parent-sms.cjs, .github/workflows/nhww-parent-sms-acceptance.yml]
+    paths: [jobs/nhww/verify-parent-sms.cjs, jobs/nhww/verify-admin-reply-button.cjs, .github/workflows/nhww-parent-sms-acceptance.yml]
 permissions:
   contents: read
 jobs:
@@ -18,3 +18,5 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node jobs/nhww/verify-parent-sms.cjs
 
+
+      - run: node jobs/nhww/verify-admin-reply-button.cjs
