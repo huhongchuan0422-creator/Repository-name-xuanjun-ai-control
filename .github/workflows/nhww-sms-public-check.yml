@@ -3,7 +3,7 @@ on:
   push:
     branches: [codex/nhww-sms-public-check]
 permissions:
-  contents: read
+  contents: write
 jobs:
   sms:
     runs-on: ubuntu-latest
@@ -20,7 +20,7 @@ jobs:
       - run: node --test sms.test.mjs
       - name: Package the SMS runtime
         run: |
-          tar -czf nhww-sms-runtime.tgz aliyun-sms-adapter.mjs aliyun-sms-transport.mjs submission-sms.mjs package.json package-lock.json
+          tar -czf nhww-sms-runtime.tgz aliyun-sms-adapter.mjs aliyun-sms-transport.mjs submission-sms.mjs package.json package-lock.json node_modules
           sha256sum nhww-sms-runtime.tgz | tee nhww-sms-runtime.sha256
           wc -c < nhww-sms-runtime.tgz
       - uses: actions/upload-artifact@v4
@@ -30,3 +30,10 @@ jobs:
             jobs/nhww-sms/nhww-sms-runtime.tgz
             jobs/nhww-sms/nhww-sms-runtime.sha256
           if-no-files-found: error
+      - name: Archive the verified runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "nhww-sms-${GITHUB_SHA:0:12}" --target "$GITHUB_SHA" \
+            --prerelease --latest=false --title "NHWW SMS runtime ${GITHUB_SHA:0:12}" \
+            nhww-sms-runtime.tgz nhww-sms-runtime.sha256
