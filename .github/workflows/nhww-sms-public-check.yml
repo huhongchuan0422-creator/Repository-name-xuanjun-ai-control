@@ -1,0 +1,20 @@
+name: NHWW SMS public source check
+on:
+  push:
+    branches: [codex/nhww-sms-public-check]
+permissions:
+  contents: read
+jobs:
+  sms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: jobs/nhww-sms
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test sms.test.mjs

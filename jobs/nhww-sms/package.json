@@ -1,0 +1,11 @@
+{
+  "name": "nhww-sms-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@alicloud/credentials": "2.4.8",
+    "@alicloud/dysmsapi20170525": "5.1.0",
+    "@alicloud/openapi-client": "0.4.15"
+  }
+}
