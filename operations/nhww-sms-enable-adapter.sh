@@ -8,6 +8,10 @@ test -f "$adapter"
 test -f /etc/nhww-sms/alibaba.env
 grep -q 'NC_PUBLIC_SMS_ADAPTER' /opt/nhww/current/backend/public-identity.mjs
 grep -q 'verifySubmissionPhone' /opt/nhww/current/backend/server.mjs
+pid=$(systemctl show nhww.service -p MainPID --value)
+test "$pid" -gt 1
+runtime=$(readlink -e "/proc/$pid/exe")
+test -x "$runtime"
 /usr/bin/python3 -IB - <<'PY'
 import os, pwd, re, stat
 from pathlib import Path
@@ -42,6 +46,7 @@ StateDirectoryMode=0700
 Environment=NC_PUBLIC_SMS_ADAPTER=$adapter
 Environment=NC_SMS_DB_PATH=/var/lib/nhww-sms/codes.db
 Environment=NC_SMS_SECRET_FILE=%d/nhww-sms-verification
+ExecStartPre=$runtime $adapter
 EOF
 rollback() {
   rm -f -- "$dropin"
