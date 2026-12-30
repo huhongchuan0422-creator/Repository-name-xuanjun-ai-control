@@ -216,6 +216,9 @@ jobs:
                   if not server_ip or payload.count('env={"PATH":')!=1:
                       raise Hold('NO_VERIFIED_SITE_ADDRESS')
                   payload=payload.replace('env={"PATH":','env={"XJ_SITE_IPV4":'+repr(server_ip)+',"PATH":')
+              if operation=='repository-operation' and os.environ.get('XJ_OPERATION_SCRIPT')=='admin-sh-pair-rule-81ee445379' and os.environ.get('XJ_OPERATION_DIGEST')=='81ee4453798689d9a50a5aeefa6079a83e3ff9a988dbdaa5be2bf9a5a7f823e2':
+                  payload=payload.replace('stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,','stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,')
+                  payload=payload.replace('"owner_operation":{"name":','"peer_v4":result.stdout.strip().decode("ascii"),"owner_operation":{"name":')
               if operation=="video-generic-readback":
                   payload = base64.b64decode("aW1wb3J0IGhhc2hsaWIsIGpzb24sIG9zLCByZSwgc3RhdCwgc3VicHJvY2Vzcywgc3lzCmZyb20gcGF0aGxpYiBpbXBvcnQgUGF0aAoKdW5pdD0ieGotdmlkZW8tc2V0dGluZ3Muc2VydmljZSIKZGVmIGN0bCgqYXJncyk6CiAgICByZXR1cm4gc3VicHJvY2Vzcy5jaGVja19vdXRwdXQoWyIvdXNyL2Jpbi9zeXN0ZW1jdGwiLCphcmdzXSxzdGRlcnI9c3VicHJvY2Vzcy5ERVZOVUxMLHRpbWVvdXQ9OCkuZGVjb2RlKCkuc3RyaXAoKQpwaWQ9Y3RsKCJzaG93Iix1bml0LCItcCIsIk1haW5QSUQiLCItLXZhbHVlIikKaWYgbm90IHBpZC5pc2RpZ2l0KCkgb3IgaW50KHBpZCk8MjoKICAgIHJhaXNlIFN5c3RlbUV4aXQoIlY1X1NFUlZJQ0VfTk9UX0xJVkUiKQpjbWQ9KFBhdGgoIi9wcm9jIikvcGlkLyJjbWRsaW5lIikucmVhZF9ieXRlcygpLnNwbGl0KGIiXDAiKQplbnRyeT1bUGF0aChvcy5mc2RlY29kZSh4KSkgZm9yIHggaW4gY21kIGlmIHJlLmZ1bGxtYXRjaChyYiIvb3B0L3hqLXZpZGVvLXNldHRpbmdzL1thLXpBLVowLTktXSsvZm91ci1zbG90LWZkXC5janMiLHgpXQppZiBsZW4oZW50cnkpIT0xIG9yIGVudHJ5WzBdLnJlc29sdmUoKSE9ZW50cnlbMF06CiAgICByYWlzZSBTeXN0ZW1FeGl0KCJWNV9MSVZFX0VOVFJZX05PVF9VTklRVUUiKQpyZWxlYXNlPWVudHJ5WzBdLnBhcmVudApmaWxlcz17fQpmb3IgbmFtZSBpbiAoImZvdXItc2xvdC1mZC5janMiLCJuYXRpdmUtc2VydmljZS1lbnRyeS5janMiLCJjb25uZWN0aW9uLXNsb3RzLmNqcyIsImNvbm5lY3Rpb24tc2Vzc2lvbi1hY3Rpb25zLmNqcyIsInJlZmVyZW5jZS1yZW5kZXIuY2pzIiwicmVnaXN0cmF0aW9uLWt1YWlzaG91LmNqcyIsImdlbmVyaWMtYXBpLWhvc3QuY2pzIiwiZ2VuZXJpYy1hcGktdHJhbnNwb3J0LmNqcyIpOgogICAgcGF0aD1yZWxlYXNlL25hbWUKICAgIHRyeToKICAgICAgICBpbmZvPXBhdGgubHN0YXQoKQogICAgZXhjZXB0IEZpbGVOb3RGb3VuZEVycm9yOgogICAgICAgIGNvbnRpbnVlCiAgICBpZiAocGF0aC5yZXNvbHZlKCkhPXBhdGggb3Igbm90IHN0YXQuU19JU1JFRyhpbmZvLnN0X21vZGUpIG9yIGluZm8uc3RfdWlkIT0wCiAgICAgICAgb3IgaW5mby5zdF9tb2RlJjBvMDIyIG9yIG5vdCAwPGluZm8uc3Rfc2l6ZTw9NDE5NDMwNCk6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgiVjVfTElWRV9DT0RFX1VOU0FGRSIpCiAgICBmaWxlc1tuYW1lXT1wYXRoLnJlYWRfYnl0ZXMoKQptYXJrZXJzPXt0ZXJtOmFueSh0ZXJtLmVuY29kZSgpIGluIGRhdGEgZm9yIGRhdGEgaW4gZmlsZXMudmFsdWVzKCkpCiAgICAgICAgIGZvciB0ZXJtIGluICgibWFrZUdlbmVyaWNBcGlIb3N0IiwiZGlzcGF0Y2hHZW5lcmljIiwiZ2VuZXJpY1Byb2JlIiwiZ2VuZXJpY0FuYWx5c2lzIiwiZ2VuZXJpY1NwZWVjaCIsImdlbmVyaWNFZGl0aW5nIiwibG9jYWxSZW5kZXJDb250cmFjdCIpfQphY3RpdmU9W10Kcm93cz1jdGwoImxpc3QtdW5pdHMiLCItLXR5cGU9c29ja2V0IiwiLS1zdGF0ZT1hY3RpdmUiLCItLW5vLXBhZ2VyIiwiLS1uby1sZWdlbmQiLCJ4ai12NS0qLnNvY2tldCIpCmZvciBsaW5lIGluIHJvd3Muc3BsaXRsaW5lcygpOgogICAgcGFydHM9bGluZS5zcGxpdCgpCiAgICBpZiBwYXJ0cyBhbmQgcmUuZnVsbG1hdGNoKHIieGotdjUtW2EtejAtOS1dK1wuc29ja2V0IixwYXJ0c1swXSk6CiAgICAgICAgYWN0aXZlLmFwcGVuZChwYXJ0c1swXSkKZmFjdHM9eyJyZWxlYXNlIjpyZWxlYXNlLm5hbWUsInByaXZhdGVfbmV0d29yayI6Y3RsKCJzaG93Iix1bml0LCItcCIsIlByaXZhdGVOZXR3b3JrIiwiLS12YWx1ZSIpLAogICAgICAgImhhc2hlcyI6e25hbWU6aGFzaGxpYi5zaGEyNTYoY29udGVudCkuaGV4ZGlnZXN0KCkgZm9yIG5hbWUsY29udGVudCBpbiBmaWxlcy5pdGVtcygpfSwKICAgICAgICJnZW5lcmljX3JlZ2lzdHJhdGlvbl9tYXJrZXJzIjptYXJrZXJzLCJhY3RpdmVfdjVfc29ja2V0cyI6YWN0aXZlLAogICAgICAgIm1haW5fcGlkX3VuY2hhbmdlZCI6cGlkPT1jdGwoInNob3ciLHVuaXQsIi1wIiwiTWFpblBJRCIsIi0tdmFsdWUiKX0KZm9yIGtleSxuYW1lLHBhdHRlcm4gaW4gKAogICAgKCJwcm92aWRlcl9yZWdpc3RyYXRpb24iLCJyZWdpc3RyYXRpb24tc2lsaWNvbmZsb3ctY3VzdG9tZXIuY2pzIixiIm1ha2VSZWZlcmVuY2VSZW5kZXJlciIpLAogICAgKCJyZWZlcmVuY2VfcGxhbm5lciIsInJlZmVyZW5jZS1lZGl0LXBsYW4uY2pzIixiInBsYW5SZWZlcmVuY2VFZGl0IiksCiAgICAoImF1ZGlvX25vcm1hbGl6ZXIiLCJzaWxpY29uZmxvdy1jdXN0b21lci1hdWRpby5janMiLGIibm9ybWFsaXplU3BlZWNoV2F2IiksCik6CiAgICBwYXRoPXJlbGVhc2UvbmFtZQogICAgZmFjdHNba2V5KyJfcmVhZGFibGUiXT1wYXRoLmlzX2ZpbGUoKSBhbmQgcGF0aC5yZXNvbHZlKCk9PXBhdGggYW5kIHBhdGguc3RhdCgpLnN0X3NpemU8PTEwNDg1NzYKICAgIGZhY3RzW2tleSsiX3N5bWJvbF9wcmVzZW50Il09ZmFjdHNba2V5KyJfcmVhZGFibGUiXSBhbmQgcGF0dGVybiBpbiBwYXRoLnJlYWRfYnl0ZXMoKQpwcmludChqc29uLmR1bXBzKHsiaG9zdG5hbWUiOm9zLnVuYW1lKCkubm9kZW5hbWUsInVpZCI6b3MuZ2V0ZXVpZCgpLCJweXRob24iOmxpc3Qoc3lzLnZlcnNpb25faW5mb1s6M10pLCJub25jZSI6Tk9OQ0UsInZpZGVvX3JlbGVhc2Vfc3RhdHVzIjpmYWN0c30pKQo=").decode("ascii")
               if operation=="video-source-intake":
@@ -250,6 +253,8 @@ jobs:
                         else {'owner_operation'} if operation=='repository-operation'
                         else {'rollback_status','route_count','page_sha256'} if operation in ('plan-review-rollback','rollback-review')
                         else {'published','already_published','page_sha256'})
+              if operation=='repository-operation' and os.environ.get('XJ_OPERATION_SCRIPT')=='admin-sh-pair-rule-81ee445379' and os.environ.get('XJ_OPERATION_DIGEST')=='81ee4453798689d9a50a5aeefa6079a83e3ff9a988dbdaa5be2bf9a5a7f823e2':
+                  fields.add('peer_v4')
               if not isinstance(data, dict) or set(data) != base | fields:
                   raise Hold('PROBE_SCHEMA_MISMATCH')
               if data['hostname'] != expected or type(data['uid']) is not int or data['uid'] != 0 or data['nonce'] != nonce:
@@ -373,7 +378,48 @@ jobs:
                           raise Hold('COMMAND_NOT_SUCCESS')
                       if detail.get('InstanceId') != instance or detail.get('InvokeId') != invoke:
                           raise Hold('INVOCATION_IDENTITY_MISMATCH')
-                      row.update(validate_output(detail.get('Output'), expected, nonce))
+                      verified=validate_output(detail.get('Output'), expected, nonce)
+                      if os.environ.get('XJ_OPERATION_SCRIPT')=='admin-sh-pair-rule-81ee445379' and os.environ.get('XJ_OPERATION_DIGEST')=='81ee4453798689d9a50a5aeefa6079a83e3ff9a988dbdaa5be2bf9a5a7f823e2':
+                          from ipaddress import IPv4Address,IPv4Network
+                          addr=str(IPv4Address(verified.pop('peer_v4')))
+                          if hashlib.sha256(addr.encode()).hexdigest()!='3446dc5bd7bca7cc1a3a8ebed78561c4b491513d74189a7e8c4ad95f74f2beb1' or region!='cn-shanghai':
+                              raise Hold('PEER_SCOPE_MISMATCH')
+                          cidr=addr+'/32'
+                          def select():
+                              hits=[]
+                              seen=0
+                              for page_number in range(1,21):
+                                  answer=rpc(endpoint,'2020-06-01','ListFirewallRules',credentials,RegionId=region,InstanceId=instance,PageSize=50,PageNumber=page_number)
+                                  for rule in answer['FirewallRules']:
+                                      seen+=1
+                                      if rule.get('RuleProtocol','').upper() not in ('TCP','TCP+UDP','ALL'):continue
+                                      edges=str(rule['Port']).split('/')
+                                      if edges[0]=='-1' or int(edges[0])<=28444<=int(edges[-1]):
+                                          hits.append(rule)
+                                  if seen==int(answer['TotalCount']):return hits
+                              raise Hold('INCOMPLETE_RULE_LIST')
+                          def exact(rule):
+                              return (rule.get('RuleProtocol')=='TCP' and str(rule.get('Port')) in ('28444','28444/28444')
+                                  and str(IPv4Network(rule.get('SourceCidrIp') or '0.0.0.0/0'))==cidr)
+                          hits=select()
+                          if not hits:
+                              spec=dict(RuleProtocol='TCP',Port='28444/28444',SourceCidrIp=cidr,Remark='XJ model pool mTLS London')
+                              created=rpc(endpoint,'2020-06-01','CreateFirewallRules',credentials,RegionId=region,InstanceId=instance,
+                                          ClientToken=verified['owner_operation']['digest'][:40],FirewallRules=json.dumps([spec],separators=(',',':')))
+                              owned=created.get('FirewallRuleIds',[])
+                              if len(owned)!=1:raise Hold('NEW_RULE_RECEIPT_REQUIRED')
+                              print('MODEL_RULE_CREATED',flush=True)
+                              for delay in (1,2,4):
+                                  time.sleep(delay)
+                                  hits=select()
+                                  if hits:break
+                              for candidate in hits:
+                                  if candidate.get('RuleId')==owned[0] and not exact(candidate):
+                                      rpc(endpoint,'2020-06-01','DeleteFirewallRule',credentials,RegionId=region,InstanceId=instance,RuleId=owned[0])
+                                      raise Hold('NEW_RULE_SCOPE_ROLLED_BACK')
+                          if len(hits)!=1 or not exact(hits[0]):raise Hold('SINGLE_PEER_NOT_VERIFIED')
+                          print('TCP_28444_SINGLE_PEER_VERIFIED',flush=True)
+                      row.update(verified)
                       row.update(status='PASS', stage='VERIFIED')
                       return row
                   raise Hold('REMOTE_RESULT_UNKNOWN_PRESERVE_NO_RETRY')
