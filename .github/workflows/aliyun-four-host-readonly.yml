@@ -403,9 +403,9 @@ jobs:
                                   and str(IPv4Network(rule.get('SourceCidrIp') or '0.0.0.0/0'))==cidr)
                           hits=select()
                           if not hits:
-                              spec=dict(RuleProtocol='TCP',Port='28444/28444',SourceCidrIp=cidr,Remark='XJ model pool mTLS London')
+                              spec=dict(RuleProtocol='TCP',Port='28444',SourceCidrIp=cidr,Remark='XJ model pool mTLS London')
                               created=rpc(endpoint,'2020-06-01','CreateFirewallRules',credentials,RegionId=region,InstanceId=instance,
-                                          ClientToken=verified['owner_operation']['digest'][:40],FirewallRules=json.dumps([spec],separators=(',',':')))
+                                          ClientToken=verified['owner_operation']['digest'][:40]+'-single',FirewallRules=json.dumps([spec],separators=(',',':')))
                               owned=created.get('FirewallRuleIds',[])
                               if len(owned)!=1:raise Hold('NEW_RULE_RECEIPT_REQUIRED')
                               print('MODEL_RULE_CREATED',flush=True)
